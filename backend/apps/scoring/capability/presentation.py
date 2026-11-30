@@ -366,12 +366,14 @@ def practice_label(condition_id, text=''):
     return row.get('label') or _sentence(text), row.get('looked_for') or _sentence(text)
 
 
-KIND_LABELS = {'extend': 'Extend', 'name': 'Name', 'start': 'Start'}
+#: The reader never needs the kind's code. "Name" read as confusing (Vijay, 30 Nov 2026): "Confirm" for a step that
+#: documents who is responsible for something that exists, "Establish" for one that starts from nothing.
+KIND_LABELS = {'extend': 'Extend', 'name': 'Confirm', 'start': 'Establish'}
 #: A card's strengths are titled "The closest things you have" below this area score: what there is barely counts.
 CLOSEST_BELOW = 10
 #: How many cards share a leadership report page, after page 1 (the v5 mock: two, in larger type).
 CARDS_PER_PAGE = 2
-NOTHING_YET = 'Nothing in the documents you sent yet'
+NOTHING_YET = 'Nothing yet in the documents submitted'
 
 
 def basics_score(result, records):
@@ -430,7 +432,8 @@ def step_view(action):
     owner = action.get('owner') or {}
     lead = owner.get('name') or ''
     if lead:
-        lead += ' (suggested)' if owner.get('suggested') else ' (named in your documents)'
+        # House style (30 Nov 2026): no "(suggested)"; a generic role is offered as the natural home for the step.
+        lead += ' (where no other office is designated)' if owner.get('suggested') else ''
     labels = [practice_label(r['id'])[0] for r in action.get('requirements') or []]
     written = bool(action.get('generated'))
     lower = lambda l: l if l[1:2].isupper() else l[:1].lower() + l[1:]   # "AI ..." keeps its capitals
