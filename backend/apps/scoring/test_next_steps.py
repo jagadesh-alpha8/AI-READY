@@ -67,12 +67,12 @@ def given(credited=True):
 
 
 def good(credited=True):
-    return {'kind': 'extend', 'builds_on': 'your e-Varsity ERP records', 'action': 'Turn your e-Varsity ERP records into a register of the data your offices hold.',
-            'have': [{'text': 'Your "e-Varsity ERP digitises student, faculty and staff data".', 'passage_ids': ['P1']}]
+    return {'kind': 'extend', 'builds_on': 'the e-Varsity ERP records', 'action': 'Extend the e-Varsity ERP records into a register of the data each office holds.',
+            'have': [{'text': 'The "e-Varsity ERP digitises student, faculty and staff data".', 'passage_ids': ['P1']}]
             if credited else [],
             'related': [{'text': 'The Internal Quality Assurance Cell already reviews feedback; a starting point, '
                                  'not a register.', 'passage_ids': ['P2']}],
-            'not_found': 'We did not find a list of the datasets and systems with what each holds.',
+            'not_found': 'Not evidenced in the documents reviewed: a list of the datasets and systems with what each holds.',
             'first_step': 'Ask the Board of Studies and the ERP team to list each system and the data it holds.',
             'owner': {'name': 'Internal Quality Assurance Cell', 'kind': 'named_in_documents', 'passage_id': 'P2'}}
 
@@ -101,12 +101,17 @@ class ValidationTests(SimpleTestCase):
         cases = [
             (lambda o: o['have'][0].update(passage_ids=['P9']), 'were not given'),
             (lambda o: o['have'][0].update(passage_ids=['P2']), 'only "credited" passages'),
-            (lambda o: o['have'][0].update(text='Your "ERP covers every alumnus".'), 'not in the passages it cites'),
+            (lambda o: o['have'][0].update(text='The "ERP covers every alumnus".'), 'not in the passages it cites'),
             (lambda o: o.update(first_step='Set aside 5 lakh for a data register.'), 'number 5'),
             (lambda o: o.update(first_step='Hold twelve meetings on it.'), 'number "twelve"'),
             (lambda o: o.update(action='You lack a data register, so build one.'), 'claims something is absent'),
             (lambda o: o.update(not_found='There is no data register.'), 'claims something is absent'),
-            (lambda o: o.update(not_found='The register is still to come.'), 'did not find'),
+            (lambda o: o.update(not_found='The register is still to come.'), 'not evidenced'),
+            # 30 Nov 2026: the house style.
+            (lambda o: o.update(action='Turn the ERP records into a register.'), 'open with a verb'),
+            (lambda o: o.update(action='Name an officer for the ERP records.'), 'open with a verb'),
+            (lambda o: o.update(first_step='Ask your Board of Studies to list each system.'), 'third person'),
+            (lambda o: o.update(first_step='Ask the Board of Studies to name an owner for each system.'), 'responsible'),
             (lambda o: o.update(action='Meet requirement C6.2.F1 with a register.'), 'codes or internal words'),
             (lambda o: o.update(first_step='Ask Dr. Raman to list the systems.'), 'names a person'),
             (lambda o: o.update(first_step='Ask the IT team to load it into Salesforce.'), 'names "Salesforce"'),
@@ -119,7 +124,7 @@ class ValidationTests(SimpleTestCase):
             (lambda o: o.update(kind='begin'), 'kind must be'),
             (lambda o: o.update(kind='start'), 'have and related must then be empty'),
             (lambda o: o.update(builds_on=''), 'name what the step builds on'),
-            (lambda o: o.update(action=' '.join(['Turn'] + ['your'] * 22)), 'at most 20 words'),
+            (lambda o: o.update(action=' '.join(['Extend'] + ['the'] * 22)), 'at most 20 words'),
             (lambda o: o.update(kind='name', have=[], related=[]), 'cite it under have or related'),
             (lambda o: o.update(have=[], related=[{'text': 'A workshop, a start.', 'passage_ids': ['P3']}]),
              'real starting point'),
@@ -131,9 +136,15 @@ class ValidationTests(SimpleTestCase):
         self.assert_rejected(lambda o: None, 'have must be empty', given(credited=False))
 
     def test_the_three_kinds(self):
-        for kind in ('extend', 'name'):
-            text, problems = self.check(dict(good(), kind=kind))
-            self.assertEqual((problems, text['kind']), ([], kind))
+        text, problems = self.check(good())
+        self.assertEqual((problems, text['kind']), ([], 'extend'))
+        # "name" (shown as Confirm): responsibility or a record is not documented; the action confirms and documents it.
+        confirm = dict(good(), kind='name',
+                       action='Confirm and document the register of the e-Varsity ERP data, with the office responsible.')
+        text, problems = self.check(confirm)
+        self.assertEqual((problems, text['kind']), ([], 'name'))
+        text, problems = self.check(dict(good(), kind='name'))
+        self.assertTrue(any('Confirm and document' in p for p in problems), problems)
         start = dict(good(credited=False), kind='start', related=[], builds_on='')
         text, problems = self.check(start, given(credited=False))
         self.assertEqual((problems, text['kind']), ([], 'start'))
@@ -245,12 +256,13 @@ class NextStepsFlowTests(APITestCase):
         credited = [p['id'] for p in payload['passages'] if p['role'] == 'credited']
         others = [p['id'] for p in payload['passages'] if p['role'] != 'credited' and p.get('close')]
         return {'kind': 'extend' if credited or others else 'start',
-                'builds_on': 'what you already have' if credited or others else '',
-                'action': f"Put this in place in your {payload['topic'].lower()} work, building on what you have.",
-                'have': [{'text': 'You already have part of this on record.', 'passage_ids': credited[:1]}] if credited else [],
+                'builds_on': 'what the institution already has' if credited or others else '',
+                'action': (f"Extend the existing {payload['topic'].lower()} work to put this in place." if credited or others
+                           else f"Establish a first version of this in the {payload['topic'].lower()} work."),
+                'have': [{'text': 'Part of this is already on record.', 'passage_ids': credited[:1]}] if credited else [],
                 'related': [{'text': 'This is a starting point, not the practice itself.', 'passage_ids': others[:1]}]
                 if others else [],
-                'not_found': 'We did not find the rest of this in your documents.',
+                'not_found': 'Not evidenced in the documents reviewed: the rest of this.',
                 'first_step': 'Ask the people involved to write down how it works today.',
                 'owner': {'name': 'the office responsible for quality assurance', 'kind': 'suggested_role',
                           'passage_id': ''}}
@@ -302,7 +314,7 @@ class NextStepsFlowTests(APITestCase):
         run = self.assess()
         actions = self.detail(run)['next_steps']['actions']
         good_one = {'kind': 'start', 'builds_on': '', 'action': 'Start a short written plan for this.', 'have': [], 'related': [],
-                    'not_found': 'We did not find this in your documents.',
+                    'not_found': 'Not evidenced in the documents reviewed.',
                     'first_step': 'Ask the people involved to write down how it works today.',
                     'owner': {'name': 'the office responsible for quality assurance', 'kind': 'suggested_role',
                               'passage_id': ''}}
@@ -362,7 +374,7 @@ class NextStepsFlowTests(APITestCase):
             self.detail(run)
         html = self.client.get(f'{self.base}/{run.pk}/report', {'file': 'html', 'audience': 'summary'})
         # The v5 card prints the step's title, what it builds on, who leads it and when it is done.
-        self.assertIn('Put this in place in your', html.content.decode())
+        self.assertIn('to put this in place', html.content.decode())
         self.assertIn('<dt>Done when</dt>', html.content.decode())
         self.assertEqual(CapabilityNextSteps.objects.filter(run=run).count(), 1)
         self.assertEqual(SecondLayerJob.objects.filter(run=run, operation='next_steps').count(), 1)
