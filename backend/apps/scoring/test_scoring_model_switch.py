@@ -214,7 +214,8 @@ class ClaudeProductFlowTests(flow.ProductFlowTests):
               'score_explanations', frozenset(['answered', 'missing_items', 'questions']): 'depth_question_plan',
               frozenset(['groups']): 'depth_question_links', frozenset(['dimensions', 'follow_up']): 'answer_check',
               frozenset(['contradicts_evidence', 'dimension_findings', 'level', 'reason', 'relies_on_unsupported']):
-              'depth_judgment', frozenset(['advice']): 'capability_advice'}
+              'depth_judgment', frozenset(['advice']): 'capability_advice',
+              frozenset(['gaps', 'headline', 'strengths', 'verdict']): 'score_explanations_card'}
 
     def setUp(self):
         super().setUp()

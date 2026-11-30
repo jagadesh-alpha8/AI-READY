@@ -28,7 +28,13 @@ Explanations never change a score: they are stored beside the run (CapabilityExp
 import json
 import re
 
-VERSION = 'explanations-0.6'   # 0.6 (26 Nov): a verdict for each key indicator, for the detailed report
+from .house_style import add_notes, style_notes, vocabulary_problems
+
+VERSION = 'explanations-0.7'
+#: 0.7 (30 Nov 2026): the house style (house_style.py): third person, the practice's label and standard in the input,
+#: conclusion first, "evidenced" words; the pillar card written in its own call from the finished findings (it was one
+#: item at the end of a call of about 125 fields); vocabulary checks (no "you", no "owner") and style counts.
+#: 0.6 (26 Nov): a verdict for each key indicator, for the detailed report
 #: 0.5 (26 Nov 2026): a weak area's card lists "the closest things you have" (presentation.card_view: the starting
 #: points its next step was written from), so its writer is given them and writes the verdict from them; written after
 #: the next steps (publication.keep_going). In 0.4 a verdict could name an ERP portal and a firewall as the area's
@@ -44,42 +50,79 @@ FIELDS = ('found', 'text', 'looked', 'next_step')
 AREA_FIELDS = ('verdict', 'headline', 'strengths', 'gaps')
 MAX_CARD_ITEMS = 3
 MAX_VERDICT_CHARS = 320
-MAX_HEADLINE_CHARS = 90
+MAX_HEADLINE_CHARS = 160   # the pillar's conclusion, its title in the report (0.7; a short fact before)
 
-SYSTEM_PROMPT = """You write the explanations in an AI-readiness report for a college's leadership. They are our customers. Write to them directly, as "you" and "your", warmly and encouragingly, and give them real, specific credit for what they have done. Every statement must still be true to the assessment you are given.
+ROWS_TASK = """Your task: the findings for one pillar of the assessment.
 
-You receive one area of the assessment: its key indicators and their requirements. For each requirement you get its result, the parts it asks for and how each part was judged, quotations from the college's own documents that the judgment rests on (each with an id), the documents that were read for it, and what is still missing.
+You receive one pillar: its dimensions (key indicators) and their practices. For each practice you get its label and \
+standard (its reader-facing wording), its result, the parts it asks for and how each was judged, quotations from the \
+institution's documents that the result rests on (each with an id and its document), the documents reviewed for it, \
+and what is still missing (assessor wording: understand it, do not copy it).
 
-For each requirement write four fields:
-- found: when something was credited, begin with what the college has done, in its favour, and name the document: "Your Annual Quality Assurance Report shows you run AI workshops for faculty." List the quotations you rely on in quote_ids. You may quote a few words from a quotation in double quotes, exactly as given, as long as they read as a whole phrase: some quotations are cut off by the document's layout ("The firewall is upgraded to"), and those you say in your own words. Empty when nothing was credited.
-- text: how that led to the result, in one or two sentences: shown in full, partly shown (what is shown and what is not yet), or not yet shown.
-- looked: only when something is not shown: that every document was searched, naming at most three of the documents read for it, and that they did not show it. Empty when shown in full.
-- next_step: only when something is not shown: one concrete thing the college could do or record next, in plain words. Empty when shown in full.
+For each practice write four fields:
+- found: only when something was evidenced (in full or in part): what the institution has, with the institution or \
+one of its offices as the subject ("The Internal Quality Assurance Cell (IQAC) runs an annual academic audit against \
+a set of indicators."). List the quotations it rests on in quote_ids. The report prints the document and page beside \
+it, so the document need not be named. You may quote a few words in double quotes, exactly as given, when they read \
+as a whole phrase; a quotation cut off by the document's layout ("The firewall is upgraded to") is said in your own \
+words. Empty when nothing was evidenced.
+- text: the result, in one or two sentences: evidenced; partly evidenced (what is evidenced, and what is not); or not \
+evidenced in the documents reviewed.
+- looked: only when the practice is not evidenced in full: which documents were reviewed for it (at most three, by \
+name) and that they do not evidence it ("The Self-Study Report and the Annual Quality Assurance Report were \
+reviewed; neither evidences a register of follow-up actions."). Empty when evidenced in full.
+- next_step: only when the practice is not evidenced in full: one recommendation that opens with a verb and says what \
+must exist when it is done ("Record each corrective action from the academic audit in one register, with the office \
+responsible for it."). Empty when evidenced in full.
 
-For each key indicator, and for the area as a whole, write the same four fields as a short summary of at most three sentences each. Lead with what the college is doing well.
+For each dimension, and for the pillar as a whole, write the same four fields as a short summary of at most three \
+sentences each, conclusion first.
 
-For each key indicator also write a verdict, which the detailed report prints under the indicator's name: one or two sentences in the third person, like the area verdict below (rule 7's "you" does not apply), first what is there, named as its quotations name it (a programme, policy, office, system), then what is not yet there, in everyday words. No numbers. When nothing is credited, say plainly what was not found.
+For each dimension also write a verdict, which the detailed report prints under the dimension's name: one or two \
+sentences, first what is in place, named as its quotations name it (a programme, policy, office, system), then what \
+is not evidenced. No numbers. When nothing is evidenced, say so plainly.
 
-Rules:
-1. Use only what is in the input. Never mention evidence, documents, numbers, dates or activities that are not in it.
-2. Never say or imply more credit than was given. A partly credited requirement is partly shown; one not credited is not yet shown. Use "fully", "completely" or "entirely" only for a requirement shown in full.
-3. If a requirement went down because the college's own document contradicts it, say so plainly and kindly, citing the quotation.
-4. Do not give scores, credit or percentages; the report shows them.
-5. Do not mention how the assessment works inside (models, passes, packets, rubric or requirement codes).
-6. Plain words for a principal or vice-chancellor. The parts and still_missing are written for assessors: never copy their wording; say what they mean in everyday terms. For example, not "reproducible multi-cycle calculation records" but "keep the working behind each year's figures so they can be checked again".
-7. Be warm in framing, not in substance: begin with what the college has done, and describe gaps as next steps, never as failures. Write "you" and "your", never "the institution" or "the college".
-8. For a requirement that could not be judged because of a processing problem, say only that it will be checked again.
-9. Keep to the scope the quotations show. If a quotation names one programme, department or group, say that one; never widen it to "every department", "all students" or "the whole college".
-10. In found, name the document a quotation comes from. Use digits only for numbers that appear in the input, and do not write numbers out in words unless the quotation does.
-11. Name documents only as they appear in the input (documents_read, documents_searched, quotations).
+Further rules:
+1. A practice that could not be judged because of a processing problem: say only that it will be checked again.
+2. If a result went down because the institution's own document contradicts it, say so plainly, citing the quotation.
+3. Use digits only for numbers that appear in the input; do not write numbers out in words unless a quotation does.
+4. Name documents only as they appear in the input (documents_read, documents_searched, quotations).
+5. Keep to the scope the quotations show: if a quotation names one programme, department or group, say that one."""
 
-For the area as a whole, also write the card the leadership report prints:
-- verdict: one or two sentences that stand alone, in the third person, beginning "The {institution_word} has" (institution_word is given): first what is there, named (a programme, policy, office, system), then what is not yet there. Rule 7's "you" does not apply here. No numbers.
-- headline: one short fact for the report's front page, at most twelve words, no numbers, naming the area's strongest thing or, for a weak area, its plainest gap ("Quality is audited every year.", "No written guidance on AI use was found.").
-- strengths: two or three things the {institution_word} has in this area, each one sentence that names the thing (a programme, policy, office, system, partner, project) as the quotation does, citing exactly one quotation (condition_id and quote_id) from a requirement with some credit. Empty when nothing in the area has credit.
-- gaps: two or three things not yet there, each one short sentence a principal understands, listing the condition_ids of the requirements it is about (requirements not shown in full). Begin with the most basic.
+CARD_TASK = """Your task: the pillar's card, which the leadership report prints for this pillar.
 
-Some weak areas come with closest_things_on_the_card: the starting points the card lists under "The closest things you have" in place of strengths. For such an area the verdict's first part names those things (as they are named there) and says plainly that they do not yet cover AI where that is so; it never presents anything else as what the area has. The headline then names the plainest gap."""
+You receive the pillar's name and definition and its finished findings: each dimension's verdict, and for each \
+practice its label, its result, what was found, and the quotations it rests on (each with an id). Write:
+- headline: the pillar's conclusion in one sentence of at most 22 words, beginning "The {word}": what the {word} has \
+in this pillar, and the most important thing not evidenced. It is the pillar's title in the report. (Sample College: \
+"The College's digital infrastructure is established, but responsibility for its data and security is not \
+documented.")
+- verdict: one or two sentences that support the headline, naming what is in place as the quotations name it. No \
+numbers.
+- strengths: two or three things the {word} has in this pillar, each one sentence that names the thing as its \
+quotation names it and draws a measured judgment, citing exactly one quotation (condition_id and quote_id) from a \
+practice evidenced in full or in part. Empty when nothing in the pillar is evidenced.
+- gaps: two or three conditions not evidenced, each one sentence, stated once and without blame, listing the \
+condition_ids of the practices it is about (practices not evidenced in full). Begin with the most basic. Vary the \
+form: do not open every gap with "No".
+
+Some weak pillars come with closest_things_on_the_card: the starting points the card lists in place of strengths. For \
+such a pillar the headline and verdict name those things as they are named there, and say plainly that they do not \
+yet cover AI where that is so; never present anything else as what the pillar has. The strengths then stay empty."""
+
+
+def rows_prompt(word='institution'):
+    from . import house_style
+    return house_style.prompt(house_style.REPORT, ROWS_TASK, word)
+
+
+def card_prompt(word='institution'):
+    from . import house_style
+    return house_style.prompt(house_style.REPORT, CARD_TASK.replace('{word}', word or 'institution'), word)
+
+
+#: The prompt as it stood in 0.6 is gone; this name stays for callers that print the rows prompt.
+SYSTEM_PROMPT = rows_prompt()
 
 
 def _entry(extra=None):
@@ -98,10 +141,15 @@ def _card():
             'strengths': {'type': 'array', 'items': strength}, 'gaps': {'type': 'array', 'items': gap}}
 
 
+def card_schema():
+    card = _card()
+    return {'type': 'object', 'additionalProperties': False, 'required': sorted(card), 'properties': card}
+
+
 def schema(condition_ids, indicator_codes):
     return {'type': 'object', 'additionalProperties': False, 'required': ['area', 'indicators', 'requirements'],
             'properties': {
-                'area': _entry(_card()),
+                'area': _entry(),
                 'indicators': {'type': 'array', 'items': _entry(
                     {'code': {'type': 'string', 'enum': list(indicator_codes)}, 'verdict': {'type': 'string'}})},
                 'requirements': {'type': 'array', 'items': _entry(
@@ -202,6 +250,7 @@ def area_input(area, target):
     """The model's input for one area (AIQIF-C1 ... C9) of a target (see build_target)."""
     from .action_plan import credit_of, missing_parts
     from .part_judgment import _load
+    from .presentation import practice_label
     pillars, titles = _names()
     spec = _load()[0]['conditions']
     rubric, sources, names = target['rubric'], target['sources'], target['names']
@@ -234,7 +283,8 @@ def area_input(area, target):
                 missing = missing_parts(record)
             else:
                 missing = [p['full'] for p in parts_spec.values() if p.get('full')] or [condition['text']]
-            entry = {'condition_id': cid, 'requirement': condition['text'],
+            label, standard = practice_label(cid, condition['text'])
+            entry = {'condition_id': cid, 'label': label, 'standard': standard, 'requirement': condition['text'],
                      'stage': {'F': 'starting capability', 'A': 'repeated use', 'O': 'results and review'}.get(
                          condition.get('level'), condition.get('level')),
                      'result': _result(record), 'parts': parts, 'quotations': quotes,
@@ -387,8 +437,7 @@ def _check(where, entry, scope, errors):
                               'say it in your own words.')
         if not scope['full'] and OVERCLAIM.search(value):
             errors.append(f'{where}: {field} says fully, completely or entirely, but not everything is shown in full.')
-        if THIRD_PERSON.search(value):
-            errors.append(f'{where}: {field} says "the institution" or "the college"; write "you" and "your".')
+        errors += vocabulary_problems(f'{where}: {field}', value, allowed=' '.join(scope['quotes']))
     if not entry['text']:
         errors.append(f'{where}: text is empty.')
 
@@ -429,8 +478,36 @@ def _with_documents(scope, area, title=''):
 
 
 def validate(area, output):
-    """(explanations, errors). explanations: {'area', 'indicators': {code: ...}, 'requirements': {cid: ...}} with
-    only the entries that passed; errors: one line per problem, phrased for the retry."""
+    """(explanations, errors) for a whole answer, findings and card together (the area entry carries the card's
+    fields): validate_rows, then the card. explanations: {'area', 'indicators', 'requirements'} with only the entries
+    that passed; the area passes only with its card."""
+    passed, errors = validate_rows(area, output)
+    raw = (output or {}).get('area') or {}
+    card, problems = check_card(area, raw)
+    errors += problems
+    passed['area'] = {**passed['area'], **card} if passed['area'] is not None and not problems else None
+    return passed, errors
+
+
+def _area_scope(area):
+    everything = [r for i in area['indicators'] for r in i['requirements']]
+    totals = {k: sum(i['counts'][k] for i in area['indicators']) for k in area['indicators'][0]['counts']} \
+        if area['indicators'] else {}
+    scope = _summary_scope(everything, totals)
+    _with_documents(scope, area, area['name'])
+    return scope
+
+
+def check_card(area, raw):
+    """(card, problems) for a pillar card against the pillar's input."""
+    given = {r['condition_id']: r for i in area['indicators'] for r in i['requirements']}
+    return _check_card(raw or {}, area, given, _area_scope(area))
+
+
+def validate_rows(area, output):
+    """(explanations, errors) for the findings: every practice, every dimension, and the pillar's own summary (no
+    card). explanations: {'area', 'indicators': {code: ...}, 'requirements': {cid: ...}} with only the entries that
+    passed; errors: one line per problem, phrased for the retry."""
     errors, passed = [], {'area': None, 'indicators': {}, 'requirements': {}}
     given = {r['condition_id']: r for i in area['indicators'] for r in i['requirements']}
     seen = {}
@@ -454,13 +531,12 @@ def validate(area, output):
             problems.append(f'{cid}: it is credited, so found must rest on at least one of its quotations.')
         if credited and not entry['found']:
             problems.append(f'{cid}: found is empty, but something was credited.')
-        if credited and entry['found'] and requirement['quotations']:
-            named = [_norm(re.sub(r', page \d+$', '', q['document'])) for q in requirement['quotations']
-                     if q['id'] in cited]
-            if not _spans(entry['found']) and not any(n and n in _norm(entry['found']) for n in named):
-                problems.append(f'{cid}: found must name the document it rests on, or quote it.')
-        if credited and entry['found'] and not SECOND_PERSON.search(entry['found']):
-            problems.append(f'{cid}: found must speak to the college as "you" or "your".')
+        if credited and entry['found'] and requirement['quotations'] and not lowered:
+            # 0.7: the report cites document and page beside the finding, so it need not name the document; it must
+            # name what its quotations name (the check the card's strengths already had).
+            cited_text = ' '.join(q['text'] for q in requirement['quotations'] if q['id'] in cited)
+            if not _names_its_quotation(entry['found'], cited_text):
+                problems.append(f'{cid}: found must name what its quotations name, in their words.')
         if entry['looked'] and len(_documents_named(entry['looked'], area)) > MAX_LOOKED:
             problems.append(f'{cid}: looked names more than {MAX_LOOKED} documents; name the most relevant.')
         if not credited and entry['found'] and not lowered:
@@ -491,27 +567,17 @@ def validate(area, output):
         scope = _summary_scope(indicator['requirements'], indicator['counts'])
         _with_documents(scope, area, indicator['name'])
         _check(code, entry, scope, problems)
-        if not any(SECOND_PERSON.search(entry[f]) for f in FIELDS):
-            problems.append(f'{code}: speak to the college as "you" or "your".')
         verdict = _topic_verdict(code, summaries[code].get('verdict'), scope, problems)
         errors += problems
         if not problems:
             passed['indicators'][code] = {**entry, **({'verdict': verdict} if verdict else {})}
-    everything = [r for i in area['indicators'] for r in i['requirements']]
-    totals = {k: sum(i['counts'][k] for i in area['indicators']) for k in area['indicators'][0]['counts']} \
-        if area['indicators'] else {}
-    scope = _summary_scope(everything, totals)
-    _with_documents(scope, area, area['name'])
+    scope = _area_scope(area)
     raw = (output or {}).get('area') or {}
     entry, problems = _clean(raw), []
     _check('area', entry, scope, problems)
-    if not any(SECOND_PERSON.search(entry[f]) for f in FIELDS):
-        problems.append('area: speak to the college as "you" or "your".')
-    card, card_problems = _check_card(raw, area, given, scope)
-    problems += card_problems
     errors += problems
     if not problems:
-        passed['area'] = {**entry, **card}
+        passed['area'] = entry
     return passed, errors
 
 
@@ -533,6 +599,13 @@ def _topic_verdict(code, value, scope, problems):
     return verdict
 
 
+def _names_its_quotation(text, quotation):
+    """True when a sentence names what a quotation names: two longer words in common, or a phrase quoted from it."""
+    shared = {w for w in re.findall(r'[a-z]{5,}', _norm(text)) if w not in _CARD_STOP} & \
+        set(re.findall(r'[a-z]{5,}', _norm(quotation)))
+    return len(shared) >= 2 or any(_norm(sp) in _norm(quotation) for sp in _spans(text))
+
+
 _CARD_STOP = {'which', 'their', 'there', 'these', 'those', 'about', 'other', 'under', 'within', 'shows', 'where',
               'while', 'every', 'being', 'would', 'should', 'could', 'after', 'before'}
 
@@ -545,8 +618,8 @@ def _check_card(raw, area, given, scope):
     word = area.get('institution_word') or 'institution'
     clean = lambda v: re.sub(r'\s+', ' ', str(v or '')).strip()
     verdict, headline = clean(raw.get('verdict')), clean(raw.get('headline'))
-    if not verdict.lower().startswith(f'the {word} '):
-        problems.append(f'area: verdict must begin "The {word}".')
+    if not headline.lower().startswith(f'the {word}'):
+        problems.append(f'area: headline must begin "The {word}": the pillar\'s conclusion about the {word}.')
     if len(verdict) > MAX_VERDICT_CHARS or len(re.findall(r'[.!?](?:\s|$)', verdict)) > 2:
         problems.append('area: verdict is at most two sentences.')
     if not headline or len(headline) > MAX_HEADLINE_CHARS:
@@ -556,8 +629,7 @@ def _check_card(raw, area, given, scope):
     for where, value in (('verdict', verdict), ('headline', headline)):
         if MACHINERY.search(value) or PERCENT.search(value):
             problems.append(f'area: {where} uses codes, internal terms or a percentage.')
-        if SECOND_PERSON.search(value) and where == 'verdict':
-            problems.append('area: the verdict is in the third person ("The ... has"), not "you".')
+        problems += vocabulary_problems(f'area: {where}', value, allowed=' '.join(scope['quotes']))
         for phrase in WIDENING.findall(value):
             if _norm(phrase) not in scope['text']:
                 problems.append(f'area: {where} says "{phrase}", wider than its quotations show.')
@@ -622,23 +694,23 @@ def fallback_requirement(requirement, indicator):
     result, quotes = requirement['result'], requirement['quotations']
     found = ''
     if quotes and result in ('shown in full', 'partly shown'):
-        found = f"Your {quotes[0]['document']} records: \"{quotes[0]['text'][:200].strip()}\"."
+        found = f"{quotes[0]['document']} records: \"{quotes[0]['text'][:200].strip()}\"."
     shown = [p['asks'] for p in requirement['parts'] if p['result'] == 'shown']
     if result == 'shown in full':
-        text = 'This is shown in your documents.'
+        text = 'This is evidenced in the documents reviewed.'
     elif result == 'partly shown':
-        text = ('This is partly shown' + (f': {_lower_first(_list(shown))} is shown' if shown else '') + '.')
+        text = ('This is partly evidenced' + (f': {_lower_first(_list(shown))} is evidenced' if shown else '') + '.')
     elif result == NOT_JUDGED:
         return {'found': '', 'text': 'This could not be checked this time; it will be checked again.', 'looked': '',
                 'next_step': '', 'quote_ids': [], 'fallback': True}
     else:
-        text = 'This is not yet shown in the documents we read.'
+        text = 'This is not evidenced in the documents reviewed.'
     if 'contradicts' in requirement.get('changed_after_follow_up', ''):
-        text += ' A document you sent after the first assessment shows otherwise for part of it.'
+        text += ' A document submitted after the first assessment shows otherwise for part of it.'
     full = result == 'shown in full'
     documents = [d['document'] for d in indicator['documents_read'][:MAX_LOOKED]]
-    looked = '' if full else (f'We searched every document you uploaded; the closest passages were in '
-                              f'{_list(documents)}.' if documents else 'We searched every document you uploaded.')
+    looked = '' if full else (f'Every document submitted was reviewed; the closest passages were in '
+                              f'{_list(documents)}.' if documents else 'Every document submitted was reviewed.')
     missing = requirement['still_missing']
     # The reports and screens put "Next step:" in front of it themselves.
     next_step = '' if full else (f'Show {_lower_first(missing[0]).rstrip(".")}.' if missing else '')
@@ -652,14 +724,14 @@ def fallback_summary(requirements, name):
     rest = len(results) - full - part
     pieces = []
     if full:
-        pieces.append(f"{full} {'is' if full == 1 else 'are'} shown in full")
+        pieces.append(f"{full} {'is' if full == 1 else 'are'} evidenced in full")
     if part:
-        pieces.append(f"{part} {'is' if part == 1 else 'are'} partly shown")
+        pieces.append(f"{part} {'is' if part == 1 else 'are'} partly evidenced")
     if rest:
-        pieces.append(f"{rest} {'is' if rest == 1 else 'are'} not yet shown")
-    return {'found': '', 'text': f"Of the {len(results)} requirements under {name} in your assessment, {_list(pieces)}.",
+        pieces.append(f"{rest} {'is' if rest == 1 else 'are'} not evidenced")
+    return {'found': '', 'text': f"Of the {len(results)} practices under {name}, {_list(pieces)}.",
             'looked': '',
-            'next_step': 'The next steps under each requirement show what would add most.' if rest or part else '',
+            'next_step': 'The recommendations under each practice show what would add most.' if rest or part else '',
             'fallback': True}
 
 
@@ -692,40 +764,93 @@ def build_target(run):
             'next_steps': next_steps_stored(str(run.pk), event.pk)[1]}
 
 
-def _explain_area(area, target, model, take_call, skip_error=None):
-    """One area: up to two calls, the checks, and fallbacks for whatever still fails. take_call() reserves one call
-    under the explanation's own cap (False when the cap is spent). skip_error: a test for request failures (a timeout,
-    a malformed reply) that leave this area on the plain fallback text instead of failing the whole job; anything
-    else (a spent budget, a cancelled job) still stops it."""
-    payload = area_input(area, target)
-    ids = [r['condition_id'] for i in payload['indicators'] for r in i['requirements']]
-    codes = [i['code'] for i in payload['indicators']]
-    passed, errors, calls, fallbacks = {'area': None, 'indicators': {}, 'requirements': {}}, [], 0, []
-    content = json.dumps(payload, ensure_ascii=False)
+def card_input(payload, rows):
+    """What the card writer reads (explanations-0.7): the pillar's name and definition, each dimension's verdict, and
+    each practice's label, result, written finding and quotations, plus the starting points of a weak pillar."""
+    from .report_projection import AREA_DEFINITIONS
+    dimensions = []
+    for indicator in payload['indicators']:
+        written = rows['indicators'].get(indicator['code']) or {}
+        practices = []
+        for r in indicator['requirements']:
+            done = rows['requirements'].get(r['condition_id']) or {}
+            practices.append({'condition_id': r['condition_id'], 'label': r['label'], 'standard': r['standard'],
+                              'result': r['result'], 'found': done.get('found', ''),
+                              'quotations': r['quotations'] if r['result'] in ('shown in full', 'partly shown') else []})
+        dimensions.append({'name': indicator['name'], 'verdict': written.get('verdict', ''), 'practices': practices})
+    out = {'pillar': payload['name'], 'definition': AREA_DEFINITIONS.get(payload['area'], ''),
+           'institution_word': payload['institution_word'], 'dimensions': dimensions}
+    if payload.get('closest_things_on_the_card'):
+        out['closest_things_on_the_card'] = payload['closest_things_on_the_card']
+    return out
+
+
+def _ask(model, prompt, content, schema_, name, take_call, skip_error, check):
+    """Up to two calls: the answer, then once more with its problems listed. Returns (best, problems, calls), where
+    best is what check kept across both attempts. check(response, best) -> (best, problems)."""
+    best, problems, calls = None, [], 0
+    message = content
     for attempt in range(2):
         if not take_call():
             break
-        if attempt and errors:
-            content = json.dumps({**payload, 'your_previous_answer_had_these_problems': errors[:40],
+        if attempt and problems:
+            message = json.dumps({**json.loads(content), 'your_previous_answer_had_these_problems': problems[:40],
                                   'instruction': 'Write the whole answer again, fixing every problem.'},
                                  ensure_ascii=False)
         calls += 1
         try:
-            response = model(SYSTEM_PROMPT, content, schema(ids, codes), 'score_explanations')
+            response = model(prompt, message, schema_, name)
         except Exception as exc:
             if skip_error is None or not skip_error(exc):
                 raise
-            errors = [f'request failed: {type(exc).__name__}']
+            problems = [f'request failed: {type(exc).__name__}']
             break
-        checked, errors = validate(payload, response)
+        best, problems = check(response, best)
+        if not problems:
+            break
+    return best, problems, calls
+
+
+def _style(passed, payload):
+    """Style counts over everything that passed (house_style.style_notes): kept with the text, never a rejection."""
+    own = ' '.join(q['text'] for i in payload['indicators'] for r in i['requirements'] for q in r['quotations'])
+    notes = {}
+    texts = [v for entry in [passed['area'] or {}, *passed['indicators'].values(), *passed['requirements'].values()]
+             for k, v in entry.items() if isinstance(v, str) and k not in ('source', 'condition_id')]
+    texts += [x['text'] for x in (passed['area'] or {}).get('strengths') or []]
+    texts += [x['text'] for x in (passed['area'] or {}).get('gaps') or []]
+    for text in texts:
+        add_notes(notes, style_notes(text, allowed=own))
+    gaps = [x['text'] for x in (passed['area'] or {}).get('gaps') or []]
+    notes['gaps_opening_no'] = int(len(gaps) > 1 and all(g.lower().startswith('no ') for g in gaps))
+    return notes
+
+
+def _explain_area(area, target, model, take_call, skip_error=None):
+    """One pillar (explanations-0.7): the findings in one call, then the card in a second call from the findings that
+    passed; each asked once more with its problems listed, and fallbacks for whatever still fails. take_call()
+    reserves one call under the explanation's own cap (False when the cap is spent). skip_error: a test for request
+    failures (a timeout, a malformed reply) that leave this pillar on the plain fallback text instead of failing the
+    whole job; anything else (a spent budget, a cancelled job) still stops it."""
+    payload = area_input(area, target)
+    ids = [r['condition_id'] for i in payload['indicators'] for r in i['requirements']]
+    codes = [i['code'] for i in payload['indicators']]
+    word = payload['institution_word']
+
+    def check_rows(response, best):
+        checked, errors = validate_rows(payload, response)
+        best = best or {'area': None, 'indicators': {}, 'requirements': {}}
         # Keep the best of each entry across attempts: an entry that passed once stays.
-        passed['requirements'].update({k: v for k, v in checked['requirements'].items()
-                                       if k not in passed['requirements']})
-        passed['indicators'].update({k: v for k, v in checked['indicators'].items() if k not in passed['indicators']})
-        passed['area'] = passed['area'] or checked['area']
-        if len(passed['requirements']) == len(ids) and len(passed['indicators']) == len(codes) and passed['area']:
-            errors = []
-            break
+        best['requirements'].update({k: v for k, v in checked['requirements'].items() if k not in best['requirements']})
+        best['indicators'].update({k: v for k, v in checked['indicators'].items() if k not in best['indicators']})
+        best['area'] = best['area'] or checked['area']
+        done = len(best['requirements']) == len(ids) and len(best['indicators']) == len(codes) and best['area']
+        return best, [] if done else errors
+
+    passed, errors, calls = _ask(model, rows_prompt(word), json.dumps(payload, ensure_ascii=False),
+                                 schema(ids, codes), 'score_explanations', take_call, skip_error, check_rows)
+    passed = passed or {'area': None, 'indicators': {}, 'requirements': {}}
+    fallbacks = []
     for indicator in payload['indicators']:
         for requirement in indicator['requirements']:
             cid = requirement['condition_id']
@@ -735,11 +860,26 @@ def _explain_area(area, target, model, take_call, skip_error=None):
         if indicator['code'] not in passed['indicators']:
             passed['indicators'][indicator['code']] = fallback_summary(indicator['requirements'], indicator['name'])
             fallbacks.append(indicator['code'])
-    if not passed['area']:
+    card = None
+    if passed['area']:   # the card is written from findings that passed; a pillar on fallback text gets none
+
+        def check(response, best):
+            checked, problems = check_card(payload, response)
+            return (checked if not problems else best), problems
+
+        card, card_errors, card_calls = _ask(model, card_prompt(word),
+                                             json.dumps(card_input(payload, passed), ensure_ascii=False),
+                                             card_schema(), 'score_explanations_card', take_call, skip_error, check)
+        calls += card_calls
+        errors += [f'card: {e}' for e in card_errors] if card is None else []
+    if passed['area'] and card is not None:
+        passed['area'] = {**passed['area'], **card}
+    else:
         passed['area'] = fallback_summary([r for i in payload['indicators'] for r in i['requirements']],
                                           payload['name'])
         fallbacks.append(area)
-    return {'passed': passed, 'errors': errors[:40], 'calls': calls, 'fallbacks': fallbacks}
+    return {'passed': passed, 'errors': errors[:40], 'calls': calls, 'fallbacks': fallbacks,
+            'style': _style(passed, payload)}
 
 
 def explain(target, model, *, max_calls=None, concurrency=1, skip_error=None):
@@ -749,7 +889,7 @@ def explain(target, model, *, max_calls=None, concurrency=1, skip_error=None):
     reservations are already serialised, and each worker thread gets its own database connection."""
     import threading
     out = {'version': VERSION, 'run_id': target['run_id'], 'event_id': target['event_id'], 'areas': {},
-           'indicators': {}, 'requirements': {}, 'fallbacks': [], 'calls': 0, 'errors': {}}
+           'indicators': {}, 'requirements': {}, 'fallbacks': [], 'calls': 0, 'errors': {}, 'style': {}}
     areas = []
     for indicator in target['rubric']['indicators']:
         if indicator.get('pillar') not in areas:
@@ -788,6 +928,7 @@ def explain(target, model, *, max_calls=None, concurrency=1, skip_error=None):
             out['errors'][area] = result['errors']
         out['calls'] += result['calls']
         out['fallbacks'] += result['fallbacks']
+        add_notes(out['style'], result.get('style') or {})
         out['areas'][area] = {**result['passed']['area'], 'closest_seen': bool(closest_on_card(area, target))}
         out['indicators'].update(result['passed']['indicators'])
         out['requirements'].update(result['passed']['requirements'])
