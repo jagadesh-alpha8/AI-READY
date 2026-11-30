@@ -534,7 +534,7 @@ def lines(route, cid, *, asked, audit_row, final_record, documents, names, plan,
         elif missing:
             line.update(kind='read_again', text=(
                 f'Read again for {req}: {name} ' + (f'shows {showing}, and ' if showing else 'did not show more, and ')
-                + f'{tail}: {still}. That was not found in the documents you sent.'))
+                + f'{tail}: {still}. That is not evidenced in the documents submitted.'))
         else:
             line.update(kind='read_again', text=f'Read again for {req}: {name} shows everything this asks for.')
         if doc in (plan.get('pages') or {}).get('partial', []):
@@ -584,10 +584,9 @@ def brief(line, cid, *, plan, final_record, names, asked, shown, missing):
             'lowered': _wording(cid, (plan.get('lowered') or {}).get(cid) or []) or None}
 
 
-WRITER_VERSION = 'document-lines-1'
-WRITER_PROMPT = """You write the short lines a college reads on its follow-up page after its final AI-readiness result:
-for each document it sent, what that document did for one practice. The college is our customer. Write to it as
-"you" and "your", plainly and warmly, and be specific about its own document.
+WRITER_VERSION = 'document-lines-2'   # 2 (30 Nov 2026): the house style's screen register
+WRITER_TASK = """Your task: the short lines the institution reads on its follow-up page after its final result: for
+each document it sent, what that document did for one practice. Be specific about the document.
 
 Each line you receive has: kind (what happened: counted, also_counted for a practice it was not asked about,
 already_counted, read_again, lowered, partly_read, could_not_read, could_not_find, no_document, not_checked), the
@@ -600,10 +599,18 @@ Rules:
 2. Name the document and, where given, the page. You may quote a few words from a quotation in double quotes, exactly
    as given; otherwise say it in your own words.
 3. Never say or imply more than the kind says. read_again: say what the document shows, then what is still needed,
-   "not found in the documents you sent", never "you do not have". lowered: say plainly and kindly what the document
+   "not evidenced in the documents submitted", never "you do not have". lowered: say plainly and kindly what the document
    shows, that we now use it, and what would settle it.
 4. No scores, percentages or credit; no requirement codes; nothing about how the assessment works inside.
 5. One or two sentences, at most 60 words."""
+
+
+def _writer_prompt():
+    from .house_style import SCREEN, prompt
+    return prompt(SCREEN, WRITER_TASK)
+
+
+WRITER_PROMPT = _writer_prompt()
 
 
 def writer_schema(ids):
@@ -635,6 +642,8 @@ def check_line(text, line):
     lowered = plain.lower()
     problems += [f'says "{w}"' for w in _BANNED if w in lowered]
     quotes = ' '.join(' '.join(q['quote'].split()) for q in b.get('quotations') or [])
+    from .house_style import SCREEN, vocabulary_problems   # house style (30 Nov): no "owner", "lacks"
+    problems += vocabulary_problems('line', plain, register=SCREEN, allowed=quotes.lower())
     for a, c in _QUOTED.findall(plain):
         if ' '.join((a or c).split()) not in quotes:
             problems.append(f'quotes "{a or c}", which is not in the document\'s passages')
