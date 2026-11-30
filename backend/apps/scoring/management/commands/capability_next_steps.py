@@ -73,7 +73,7 @@ class Command(BaseCommand):
             written = self.imported(target, options['answers'], options['written_by'])
             model = None
         else:
-            model = default_model()
+            model = default_model(writing=True)
             written = write(target, model, max_calls=options['max_calls'])
         self.stdout.write(f"{written['calls']} calls; {len(written['actions'])} steps written; "
                           f"{len(written['fallbacks'])} on the plain checklist.")
@@ -127,7 +127,7 @@ class Command(BaseCommand):
                             'passages': [{k: p[k] for k in ('id', 'role', 'where', 'text')} for p in given['passages']]})
             text = json.dumps(out, indent=2, ensure_ascii=False)
         else:
-            written = write(target, default_model(), max_calls=options['max_calls'])
+            written = write(target, default_model(writing=True), max_calls=options['max_calls'])
             self.stdout.write(f"{written['calls']} calls; {len(written['actions'])} steps written; "
                               f"{len(written['fallbacks'])} on the plain checklist.")
             for key, errors in written['errors'].items():

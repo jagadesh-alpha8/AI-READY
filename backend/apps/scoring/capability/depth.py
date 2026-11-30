@@ -913,11 +913,13 @@ def adjusted_credits(levels, records, *, mode='', share=None):
 # ------------------------------------------------------------------ model adapter
 
 
-def default_model():
+def default_model(writing=False):
     """The configured extraction client as a depth model. Unmetered, for the commands, which cap the
-    number of calls; background jobs use second_layer_jobs.metered_model instead."""
-    from django.conf import settings
-    from apps.scoring.capability.model_choice import scoring_service as get_ai_service
+    number of calls; background jobs use second_layer_jobs.metered_model instead. writing: the commands that only
+    write for a reader (capability_explain, capability_next_steps) go through the writing model, as their jobs do
+    (model_choice.WRITING_JOBS); judging never does."""
+    from apps.scoring.capability import model_choice
+    get_ai_service = model_choice.writing_service if writing else model_choice.scoring_service
     service = []   # made on the first call: checks that need no model call (nothing found) run without a key
 
     def call(system_prompt, user_content, response_schema, schema_name):
@@ -926,6 +928,5 @@ def default_model():
             call.model_name = getattr(service[0], 'model', '') or call.model_name
         return service[0].extract_structured_data(system_prompt=system_prompt, user_content=user_content,
                                                   response_schema=response_schema, schema_name=schema_name)
-    from .model_choice import scoring_model
-    call.model_name = scoring_model() or ''
+    call.model_name = (model_choice.writing_model() if writing else model_choice.scoring_model()) or ''
     return call
