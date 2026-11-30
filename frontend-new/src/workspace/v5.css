@@ -203,3 +203,9 @@
   .v6-topics li { grid-template-columns: 1fr; gap: 6px; }
 }
 
+
+/* The executive summary (30 Nov 2026): verdict sentence, key findings, priorities. */
+.v5-gov { grid-column: 1 / -1; margin: 4px 0 0; font-size: 17px; line-height: 1.4; font-weight: 600; }
+.v5-summ h3 { font-size: 13px; margin: 8px 0 4px; color: var(--g); }
+.v5-summ ol, .v5-prio { margin: 0; padding-left: 20px; }
+.v5-summ li, .v5-prio li { margin-bottom: 6px; line-height: 1.45; }

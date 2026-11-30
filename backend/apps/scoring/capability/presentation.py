@@ -497,6 +497,26 @@ def levels_table():
     return out
 
 
+def executive_view(summary, actions, overall, basics):
+    """Page 1's argument from the executive summary (executive.py), or None when the run has none (page 1 then prints
+    the code-built lines). Each priority carries the step that starts it, as the reports print steps."""
+    if not summary:
+        return None
+    names = glossary.pillars()
+    by_key = {a['key']: a for a in actions}
+    priorities = []
+    for p in summary.get('priorities') or []:
+        action = by_key.get(p.get('step_id') or '')
+        priorities.append({'text': p['text'], 'pillars': [names.get(c, c) for c in p['pillar_codes']],
+                           'step': action.get('view') if action else None,
+                           'area': action['area'] if action else names.get(p['pillar_codes'][0], '')})
+    start = next((t['from'] for t in levels_table() if t['name'] == overall.get('next')), None)
+    return {'governing': summary['governing_sentence'], 'findings': [f['text'] for f in summary['key_findings']],
+            'priorities': priorities, 'next_tier': overall.get('next'), 'next_from': start,
+            'steps': [p for p in priorities if p['step']],
+            'basics_whole': whole(basics)}
+
+
 def build(payload, sentences=None):
     """The view the new reports print. payload: the report payload with explanations attached. sentences: whole
     sentences for cut-off quotations (quote_context.sentences), printed in their place; none for a payload alone."""
@@ -650,6 +670,7 @@ def build(payload, sentences=None):
         action['card_page'] = page_of.get(action['area_code'])
         action['area_score'] = score_of.get(action['area_code'], 0.0)
     basics = basics_score(result, records)
+    executive = executive_view(result.get('executive_summary'), actions, overall, basics)
     summary_lines = []
     if ordered:
         # Nothing is "strong" at 0: then only the weakest line, which names the plainest gap.
@@ -685,7 +706,7 @@ def build(payload, sentences=None):
             'summary_lines': summary_lines, 'start_here': [a for a in actions if a.get('start_here')],
             'basics': {'score': basics, 'whole': whole(basics), 'level': level(basics)['name'],
                        'reaches_next': bool(overall['next']) and level(basics)['stars'] > overall['stars']},
-            'institution_word': word, 'stage1': not final,
+            'institution_word': word, 'stage1': not final, 'executive': executive,
             'confirmed_whole': whole(score), 'shown_whole': shown_whole,
             'to_next_if_confirmed': max(0, levels_table()[min(4, overall['stars'])]['from'] - shown_whole)
             if overall['next'] else 0,
@@ -730,6 +751,10 @@ def for_screens(view):
         'basics': view['basics'], 'documents': view['documents'], 'pages': view.get('pages', 0),
         'requirements': view['requirements'],
         'institution_word': view['institution_word'], 'cards': cards,
+        'executive': None if not view.get('executive') else {
+            **{k: view['executive'][k] for k in ('governing', 'findings', 'next_tier', 'next_from', 'basics_whole')},
+            'priorities': [{'text': p['text'], 'pillars': p['pillars'], 'area': p['area'], 'step': step(p['step'])}
+                           for p in view['executive']['priorities']]},
         'start_here': [{'area': a['area'], 'area_code': a['area_code'], **step(a['view'])} for a in view['start_here']],
         'steps': [{'area': a['area'], 'area_code': a['area_code'], 'area_score': a['area_score'], **step(a['view'])}
                   for a in view['actions']],

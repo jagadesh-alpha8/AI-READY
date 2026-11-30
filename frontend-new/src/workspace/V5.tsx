@@ -62,12 +62,20 @@ export function ResultV5({ v, tag }: { v: ScreenView; tag?: string }) {
       </div>
       <div className="v5-result-r">
         <p className="v5-means">{v.level.meaning}</p>
-        <div className="v5-summ">
-          {v.summary_lines.map((s) => (
-            <div key={s.label}><span className="k">{s.label}</span><span><strong>{s.area}.</strong>{s.fact ? ` ${s.fact}` : ''}</span></div>
-          ))}
-        </div>
+        {v.executive ? (
+          <div className="v5-summ">
+            <h3>{label('key_findings')}</h3>
+            <ol>{v.executive.findings.map((f) => <li key={f}>{f}</li>)}</ol>
+          </div>
+        ) : (
+          <div className="v5-summ">
+            {v.summary_lines.map((s) => (
+              <div key={s.label}><span className="k">{s.label}</span><span><strong>{s.area}.</strong>{s.fact ? ` ${s.fact}` : ''}</span></div>
+            ))}
+          </div>
+        )}
       </div>
+      {v.executive && <p className="v5-gov">{v.executive.governing}</p>}
     </section>
   );
 }
@@ -107,6 +115,17 @@ export function ChartV5({ v, areasLink = true }: { v: ScreenView; areasLink?: bo
 
 export function NextLevelV5({ v }: { v: ScreenView }) {
   if (!v.level.next) return null;
+  const e = v.executive;
+  if (e && e.priorities.length && e.next_tier) {
+    return (
+      <section className="v5-road">
+        <h2>{label('path_to_next', { tier: v.level.next })}</h2>
+        <p>{label('next_tier_line', { tier: e.next_tier, start: e.next_from ?? '', word: v.institution_word })}</p>
+        <ol className="v5-prio">{e.priorities.map((p) => <li key={p.text}>{p.text}</li>)}</ol>
+        <p className="muted">{label('foundations_line', { word: v.institution_word, score: e.basics_whole })}</p>
+      </section>
+    );
+  }
   return (
     <section className="v5-road">
       <h2>{label('path_to_next', { tier: v.level.next })}</h2>
@@ -118,6 +137,26 @@ export function NextLevelV5({ v }: { v: ScreenView }) {
 }
 
 export function WhereToStartV5({ v }: { v: ScreenView }) {
+  // With the executive summary, the first step on each priority (30 Nov 2026); else the weakest areas' steps.
+  const fromSummary = (v.executive?.priorities || []).filter((p) => p.step)
+    .map((p) => ({ ...(p.step as ScreenStep), area: p.area, area_code: p.step?.area_code || p.area }));
+  if (fromSummary.length) {
+    return (
+      <section className="v5-start">
+        <h2>{label('where_to_start')}</h2>
+        <div className="v5-start-grid">
+          {fromSummary.map((s, i) => (
+            <div key={`${s.area}-${i}`} className="v5-start-card">
+              <div className="v5-start-top"><b>{i + 1}</b>{s.kind && <span className="v5-kind">{s.kind}</span>}</div>
+              <strong>{s.title}</strong>
+              {s.builds_on && <p>Builds on {s.builds_on.replace(/^Nothing/, 'nothing')}.</p>}
+              <span className="v5-area">{s.area}</span>
+            </div>
+          ))}
+        </div>
+      </section>
+    );
+  }
   if (!v.start_here.length) return null;
   return (
     <section className="v5-start">

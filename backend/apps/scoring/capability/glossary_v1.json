@@ -287,6 +287,9 @@
   "close_to_next": "Close to the next level: {tier}",
   "strengths": "What you do well",
   "strengths_weak": "The closest things you have",
-  "gaps": "What’s missing"
+  "gaps": "What’s missing",
+  "key_findings": "Key findings",
+  "next_tier_line": "The next level is {tier}, from {start} out of 100. What stands between the {word} and it:",
+  "foundations_line": "Putting the foundational practices in place in every area would bring the {word} to about {score} out of 100."
  }
 }

@@ -322,6 +322,13 @@ export interface ScreenView {
   /** Pages in the documents read (since 27 Nov). */
   pages?: number;
   start_here: ScreenStep[]; steps: ScreenStep[];
+  /** Page 1's argument, written once per run over the nine pillars (capability/executive.py, 30 Nov 2026); absent
+   * from an older result, or where the summary failed its checks: the code-built lines are shown then. */
+  executive?: ScreenExecutive | null;
+}
+export interface ScreenExecutive {
+  governing: string; findings: string[]; next_tier: string | null; next_from: number | null; basics_whole: number;
+  priorities: { text: string; pillars: string[]; area: string; step: ScreenStep | null }[];
 }
 
 export interface NextSteps {
