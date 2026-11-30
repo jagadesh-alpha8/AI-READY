@@ -471,8 +471,12 @@ def card_view(area, step, word):
             near = [{'text': x['text'], 'source': ', '.join(x.get('sources') or [])}
                     for x in (step['have'] or []) + (step['related'] or [])][:3]
             strengths = near or strengths
+    headline = exp.get('headline') or ''
+    # Since explanations-0.7 the headline is the pillar's conclusion and must begin "The <institution word>": it leads
+    # the card. Older text has a short fact there, for page 1 only.
+    lead = headline if written and headline.lower().startswith(f'the {word}') else ''
     return {'written': written, 'verdict': exp.get('verdict') or area.get('summary_short') or '',
-            'headline': exp.get('headline') or '', 'strengths_title': title, 'strengths': strengths[:3],
+            'headline': headline, 'lead': lead, 'strengths_title': title, 'strengths': strengths[:3],
             'gaps': gaps[:3]}
 
 
@@ -509,7 +513,8 @@ def executive_view(summary, actions, overall, basics):
         action = by_key.get(p.get('step_id') or '')
         priorities.append({'text': p['text'], 'pillars': [names.get(c, c) for c in p['pillar_codes']],
                            'step': action.get('view') if action else None,
-                           'area': action['area'] if action else names.get(p['pillar_codes'][0], '')})
+                           'area': action['area'] if action else names.get(p['pillar_codes'][0], ''),
+                           'area_code': (action or {}).get('area_code') or p['pillar_codes'][0]})
     start = next((t['from'] for t in levels_table() if t['name'] == overall.get('next')), None)
     return {'governing': summary['governing_sentence'], 'findings': [f['text'] for f in summary['key_findings']],
             'priorities': priorities, 'next_tier': overall.get('next'), 'next_from': start,
@@ -677,7 +682,10 @@ def build(payload, sentences=None):
         picks = [('Strongest', ordered[0])] if ordered[0]['score'] > 0 else []
         picks += [('Also strong', ordered[1])] if len(ordered) > 2 and ordered[1]['score'] > 0 else []
         picks += [('Weakest', ordered[-1])]
-        summary_lines = [{'label': l, 'area': a['name'], 'fact': a['card']['headline']} for l, a in picks]
+        # Without an executive summary: a short fact per line. Since explanations-0.7 the headline is the pillar's
+        # whole conclusion (it leads the card instead); too long for this column, so the line names the pillar only.
+        summary_lines = [{'label': l, 'area': a['name'],
+                          'fact': a['card']['headline'] if len(a['card']['headline']) <= 90 else ''} for l, a in picks]
     shown_whole = whole(min(100.0, score + held_points))
     if strengths:
         summary = f"Your documents show the most in {strengths[0]['name']}"
@@ -753,8 +761,8 @@ def for_screens(view):
         'institution_word': view['institution_word'], 'cards': cards,
         'executive': None if not view.get('executive') else {
             **{k: view['executive'][k] for k in ('governing', 'findings', 'next_tier', 'next_from', 'basics_whole')},
-            'priorities': [{'text': p['text'], 'pillars': p['pillars'], 'area': p['area'], 'step': step(p['step'])}
-                           for p in view['executive']['priorities']]},
+            'priorities': [{'text': p['text'], 'pillars': p['pillars'], 'area': p['area'], 'area_code': p['area_code'],
+                            'step': step(p['step'])} for p in view['executive']['priorities']]},
         'start_here': [{'area': a['area'], 'area_code': a['area_code'], **step(a['view'])} for a in view['start_here']],
         'steps': [{'area': a['area'], 'area_code': a['area_code'], 'area_score': a['area_score'], **step(a['view'])}
                   for a in view['actions']],

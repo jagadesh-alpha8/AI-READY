@@ -139,19 +139,19 @@ export function NextLevelV5({ v }: { v: ScreenView }) {
 export function WhereToStartV5({ v }: { v: ScreenView }) {
   // With the executive summary, the first step on each priority (30 Nov 2026); else the weakest areas' steps.
   const fromSummary = (v.executive?.priorities || []).filter((p) => p.step)
-    .map((p) => ({ ...(p.step as ScreenStep), area: p.area, area_code: p.step?.area_code || p.area }));
+    .map((p) => ({ ...(p.step as ScreenStep), area: p.area, area_code: p.area_code }));
   if (fromSummary.length) {
     return (
       <section className="v5-start">
         <h2>{label('where_to_start')}</h2>
         <div className="v5-start-grid">
           {fromSummary.map((s, i) => (
-            <div key={`${s.area}-${i}`} className="v5-start-card">
+            <Link key={`${s.area_code}-${i}`} className="v5-start-card" to={`${pathOf('areas')}?area=${s.area_code}`}>
               <div className="v5-start-top"><b>{i + 1}</b>{s.kind && <span className="v5-kind">{s.kind}</span>}</div>
               <strong>{s.title}</strong>
               {s.builds_on && <p>Builds on {s.builds_on.replace(/^Nothing/, 'nothing')}.</p>}
               <span className="v5-area">{s.area}</span>
-            </div>
+            </Link>
           ))}
         </div>
       </section>

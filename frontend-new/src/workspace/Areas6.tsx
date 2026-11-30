@@ -92,7 +92,10 @@ export function AreasV6({ v, area, topic, followUps, onArea, onTopic }: {
           </button>
           {isOpen(a.code) && (
             <div className="v6-area-body">
-              {a.card.verdict && <p className="v6-verdict">{a.card.verdict}</p>}
+              {/* The pillar's conclusion leads its card (explanations-0.7); older text had a short fact here. */}
+              {a.card.lead
+                ? <p className="v6-verdict"><strong>{a.card.lead}</strong>{a.card.verdict ? ` ${a.card.verdict}` : ''}</p>
+                : a.card.verdict && <p className="v6-verdict">{a.card.verdict}</p>}
               <h3 className="v6-sub">{filtering ? 'Topics that match' : 'The four topics in this area'}</h3>
               <ul className="v6-topics">
                 {ts.map((t) => (

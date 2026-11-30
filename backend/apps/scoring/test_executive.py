@@ -61,10 +61,7 @@ class ExecutiveSummaryTests(SimpleTestCase):
             'do not name a rating tier': {'priorities': [dict(prio, text=prio['text'] + ' That reaches Prepared.')]},
             'not in one of its pillars': {'priorities': [dict(prio, condition_ids=[other],
                                                               pillar_codes=['AIQIF-C2'])]},
-            'step_id must be': {'priorities': [dict(prio, step_id='AIQIF-C1.2:AIQIF-C1.2.F1',
-                                                    pillar_codes=['AIQIF-C1', 'AIQIF-C2'],
-                                                    condition_ids=prio['condition_ids'])]} if False else
-            {'priorities': [dict(prio, step_id='AIQIF-C9.1:AIQIF-C9.1.F1')]},
+            'step_id must be': {'priorities': [dict(prio, step_id='AIQIF-C9.1:AIQIF-C9.1.F1')]},
             'give 3': {'key_findings': [first]},
         }
         for words, change in cases.items():

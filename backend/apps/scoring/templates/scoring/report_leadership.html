@@ -1,7 +1,7 @@
 {% load report_tags %}<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{ v.institution }}: AI readiness result</title>{% include "scoring/report_v5_leadership_css.html" %}</head><body>
 {# The leadership report (v5 mock, approved 26 Nov 2026): page 1, then the nine area cards two to a page, strongest first, then About this assessment. #}
-<section class="page p1{% if v.stage1 %} st1{% endif %}">
+<section class="page p1{% if v.stage1 %} st1{% endif %}{% if v.executive %} ex{% endif %}">
 {% if draft %}<div class="draftbar">Draft. The text of this report has not yet been written and checked. It is for InGage review and can't be downloaded by the college.</div>{% endif %}
 <header class="top"><div class="brand">AI-READY</div><div class="meta">{% if v.stage1 %}Stage 1 result{% else %}Final result{% endif %}, {{ exported|date:"F Y" }}</div></header>
 <div class="t1"><h1>{{ v.institution }}</h1><p class="sub">AI readiness result</p></div>
@@ -41,7 +41,7 @@
 {% for a in group %}<section class="card">
 <div class="chead"><div class="ctitle"><h3>{{ a.name }}</h3><p>{{ a.definition }}</p></div>
 <div class="cright"><div class="bar wide">{% if v.stage1 %}{{ a.score|bar:a.to_confirm }}{% else %}{{ a.score|bar }}{% endif %}</div><div class="cscore"><div class="num">{{ a.score|whole }}{% if v.stage1 and a.to_confirm >= 0.5 %}<span class="plus">+{{ a.to_confirm|whole }}</span>{% endif %}</div><div class="lvl">{{ a.level.name }}</div></div></div></div>
-{% if a.card.verdict %}<p class="verdict">{{ a.card.verdict }}</p>{% endif %}
+{% if a.card.lead %}<p class="verdict"><strong>{{ a.card.lead }}</strong>{% if a.card.verdict %} {{ a.card.verdict }}{% endif %}</p>{% elif a.card.verdict %}<p class="verdict">{{ a.card.verdict }}</p>{% endif %}
 <div class="cols"><div><h4>{{ a.card.strengths_title }}</h4>{% if a.card.strengths %}<ul class="well">{% for x in a.card.strengths %}<li>{{ x.text }}{% if x.source %} <small>{{ x.source }}</small>{% endif %}</li>{% endfor %}</ul>{% else %}<p class="none">{{ nothing_yet }}.</p>{% endif %}</div>
 <div><h4>{% term "gaps" %}</h4><ul class="miss">{% for g in a.card.gaps %}<li>{{ g }}</li>{% endfor %}</ul></div></div>
 {% if a.step %}<div class="step"><div class="stitle">{% if a.step.kind %}<span class="kind">{{ a.step.kind }}</span>{% endif %}<strong>{{ a.step.title }}</strong></div>

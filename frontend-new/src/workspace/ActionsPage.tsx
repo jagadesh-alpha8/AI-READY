@@ -68,7 +68,9 @@ function Body({ sprint }: { sprint: Sprint }) {
 /** Plan › Steps (merged design, 27 Nov): what gets you to the next level, then the nine steps as built, the three to
  * start with first. */
 function StepsV6({ v }: { v: ScreenView }) {
-  const first = new Set(v.start_here.map((s) => s.area_code));
+  // The first step on each priority of the executive summary (30 Nov 2026), as page 1 shows; else the weakest areas.
+  const fromSummary = (v.executive?.priorities || []).filter((p) => p.step).map((p) => p.area_code);
+  const first = new Set(fromSummary.length ? fromSummary : v.start_here.map((s) => s.area_code));
   const steps = [...v.steps.filter((s) => first.has(s.area_code)), ...v.steps.filter((s) => !first.has(s.area_code))];
   return (
     <div className="v5">
