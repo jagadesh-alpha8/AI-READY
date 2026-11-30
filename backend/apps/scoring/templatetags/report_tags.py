@@ -107,3 +107,17 @@ def tilecolour(score):
     except (TypeError, ValueError):
         s = 0.0
     return '#FFFFFF' if s <= 0 else TILES[min(4, _whole(s) // 20)]   # the level of the number printed on it
+
+
+@register.simple_tag
+def term(key, **values):
+    """A shared label from glossary_v1.json: {% term "where_to_start" %}, {% term "path_to_next" tier=v.level.next %}."""
+    from apps.scoring.capability import glossary
+    return glossary.label(key, **values)
+
+
+@register.simple_tag
+def status(key):
+    """A practice's status as a reader sees it (glossary_v1.json): {% status "partly" %}."""
+    from apps.scoring.capability import glossary
+    return glossary.status(key)

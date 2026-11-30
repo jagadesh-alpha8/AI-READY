@@ -18,21 +18,17 @@ promises, and completing an action changes no score until a reassessment finds t
 """
 from .engine import LEVELS, documented
 
+from . import glossary
+
 VERSION = 'priority-plan-0.2'   # 0.2 (22 Nov 2026): credit held for depth; follow_up gains
 MAX_ACTIONS = 8          # key indicators in the plan
 MAX_CONDITIONS = 24      # requirements in the plan
 STEP = 10                # the target is the next multiple of STEP above the current score
 EFFORT = {('complete', 'F'): 1, ('complete', 'A'): 1.5, ('complete', 'O'): 2,
           ('establish', 'F'): 2, ('establish', 'A'): 3, ('establish', 'O'): 4}
-DEFAULT_TIERS = (('Starting out', 0), ('Getting there', 20), ('Prepared', 40), ('Advanced', 60), ('Leading', 80))
-#: What each level means, for the reports and screens (frontend-new/src/utils/levels.ts holds the same table).
-LEVEL_MEANINGS = {
-    'Starting out': 'A few AI practices are in place. Most areas have yet to start.',
-    'Getting there': 'Foundations are in place in some areas. AI is not yet part of everyday teaching and operations.',
-    'Prepared': 'Foundations are in place in most areas, and AI is in use in several of them.',
-    'Advanced': 'AI is in regular use across most areas, with results being reviewed.',
-    'Leading': 'AI is embedded across the institution, with measured results and continuous improvement.',
-}
+#: The rating tiers and what each means, for the reports and screens: glossary_v1.json (the front end reads the same).
+DEFAULT_TIERS = glossary.tiers()
+LEVEL_MEANINGS = glossary.tier_meanings()
 
 
 def tiers():

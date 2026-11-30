@@ -2,17 +2,12 @@
  * Readiness levels: stars and a plain name for every score (Siddharth, 23 Nov: replaces Silver / Gold / Platinum /
  * Diamond, which read as commercial). One star per 20 points, so every college has a level, the lowest included.
  * The bands are provisional until calibrated across colleges; the back end uses the same table
- * (apps/scoring/capability/action_plan.py LEVELS). Change both together.
+ * (the glossary, utils/glossary.ts): change the names and meanings there.
  */
+import { TIERS } from './glossary.ts';
 export interface Level { stars: number; name: string; from: number; meaning: string }
 
-export const LEVELS: Level[] = [
-  { stars: 1, name: 'Starting out', from: 0, meaning: 'A few AI practices are in place. Most areas have yet to start.' },
-  { stars: 2, name: 'Getting there', from: 20, meaning: 'Foundations are in place in some areas. AI is not yet part of everyday teaching and operations.' },
-  { stars: 3, name: 'Prepared', from: 40, meaning: 'Foundations are in place in most areas, and AI is in use in several of them.' },
-  { stars: 4, name: 'Advanced', from: 60, meaning: 'AI is in regular use across most areas, with results being reviewed.' },
-  { stars: 5, name: 'Leading', from: 80, meaning: 'AI is embedded across the institution, with measured results and continuous improvement.' },
-];
+export const LEVELS: Level[] = TIERS.map(({ stars, name, from, meaning }) => ({ stars, name, from, meaning }));
 
 export function levelFor(score: number | null | undefined): Level & { next: Level | null; pointsToNext: number } {
   const s = Math.max(0, Math.min(100, score ?? 0));

@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { pathOf } from '../navigation';
 import type { ScreenPractice, ScreenStep, ScreenView } from '../types/capability';
+import { label, status } from '../utils/glossary';
 
 const STAR = 'M12 2.6l2.9 6.1 6.6.9-4.8 4.6 1.2 6.6L12 17.6 6.1 20.8l1.2-6.6L2.5 9.6l6.6-.9z';
 
@@ -73,8 +74,8 @@ export function ResultV5({ v, tag }: { v: ScreenView; tag?: string }) {
 
 export function ChartV5({ v, areasLink = true }: { v: ScreenView; areasLink?: boolean }) {
   const held = v.stage1 && v.held_whole > 0;
-  const toNext = v.level.next ? (v.level.points_to_next <= 2 ? `Close to the next level: ${v.level.next}`
-    : `${v.level.points_to_next} points to the next level: ${v.level.next}`) : '';
+  const toNext = v.level.next ? (v.level.points_to_next <= 2 ? label('close_to_next', { tier: v.level.next })
+    : label('points_to_next', { points: v.level.points_to_next, tier: v.level.next })) : '';
   return (
     <section className="surface surface-pad v5-chart" aria-label="Where you stand">
       <div className="section-head">
@@ -108,7 +109,7 @@ export function NextLevelV5({ v }: { v: ScreenView }) {
   if (!v.level.next) return null;
   return (
     <section className="v5-road">
-      <h2>What gets you to {v.level.next}</h2>
+      <h2>{label('path_to_next', { tier: v.level.next })}</h2>
       <p>Finishing the basics in every area would bring you to about <strong>{v.basics.whole} out of 100</strong>
         {v.basics.reaches_next ? `, which is ${v.basics.level}.` : `. To reach ${v.level.next}, the next practices in each topic, the ones that show a thing in use, are needed too.`}
         {' '}The basics are the first two practices in each topic: the ones that show a thing has been set up.</p>
@@ -120,8 +121,8 @@ export function WhereToStartV5({ v }: { v: ScreenView }) {
   if (!v.start_here.length) return null;
   return (
     <section className="v5-start">
-      <h2>Where to start</h2>
-      <p className="muted">The first step in each of your three weakest areas.</p>
+      <h2>{label('where_to_start')}</h2>
+      <p className="muted">{label('where_to_start_note')}</p>
       <div className="v5-start-grid">
         {v.start_here.map((s, i) => (
           <Link key={s.area_code} className="v5-start-card" to={`${pathOf('areas')}?area=${s.area_code}`}>
@@ -149,7 +150,7 @@ export function StepV5({ s, stage1 }: { s: ScreenStep; stage1: boolean }) {
   );
 }
 
-const STATUS: Record<string, string> = { shown: 'In place', partly: 'Partly in place', missing: 'Not found' };
+const STATUS: Record<string, string> = { shown: status('shown'), partly: status('partly'), missing: status('missing') };
 
 export function Practice({ p, stage1, followUp }: { p: ScreenPractice; stage1: boolean; followUp?: string }) {
   // The page cites the documents as the detailed report does (26 Nov); the passage behind a finding is one click away.

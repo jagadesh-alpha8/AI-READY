@@ -4,6 +4,7 @@ import { LEVELS, levelFor, whole } from '../utils/levels';
 import { Icon, Stars } from './Icon';
 import type { ChecklistItem, NextStepAction } from '../types/capability';
 import type { AreaView, ResultView } from './useResult';
+import { status } from '../utils/glossary';
 
 /** "1 point", "3 points"; at least 1 when there is anything at all. */
 export const pts = (n: number) => { const v = Math.max(1, Math.round(n)); return `${v} point${v === 1 ? '' : 's'}`; };
@@ -135,7 +136,7 @@ export type { AreaView };
 
 /** One checklist line: the label (partly in place, not found in your documents, not started) and "done when". */
 export function ChecklistLine({ item }: { item: ChecklistItem }) {
-  return <li><span className={`ws-tag${item.label === 'Partly in place' ? '' : ' amber'}`}>{item.label}</span> Done when {item.done_when}</li>;
+  return <li><span className={`ws-tag${item.label === status('partly') ? '' : ' amber'}`}>{item.label}</span> Done when {item.done_when}</li>;
 }
 
 const ownerText = (o: NextStepAction['owner']) => `${o.name.charAt(0).toUpperCase()}${o.name.slice(1)}${o.suggested ? ' (suggested)' : ''}`;

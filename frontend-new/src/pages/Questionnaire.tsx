@@ -22,6 +22,7 @@ import { FINAL_SCORE, newKey, pillarName } from '../utils/capability';
 import { errorMessage } from '../utils/errors';
 import { dateTime, humanize, tidyText, valueText } from '../utils/format';
 import { answerState, littleAfter } from '../utils/answers';
+import { status } from '../utils/glossary';
 
 /**
  * The questionnaire of the new flow (Siddharth / Harsha, 12 Nov 2026), one item at a time, each with an answer box,
@@ -677,7 +678,7 @@ function StageOneFound({ ids, found }: { ids: string[]; found: Map<string, Scree
       ) : ps.map((p) => (
         <p key={p.id}>
           {ps.length > 1 && <b>{p.label_short}: </b>}
-          {p.status === 'missing' ? 'Not found in the documents you sent.' : [p.found, p.why].filter(Boolean).join(' ') || (p.status === 'shown' ? 'In place.' : 'Partly in place.')}
+          {p.status === 'missing' ? 'Not found in the documents you sent.' : [p.found, p.why].filter(Boolean).join(' ') || (p.status === 'shown' ? `${status('shown')}.` : `${status('partly')}.`)}
           {!!p.evidence_in?.length && <small> {p.evidence_in.join('; ')}</small>}
         </p>
       ))}

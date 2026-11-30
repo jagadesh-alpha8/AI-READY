@@ -12,6 +12,7 @@ import re
 from functools import lru_cache
 
 from .action_plan import LEVEL_MEANINGS, tier_for, tiers
+from . import glossary
 from .report_projection import AREA_DEFINITIONS, AREA_TITLES, PILLARS, TOPIC_DEFINITIONS
 
 STAGE_ORDER = {'F': 0, 'A': 1, 'O': 2}
@@ -146,7 +147,7 @@ def _records_that_show(cid):
     return text[:1].upper() + text[1:]
 
 
-STATUS_WORDS = {'shown': 'in place', 'partly': 'partly in place', 'missing': 'not found'}
+STATUS_WORDS = {k: glossary.status(k).lower() for k in ('shown', 'partly', 'missing')}   # glossary_v1.json
 
 
 def topic_line(rows):
@@ -460,9 +461,9 @@ def card_view(area, step, word):
         strengths = [{'text': f"\u201c{area['quote']['text']}\u201d", 'source': area['quote']['source']}]
     gaps = [g['text'] for g in exp.get('gaps') or []] if written else \
         [practice_label(m['id'])[0] for m in (area.get('missing') or [])[:3]]
-    title = 'What you do well'
+    title = glossary.label('strengths')
     if area['score'] < CLOSEST_BELOW:
-        title = 'The closest things you have'
+        title = glossary.label('strengths_weak')
         if step and step['written'] and not step['start']:
             near = [{'text': x['text'], 'source': ', '.join(x.get('sources') or [])}
                     for x in (step['have'] or []) + (step['related'] or [])][:3]

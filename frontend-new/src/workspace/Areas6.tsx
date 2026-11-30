@@ -10,13 +10,14 @@ import type { ScreenCard, ScreenView } from '../types/capability';
 import { Icon } from './Icon';
 import { BarV5, Practice, round } from './V5';
 import { countsInWords } from '../utils/practices';
+import { status } from '../utils/glossary';
 
 export { countsInWords };
 
 type Topic = ScreenCard['topics'][number];
 type Status = 'all' | 'shown' | 'partly' | 'missing';
 const FILTERS: { key: Status; label: string }[] = [
-  { key: 'all', label: 'All' }, { key: 'shown', label: 'In place' }, { key: 'partly', label: 'Partly in place' }, { key: 'missing', label: 'Not found' },
+  { key: 'all', label: 'All' }, { key: 'shown', label: status('shown') }, { key: 'partly', label: status('partly') }, { key: 'missing', label: status('missing') },
 ];
 
 const has = (text: string | undefined, q: string) => !!text && text.toLowerCase().includes(q);

@@ -1,0 +1,28 @@
+/**
+ * The names and terms a reader sees, shared with the back end: a copy of
+ * backend/apps/scoring/capability/glossary_v1.json, made by scripts/sync_glossary.py (never edit the copy by hand).
+ * Pillars, dimensions (the key indicators), rating tiers, practice statuses and the labels the reports and screens
+ * share, so the website and the PDFs can't drift apart.
+ */
+import data from '../generated/glossary.json' with { type: 'json' };
+
+export type StatusKey = 'shown' | 'partly' | 'missing' | 'missing_long' | 'not_started';
+type LabelKey = keyof typeof data.labels;
+
+export const GLOSSARY_VERSION = data.version;
+
+/** {code: name} in rubric order. */
+export const PILLARS: Record<string, string> = Object.fromEntries(data.pillars.map((p) => [p.code, p.name]));
+export const PILLAR_DEFINITIONS: Record<string, string> = Object.fromEntries(data.pillars.map((p) => [p.code, p.definition]));
+/** The key indicators' names (topics until 30 Nov 2026). */
+export const DIMENSIONS: Record<string, string> = Object.fromEntries(data.dimensions.map((d) => [d.code, d.name]));
+export const DIMENSION_DEFINITIONS: Record<string, string> = Object.fromEntries(data.dimensions.map((d) => [d.code, d.definition]));
+/** The rating tiers, lowest first. */
+export const TIERS: { name: string; from: number; stars: number; meaning: string }[] = data.tiers;
+
+export const status = (key: StatusKey): string => data.status[key];
+
+/** A shared label with its {placeholders} filled: label('path_to_next', { tier: 'Prepared' }). */
+export function label(key: LabelKey, values: Record<string, string | number> = {}): string {
+  return data.labels[key].replace(/\{(\w+)\}/g, (m, k: string) => (k in values ? String(values[k]) : m));
+}

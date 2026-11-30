@@ -8,90 +8,14 @@ from .action_plan import tiers
 import re
 
 
-PILLARS = {
-    'AIQIF-C1': 'Leadership and investment',
-    'AIQIF-C2': 'Responsible and safe AI',
-    'AIQIF-C3': 'Curriculum and teaching',
-    'AIQIF-C4': 'Faculty and staff',
-    'AIQIF-C5': 'Student skills and careers',
-    'AIQIF-C6': 'Technology and data',
-    'AIQIF-C7': 'Research and innovation',
-    'AIQIF-C8': 'Services and partnerships',
-    'AIQIF-C9': 'Measurement and improvement',
-}
-#: One line under each area's name in the reports and on the website (the v5 mocks, 26 Nov 2026; Siddharth: they
-#: stand as drafted; Harsha may correct them against the rubric).
-AREA_DEFINITIONS = {
-    'AIQIF-C1': 'A plan, a budget and a named lead for AI',
-    'AIQIF-C2': 'Rules for using AI fairly and safely',
-    'AIQIF-C3': 'AI in what is taught and how it is taught',
-    'AIQIF-C4': 'Training teachers and staff in AI, and checking it',
-    'AIQIF-C5': 'AI skills for students, and a route to jobs',
-    'AIQIF-C6': 'The computing, data and security AI depends on',
-    'AIQIF-C7': 'AI in research, innovation, patents and start-ups',
-    'AIQIF-C8': 'AI in services, and work with industry partners',
-    'AIQIF-C9': 'Measuring results and acting on them',
-}
-# One line for each topic, for the detailed report's front page (Siddharth, 26 Nov): what it covers, in the style of
-# AREA_DEFINITIONS, drawn from its six practices. Drafts; Harsha checks them with the practice labels.
-TOPIC_DEFINITIONS = {
-    'AIQIF-C1.1': 'An AI priority in the plan, acted on and checked',
-    'AIQIF-C1.2': 'Who decides about AI, and how decisions are followed up',
-    'AIQIF-C1.3': 'Money and resources for AI, weighed against need and benefit',
-    'AIQIF-C1.4': 'Bringing in new tools and helping people use them',
-    'AIQIF-C2.1': 'A policy on using AI, applied and kept up to date',
-    'AIQIF-C2.2': 'Protecting personal data and weighing the risks of AI',
-    'AIQIF-C2.3': 'Knowing which AI tools are in use, testing and watching them',
-    'AIQIF-C2.4': 'A person can review or overturn an AI decision',
-    'AIQIF-C3.1': 'AI taught and assessed within degree programmes',
-    'AIQIF-C3.2': 'Basic AI understanding for students of every subject',
-    'AIQIF-C3.3': 'Using AI in teaching and assessment, with rules for students',
-    'AIQIF-C3.4': 'Projects and labs where students build with AI',
-    'AIQIF-C4.1': 'Faculty learning about AI, and checking what they know',
-    'AIQIF-C4.2': 'AI skills for particular teaching and research roles',
-    'AIQIF-C4.3': 'Faculty using AI in their own academic work, with checks',
-    'AIQIF-C4.4': 'Training and support for administrative staff',
-    'AIQIF-C5.1': 'Basic AI understanding for students, delivered and assessed',
-    'AIQIF-C5.2': 'An advanced AI pathway, with skills shown in practice',
-    'AIQIF-C5.3': 'Student AI projects and portfolios, judged fairly',
-    'AIQIF-C5.4': 'AI internships and jobs, and what came of them',
-    'AIQIF-C6.1': 'Computers fit for AI work, kept running',
-    'AIQIF-C6.2': 'Institutional data that is listed, owned and checked',
-    'AIQIF-C6.3': 'Keeping systems secure and recovering after a failure',
-    'AIQIF-C6.4': 'A lab or online space where learners use AI',
-    'AIQIF-C7.1': 'AI research projects, led, reviewed and checked',
-    'AIQIF-C7.2': 'A centre or service that mentors AI projects',
-    'AIQIF-C7.3': 'Funding, patents and incubation for AI ventures',
-    'AIQIF-C7.4': 'AI work with research partners, for public benefit',
-    'AIQIF-C8.1': 'AI in the institution\'s own services, monitored for benefit',
-    'AIQIF-C8.2': 'AI work with industry partners, delivered and reviewed',
-    'AIQIF-C8.3': 'Routes from study into AI jobs and ventures',
-    'AIQIF-C8.4': 'Measuring what an AI initiative actually achieved',
-    'AIQIF-C9.1': 'Regular reviews against set indicators, used to set priorities',
-    'AIQIF-C9.2': 'Records that trace each claim to its evidence',
-    'AIQIF-C9.3': 'Keeping reviews up to date as things change',
-    'AIQIF-C9.4': 'Feedback on initiatives, acted on and checked',
-}
-AREA_TITLES = {
-    'AIQIF-C1.1': 'AI strategy and priorities', 'AIQIF-C1.2': 'Decision-making and accountability',
-    'AIQIF-C1.3': 'Funding and resource planning', 'AIQIF-C1.4': 'Adoption and staff support',
-    'AIQIF-C2.1': 'Responsible-use guidance', 'AIQIF-C2.2': 'Privacy and risk management',
-    'AIQIF-C2.3': 'Oversight of AI systems and data', 'AIQIF-C2.4': 'Human review and appeals',
-    'AIQIF-C3.1': 'AI learning within programmes', 'AIQIF-C3.2': 'AI literacy across disciplines',
-    'AIQIF-C3.3': 'AI in teaching and assessment', 'AIQIF-C3.4': 'Applied AI learning',
-    'AIQIF-C4.1': 'Faculty AI literacy', 'AIQIF-C4.2': 'Role-specific faculty skills',
-    'AIQIF-C4.3': 'AI in academic work', 'AIQIF-C4.4': 'Staff development and support',
-    'AIQIF-C5.1': 'Student AI literacy and access', 'AIQIF-C5.2': 'Advanced student skills',
-    'AIQIF-C5.3': 'Student projects and portfolios', 'AIQIF-C5.4': 'Internships and career progression',
-    'AIQIF-C6.1': 'Computing access and AI suitability', 'AIQIF-C6.2': 'Usable institutional data',
-    'AIQIF-C6.3': 'Security and recovery', 'AIQIF-C6.4': 'Accessible AI learning environments',
-    'AIQIF-C7.1': 'AI research and applied inquiry', 'AIQIF-C7.2': 'Innovation and mentoring support',
-    'AIQIF-C7.3': 'Funding, intellectual property and enterprise', 'AIQIF-C7.4': 'Research collaboration and public benefit',
-    'AIQIF-C8.1': 'Digital services and AI operations', 'AIQIF-C8.2': 'Industry collaboration',
-    'AIQIF-C8.3': 'Employment and enterprise pathways', 'AIQIF-C8.4': 'Measuring educational and business benefits',
-    'AIQIF-C9.1': 'Institutional measurement and review', 'AIQIF-C9.2': 'Traceable institutional evidence',
-    'AIQIF-C9.3': 'Keeping assessments up to date', 'AIQIF-C9.4': 'Testing, feedback and improvement',
-}
+from . import glossary
+
+#: Names and one-line definitions come from glossary_v1.json (30 Nov 2026), so the reports, the screens and the model
+#: writers use one set. AREA_TITLES are the dimensions' names (the key indicators; "topics" until 30 Nov).
+PILLARS = glossary.pillars()
+AREA_DEFINITIONS = glossary.pillar_definitions()
+TOPIC_DEFINITIONS = glossary.dimension_definitions()
+AREA_TITLES = glossary.dimensions()
 STAGES = {'F': 'Starting capability', 'A': 'Repeated use', 'O': 'Results and review'}
 STATE_LABELS = {'met': 'Demonstrated', 'not_met': 'Documented shortfall',
                 'unknown': 'Not established', 'conflicting': 'Contradictory evidence'}
