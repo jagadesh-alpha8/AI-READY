@@ -249,19 +249,19 @@ function ReviewItem({ sprint, item, position, total, onSkip, onDone }: {
   };
 
   return (
-    <Panel title={`Item ${position} of ${total}`} sub={item.reason} actions={<Pill status={item.conflict ? 'blocked' : 'pending'} label={item.conflict ? 'Values disagree' : 'High-risk fact'} />}>
+    <Panel title={`Item ${position} of ${total}`} sub={item.reason} actions={<Pill status={item.conflict ? 'blocked' : 'pending'} label={item.kind === 'identity' ? 'Institution' : item.conflict ? 'Values differ' : 'Check this value'} />}>
       <form onSubmit={submit} className="questionnaire-item">
         <h3>{item.question}</h3>
-        {item.suggestion && <p><b>Suggested:</b> {tidyText(item.suggestion)}</p>}
-        {item.affected_requirements.length > 0 && <p className="muted">Affects {item.affected_requirements.join(', ')}</p>}
+        {item.suggestion && <p>{tidyText(item.suggestion)}</p>}
+        {(item.affected_pillars?.length ?? 0) > 0 && <p className="muted">Relevant to: {item.affected_pillars!.join(', ')}</p>}
         <fieldset className="check-list">
-          <legend className="muted">{item.kind === 'identity' ? 'Which institution do these documents belong to?' : 'Which value is correct?'}</legend>
+          <legend className="muted">{item.kind === 'identity' ? 'Institutions named in the documents' : 'Values in the documents'}</legend>
           {item.alternatives.map((alt, i) => (
             <label key={i} className="field inline">
               <input type="radio" name={`alt-${item.id}`} checked={item.kind === 'identity' ? choice === String(alt.value) : choice === alt.fact_ids[0]}
                 onChange={() => { setChoice(item.kind === 'identity' ? String(alt.value) : alt.fact_ids[0]); setAnswer(''); }} />
               <span><b>{valueText(alt.value)}</b>
-                {alt.excerpts.slice(0, 2).map((x) => <small key={x.fact_id} className="cell-sub">{x.filename}{x.page && `, p. ${x.page}`}: “{tidyText(x.quote)}”</small>)}
+                {alt.excerpts.slice(0, 2).map((x) => <small key={x.fact_id} className="cell-sub">{x.document || x.filename}{x.page && `, page ${x.page}`}: “{tidyText(x.quote)}”</small>)}
               </span>
             </label>
           ))}

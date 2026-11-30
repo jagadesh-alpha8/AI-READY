@@ -197,10 +197,12 @@ export interface ReviewCase {
   conflict: boolean;
   essential_scope: boolean;
   affected_requirements: string[];
+  /** The pillars the item bears on, by name (the college sees these; staff also see the requirement codes). */
+  affected_pillars?: string[];
   alternatives: {
     value: unknown;
     fact_ids: string[];
-    excerpts: { fact_id: string; filename: string; page: string; quote: string; verification: string | null }[];
+    excerpts: { fact_id: string; filename: string; document?: string; page: string; quote: string; verification: string | null }[];
   }[];
   fact_ids: string[];
   initial: boolean;
