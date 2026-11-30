@@ -17,6 +17,7 @@ import type { ReportReadiness, ScreenView } from '../types/capability';
 import { useState } from 'react';
 import './v5.css';
 import { JOURNEY, useJourney } from './journey';
+import { label } from '../utils/glossary';
 
 /** The college's dashboard (Vijay, 23 Nov): the level, what you do well, where to focus, and the next step. */
 export function OverviewPage() {
@@ -121,7 +122,7 @@ function OverviewBody({ sprint }: { sprint: Sprint }) {
       {startHere.length > 0 && (
         <>
           <div className="spacer" />
-          <div className="section-head"><div><h2>Where to start</h2><p>A step in each of your three weakest areas</p></div>
+          <div className="section-head"><div><h2>{label('where_to_start')}</h2><p>{label('where_to_start_note')}</p></div>
             <Link className="text-btn" to={pathOf('actions')}>All recommended actions <Icon name="chevron" size={14} /></Link></div>
           <div className="ws-action-list">{startHere.map((a, i) => <ActionCard key={a.key} a={a} n={i + 1} compact />)}</div>
         </>

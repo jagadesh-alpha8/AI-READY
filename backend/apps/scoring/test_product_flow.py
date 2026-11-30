@@ -120,26 +120,37 @@ class ProductFlowTests(APITestCase):
         return {'conditions': rows}
 
     def reply_score_explanations(self, payload):
-        # A careful writer: credit from the first quotation, gaps from what is missing, nothing else.
+        # A careful writer (explanations-0.7, third person): credit from the first quotation, gaps from what is
+        # missing, nothing else.
         requirements, indicators = [], []
+        word = payload['institution_word']
         for indicator in payload['indicators']:
-            indicators.append({'code': indicator['code'], 'found': 'You have made a start here.',
-                               'text': 'Some requirements are shown; the rest are next steps.', 'looked': '',
-                               'next_step': 'See the next step under each requirement.'})
+            indicators.append({'code': indicator['code'], 'found': 'A start has been made here.',
+                               'text': 'Some practices are evidenced; the rest have recommendations.', 'looked': '',
+                               'next_step': 'See the recommendation under each practice.'})
             for r in indicator['requirements']:
                 credited = r['result'] in ('shown in full', 'partly shown') and r['quotations']
                 full = r['result'] == 'shown in full'
                 gap = not full and not r['result'].startswith('not judged')
                 requirements.append({
                     'condition_id': r['condition_id'], 'quote_ids': ['Q1'] if credited else [],
-                    'found': f"Your {r['quotations'][0]['document']} records this." if credited else '',
-                    'text': 'This is shown.' if full else 'This is partly shown.' if credited else 'Not yet shown.',
-                    'looked': 'We read the documents listed for this area.' if gap else '',
+                    'found': (f'The {word} has this on record: "{r["quotations"][0]["text"][:40].strip()}".'
+                              if credited else ''),
+                    'text': 'This is evidenced.' if full else 'This is partly evidenced.' if credited else
+                    'This is not evidenced in the documents reviewed.',
+                    'looked': 'The documents listed for this pillar were reviewed.' if gap else '',
                     'next_step': 'Add a record that shows what is missing.' if gap else ''})
-        from .test_explanations import card
-        return {'area': {'found': 'Your foundations are good.', 'text': 'You have made a solid start.', 'looked': '',
-                         'next_step': '', **card(payload)},
+        return {'area': {'found': 'The foundations are in place.', 'text': 'A solid start has been made.',
+                         'looked': '', 'next_step': ''},
                 'indicators': indicators, 'requirements': requirements}
+
+    def reply_score_explanations_card(self, payload):
+        from .test_explanations import card_from_input
+        return card_from_input(payload)
+
+    def reply_executive_summary(self, payload):
+        from .test_explanations import summary_from_input
+        return summary_from_input(payload)
 
     def reply_capability_advice(self, payload):
         return {'advice': [{'condition_id': a['id'], 'operation': a['operation'],
@@ -806,15 +817,20 @@ class ProductFlowTests(APITestCase):
         explained = self.run_queued()[0]
         self.assertEqual((explained.operation, explained.result['explained'], explained.result['fallbacks']),
                          ('explain', 216, 0))
-        self.assertEqual(explained.result['calls'], 9)   # one per area
+        self.assertEqual(explained.result['calls'], 19)   # findings and card for each area, one summary (0.8)
         detail = self.client.get(f'{self.base}/{provisional.pk}').data['assessment']
         credited = next(r for r in detail['records'] if (r.get('credit') or 0) > 0)
-        self.assertIn('records this', credited['explanation']['found'])
+        self.assertIn('has this on record', credited['explanation']['found'])
         self.assertTrue(all(r['explanation']['text'] for r in detail['records']))
-        self.assertEqual(detail['result']['documented']['pillars'][0]['explanation']['text'], 'You have made a solid start.')
+        self.assertEqual(detail['result']['documented']['pillars'][0]['explanation']['text'], 'A solid start has been made.')
         report = self.reports(provisional)   # all four formats render with them
         html = self.client.get(f'{self.base}/{provisional.pk}/report', {'audience': 'leadership', 'file': 'html'})
-        self.assertIn('Your foundations are good. You have made a solid start.', html.content.decode())   # the area explanation
+        self.assertIn('The foundations are in place. A solid start has been made.', html.content.decode())   # the area explanation
+        # The executive summary (explanations-0.8) leads page 1: the verdict, the key findings, the priorities.
+        page = self.client.get(f'{self.base}/{provisional.pk}/report', {'audience': 'summary', 'file': 'html'}).content.decode()
+        self.assertIn('out of 100: a start has been made, and much is still to do.', page)
+        self.assertIn('Key findings', page)
+        self.assertIn('class="prio"', page)
         # Test 13 (20 Nov) found the leadership PDF and both evidence reports without them; all three carry them now.
         # The PDFs made by self.reports() above are kept (report_views.pdf_cache_key); render them afresh to read them.
         fresh = patch('apps.scoring.capability.report_views.cache_get', return_value=None)
@@ -832,15 +848,15 @@ class ProductFlowTests(APITestCase):
                 response = self.client.get(f'{self.base}/{provisional.pk}/report', {'audience': audience, 'file': 'pdf'})
                 self.assertEqual(response.status_code, 200, audience)
                 text = ' '.join(printed)
-                self.assertIn('You have made a start here.', text, audience)   # a key indicator's explanation
+                self.assertIn('A start has been made here.', text, audience)   # a key indicator's explanation
                 printed.clear()
         with patch.object(fpdf.FPDF, 'multi_cell', capture):
             self.client.get(f'{self.base}/{provisional.pk}/report', {'audience': 'evidence', 'file': 'pdf'})
         self.assertIn('Next step: Add a record that shows what is missing.', ' '.join(printed))   # per requirement
         evidence = self.client.get(f'{self.base}/{provisional.pk}/report', {'audience': 'evidence', 'file': 'html'})
-        self.assertIn('records this.', evidence.content.decode())   # a requirement's "what we found"
+        self.assertIn('has this on record', evidence.content.decode())   # a requirement's "what we found"
         self.assertIn('<strong>Where we looked:</strong>', evidence.content.decode())
-        self.assertIn('You have made a start here.', html.content.decode())   # a key indicator's
+        self.assertIn('A start has been made here.', html.content.decode())   # a key indicator's
         self.assertEqual(report['explanations_version'], explanations.VERSION)
         # Stored beside the run: the completed event, and so every integrity hash, is unchanged.
         event = provisional.events.get(state='completed')

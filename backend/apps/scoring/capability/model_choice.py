@@ -11,8 +11,8 @@ from django.core.exceptions import ImproperlyConfigured
 EFFORTS = ('none', 'low', 'medium', 'high', 'xhigh', 'max')
 #: Calls that write or route rather than judge: they never decide a requirement's credit themselves.
 WRITING = frozenset({'depth_question_plan', 'depth_question_links', 'depth_questions', 'answer_check',
-                     'score_explanations', 'capability_advice', 'capability_advice_repair', 'institution_plan_parse',
-                     'next_step'})
+                     'score_explanations', 'score_explanations_card', 'executive_summary', 'capability_advice', 'capability_advice_repair', 'institution_plan_parse',
+                     'next_step', 'document_lines'})
 #: Gemini's reasoning levels for a Claude/OpenAI-style effort name.
 GEMINI_EFFORT = {'none': 'minimal', 'low': 'low', 'medium': 'medium', 'high': 'high', 'xhigh': 'high', 'max': 'high'}
 
@@ -49,14 +49,40 @@ def tier(schema_name):
         else 'judging'
 
 
-def scoring_service():
-    """The client scoring calls go through."""
+#: Second-layer jobs that only write text a reader sees: they use the writing model when one is set.
+WRITING_JOBS = frozenset({'explain', 'next_steps', 'questions'})
+
+
+def writing_model():
+    """The model the writing jobs use: CAPABILITY_AI_WRITING_MODEL when the switch is on and it is set, else the
+    scoring model."""
+    chosen = getattr(settings, 'CAPABILITY_AI_WRITING_MODEL', '') if switched_on() else ''
+    return chosen or scoring_model()
+
+
+def separate_writing_model():
+    """True when the writing jobs use a model of their own (switch on, CAPABILITY_AI_WRITING_MODEL set and different
+    from the scoring model). Otherwise they go through exactly the scoring client, as before."""
+    chosen = getattr(settings, 'CAPABILITY_AI_WRITING_MODEL', '') if switched_on() else ''
+    return bool(chosen) and chosen != settings.CAPABILITY_AI_MODEL
+
+
+def writing_service():
+    """The client a writing job goes through (WRITING_JOBS): the scoring client, or one on the writing model with
+    the same key and host. Never used for judging."""
+    if not separate_writing_model():
+        return scoring_service()
+    return scoring_service(model=settings.CAPABILITY_AI_WRITING_MODEL)
+
+
+def scoring_service(model=None):
+    """The client scoring calls go through (model: another model on the same key and host, for writing_service)."""
     from apps.extraction.services.ai_service import get_ai_service
     if not switched_on():
         return get_ai_service()
     if not settings.CAPABILITY_AI_MODEL:
         raise ImproperlyConfigured('CAPABILITY_AI_API_KEY is set but CAPABILITY_AI_MODEL is not: name the scoring model.')
-    service = get_ai_service(api_key=settings.CAPABILITY_AI_API_KEY, model=settings.CAPABILITY_AI_MODEL,
+    service = get_ai_service(api_key=settings.CAPABILITY_AI_API_KEY, model=model or settings.CAPABILITY_AI_MODEL,
                              base_url=settings.CAPABILITY_AI_BASE_URL or '')   # never AI_BASE_URL (extraction's)
     if hasattr(service, 'json_output'):
         service.json_output = True   # Claude: JSON output (works with thinking) instead of a forced tool call

@@ -305,7 +305,8 @@ export interface ScreenPractice {
 }
 export interface ScreenCard {
   code: string; name: string; definition: string; score: number; level: string; level_index: number; to_confirm: number;
-  card: { written: boolean; verdict: string; headline: string; strengths_title: string;
+  /** lead: the pillar's conclusion, which leads the card (explanations-0.7); '' for older text. */
+  card: { written: boolean; verdict: string; headline: string; lead?: string; strengths_title: string;
     strengths: { text: string; source: string }[]; gaps: string[] };
   step: ScreenStep | null;
   /** definition, verdict and line: since 27 Nov (merged website design); absent from an older result. */
@@ -322,6 +323,13 @@ export interface ScreenView {
   /** Pages in the documents read (since 27 Nov). */
   pages?: number;
   start_here: ScreenStep[]; steps: ScreenStep[];
+  /** Page 1's argument, written once per run over the nine pillars (capability/executive.py, 30 Nov 2026); absent
+   * from an older result, or where the summary failed its checks: the code-built lines are shown then. */
+  executive?: ScreenExecutive | null;
+}
+export interface ScreenExecutive {
+  governing: string; findings: string[]; next_tier: string | null; next_from: number | null; basics_whole: number;
+  priorities: { text: string; pillars: string[]; area: string; area_code: string; step: ScreenStep | null }[];
 }
 
 export interface NextSteps {

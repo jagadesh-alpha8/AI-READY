@@ -4,6 +4,7 @@ import { LEVELS, levelFor, whole } from '../utils/levels';
 import { Icon, Stars } from './Icon';
 import type { ChecklistItem, NextStepAction } from '../types/capability';
 import type { AreaView, ResultView } from './useResult';
+import { status } from '../utils/glossary';
 
 /** "1 point", "3 points"; at least 1 when there is anything at all. */
 export const pts = (n: number) => { const v = Math.max(1, Math.round(n)); return `${v} point${v === 1 ? '' : 's'}`; };
@@ -135,10 +136,10 @@ export type { AreaView };
 
 /** One checklist line: the label (partly in place, not found in your documents, not started) and "done when". */
 export function ChecklistLine({ item }: { item: ChecklistItem }) {
-  return <li><span className={`ws-tag${item.label === 'Partly in place' ? '' : ' amber'}`}>{item.label}</span> Done when {item.done_when}</li>;
+  return <li><span className={`ws-tag${item.label === status('partly') ? '' : ' amber'}`}>{item.label}</span> Done when {item.done_when}</li>;
 }
 
-const ownerText = (o: NextStepAction['owner']) => `${o.name.charAt(0).toUpperCase()}${o.name.slice(1)}${o.suggested ? ' (suggested)' : ''}`;
+const ownerText = (o: NextStepAction['owner']) => `${o.name.charAt(0).toUpperCase()}${o.name.slice(1)}${o.suggested ? ' (where no other office is designated)' : ''}`;
 
 /** One first step as the server finished it: the written text where the next-steps job wrote it for this college,
  * the plain checklist wording otherwise. Labels, "done when" lines and points always come from the code. */
@@ -154,7 +155,7 @@ export function ActionCard({ a, n, compact = false }: { a: NextStepAction; n: nu
         </ul>
         {!compact && (
           <>
-            {a.have.length > 0 && <div style={{ marginTop: 10 }}><strong style={{ fontSize: 14 }}>What you have</strong>
+            {a.have.length > 0 && <div style={{ marginTop: 10 }}><strong style={{ fontSize: 14 }}>Already in place</strong>
               <ul className="ws-plain-list">{a.have.map((h) => <li key={h.text}>{h.text} <span className="ws-source">({h.sources.join('; ')})</span></li>)}</ul></div>}
             {a.related.length > 0 && <div style={{ marginTop: 10 }}><strong style={{ fontSize: 14 }}>To build on</strong>
               <ul className="ws-plain-list">{a.related.map((h) => <li key={h.text}>{h.text} <span className="ws-source">({h.sources.join('; ')})</span></li>)}</ul></div>}

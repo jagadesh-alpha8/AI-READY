@@ -14,22 +14,24 @@ def writer(area, *, spoil=None):
     """A stand-in that writes a valid answer for an area input; spoil(entry, requirement) may then break one."""
     requirements, indicators = [], []
     for indicator in area['indicators']:
-        indicators.append({'code': indicator['code'], 'found': 'You have a clear starting point here.',
-                           'text': 'Some requirements are shown and others are next steps.', 'looked': '',
-                           'next_step': 'The steps below show what to add.'})
+        indicators.append({'code': indicator['code'], 'found': 'A clear starting point is in place here.',
+                           'text': 'Some practices are evidenced; the rest have recommendations.', 'looked': '',
+                           'next_step': 'The recommendations below show what to add.'})
         for requirement in indicator['requirements']:
             credited = requirement['result'] in ('shown in full', 'partly shown')
             full = requirement['result'] == 'shown in full'
             entry = {'condition_id': requirement['condition_id'],
-                     'found': (f"Your {requirement['quotations'][0]['document']} shows this." if credited else ''),
+                     'found': (f'The {area["institution_word"]} has this on record: '
+                               f'"{requirement["quotations"][0]["text"][:40].strip()}".' if credited else ''),
                      'quote_ids': ['Q1'] if credited else [],
-                     'text': 'This is shown.' if full else 'This is partly shown.' if credited else 'Not yet shown.',
-                     'looked': '' if full else 'We read the documents listed for this area.',
+                     'text': 'This is evidenced.' if full else 'This is partly evidenced.' if credited else
+                     'This is not evidenced in the documents reviewed.',
+                     'looked': '' if full else 'The documents listed for this pillar were reviewed; none evidences it.',
                      'next_step': '' if full else 'Add a record that shows the missing part.'}
             if spoil:
                 spoil(entry, requirement)
             requirements.append(entry)
-    return {'area': {'found': 'Your foundations are good.', 'text': 'You have made a solid start.', 'looked': '',
+    return {'area': {'found': 'The foundations are in place.', 'text': 'A solid start has been made.', 'looked': '',
                      'next_step': '', **card(area)},
             'indicators': indicators, 'requirements': requirements}
 
@@ -40,12 +42,52 @@ def card(area):
     credited = [r for r in reqs if r['result'] in ('shown in full', 'partly shown') and r['quotations']]
     missing = [r for r in reqs if r['result'] != 'shown in full']
     word = area['institution_word']
-    return {'verdict': f'The {word} has made a start in this area. Much of it is not yet in place.',
-            'headline': 'A start has been made here.',
+    return {'verdict': 'A start has been made in this pillar. Much of it is not yet in place.',
+            'headline': f'The {word} has made a start in this pillar.',
             'strengths': [{'text': f'It has this on record: "{r["quotations"][0]["text"][:40].strip()}".',
                            'condition_id': r['condition_id'], 'quote_id': 'Q1'} for r in credited[:2]],
             'gaps': [{'text': 'A practice here is not yet in place.', 'condition_ids': [r['condition_id']]}
                      for r in missing[:2]]}
+
+
+def card_from_input(payload):
+    """A valid card for the card writer's input (explanations-0.7: written from the finished findings)."""
+    practices = [p for d in payload['dimensions'] for p in d['practices']]
+    credited = [p for p in practices if p['result'] in ('shown in full', 'partly shown') and p['quotations']]
+    missing = [p for p in practices if p['result'] != 'shown in full']
+    return {'verdict': 'A start has been made in this pillar. Much of it is not yet in place.',
+            'headline': f"The {payload['institution_word']} has made a start in this pillar.",
+            'strengths': [{'text': f'It has this on record: "{p["quotations"][0]["text"][:40].strip()}".',
+                           'condition_id': p['condition_id'], 'quote_id': 'Q1'} for p in credited[:2]],
+            'gaps': [{'text': 'A practice here is not yet in place.', 'condition_ids': [p['condition_id']]}
+                     for p in missing[:2]]}
+
+
+def summary_from_input(payload):
+    """A valid executive summary for the summary writer's input (explanations-0.8)."""
+    word, overall = payload['institution_word'], payload['overall']
+    written = [p for p in payload['pillars'] if p['headline']] or payload['pillars'][:1]
+    findings = [{'text': f"{p['name']}: a start has been made in this pillar, and much of it is not yet in place.",
+                 'pillar_codes': [p['code']]} for p in (written * 3)[:3]]
+    priorities = []
+    for row in payload['foundations_not_evidenced'][:3]:
+        practice = row['practices'][0]
+        step = next((s['step_id'] for s in payload['steps'] if s['pillar'] == row['pillar']), '')
+        priorities.append({'text': f"Put in place: {practice['standard'].rstrip('.')}.", 'pillar_codes': [row['pillar']],
+                           'condition_ids': [practice['condition_id']], 'step_id': step})
+    return {'governing_sentence': f"The {word} is rated {overall['tier']}, at {overall['score']} out of 100: a start "
+                                  'has been made, and much is still to do.',
+            'key_findings': findings, 'priorities': priorities if overall['next_tier'] else []}
+
+
+def stand_in(system, content, schema, name):
+    """A model for whole runs: findings from writer(), cards from card_from_input(), the summary from
+    summary_from_input()."""
+    import json as _json
+    payload = _json.loads(content)
+    if name == 'executive_summary':
+        return summary_from_input(payload)
+    return card_from_input(payload) if name == 'score_explanations_card' else writer(payload)
 
 
 class ExplanationTests(SimpleTestCase):
@@ -81,9 +123,12 @@ class ExplanationTests(SimpleTestCase):
         self.area = explanations.area_input('AIQIF-C1', self.target)
 
     def model(self, *answers):
+        """Answers the findings calls in turn (calls records them); every card call gets a valid card."""
         calls = []
 
         def call(system, content, schema, name):
+            if name in ('score_explanations_card', 'executive_summary'):
+                return stand_in(system, content, schema, name)
             calls.append(content)
             answer = answers[min(len(calls), len(answers)) - 1]
             return answer(self.area) if callable(answer) else answer
@@ -103,7 +148,8 @@ class ExplanationTests(SimpleTestCase):
 
     def test_a_valid_answer_is_kept_whole(self):
         written = explanations.explain(self.target, self.model(writer))
-        self.assertEqual((written['calls'], written['fallbacks'], written['errors']), (1, [], {}))
+        self.assertEqual((written['calls'], written['fallbacks'], written['errors']), (3, [], {}))   # findings, card, summary
+        self.assertTrue(written['executive']['governing_sentence'].startswith('The '))
         self.assertEqual(len(written['requirements']), 24)
         self.assertEqual(written['requirements'][self.full]['quote_ids'], ['Q1'])
         self.assertEqual(set(written['indicators']), {i['code'] for i in self.rubric['indicators']})
@@ -113,7 +159,7 @@ class ExplanationTests(SimpleTestCase):
         good = writer(self.area)
         passed, errors = explanations.validate(self.area, good)
         self.assertEqual(errors, [])
-        self.assertTrue(passed['area']['verdict'].startswith(f"The {self.area['institution_word']} "))
+        self.assertTrue(passed['area']['headline'].startswith(f"The {self.area['institution_word']} "))
         self.assertTrue(all(s['source'] for s in passed['area']['strengths']))
 
         def broken(change):
@@ -122,10 +168,12 @@ class ExplanationTests(SimpleTestCase):
             return explanations.validate(self.area, answer)[1]
         first = good['area']['strengths'][0]
         cases = {
-            'must begin': lambda a: a.update(verdict='You have made a start.'),
+            'must begin': lambda a: a.update(headline='A start has been made.'),
+            'third person': lambda a: a.update(verdict='You have made a start.'),
+            'responsible': lambda a: a.update(verdict='The plan has no named owner.'),
             'at most two sentences': lambda a: a.update(verdict=f"The {self.area['institution_word']} has A. B. C. D."),
             'no numbers': lambda a: a.update(headline='Audited 12 times.'),
-            'one short sentence': lambda a: a.update(headline='x' * 120),
+            'one short sentence': lambda a: a.update(headline='The ' + 'x' * 200),
             'must cite a quotation given': lambda a: a['strengths'].append(dict(first, quote_id='Q9')),
             'must name what its quotation names': lambda a: a['strengths'].__setitem__(
                 0, dict(first, text='It does good work in many ways overall.')),
@@ -145,7 +193,7 @@ class ExplanationTests(SimpleTestCase):
         written, problems = explanations.import_cards(self.target, base, {'AIQIF-C1': card(self.area)}, 'test')
         self.assertEqual(problems, {})
         self.assertEqual(written['version'], explanations.VERSION)
-        self.assertTrue(written['areas']['AIQIF-C1']['verdict'].startswith('The '))
+        self.assertTrue(written['areas']['AIQIF-C1']['headline'].startswith('The '))
         self.assertEqual(written['requirements'], base['requirements'])   # the rest is the stored text
         bad = card(self.area)
         bad['strengths'][0]['condition_id'] = next(r['condition_id'] for i in self.area['indicators']
@@ -194,8 +242,8 @@ class ExplanationTests(SimpleTestCase):
         def at(cid, change):
             return lambda entry, requirement: change(entry) if entry['condition_id'] == cid else None
         cases = {
-            'an invented number': (self.full, lambda e: e.update(found='Your plan shows this across 40 programmes.')),
-            'a quotation not in its quotes': (self.full, lambda e: e.update(found='It says "AI in every course".')),
+            'an invented number': (self.full, lambda e: e.update(found='The Strategic Plan sets an AI-enabled campus across 40 programmes.')),
+            'a quotation not in its quotes': (self.full, lambda e: e.update(found='The plan says "AI in every course".')),
             'an unknown quote id': (self.full, lambda e: e.update(quote_ids=['Q9'])),
             'credit without a quotation': (self.full, lambda e: e.update(quote_ids=[])),
             'an overclaim on partial credit': (self.partial, lambda e: e.update(text='This is fully in place.')),
@@ -206,13 +254,17 @@ class ExplanationTests(SimpleTestCase):
             'machinery': (self.partial, lambda e: e.update(text='AIQIF-C1.1.F2 is partly met.')),
             # Found in the audit (19 Nov): each of these passed the first version of the checks.
             'a small number licensed only by a page number': (
-                self.full, lambda e: e.update(found='Your Strategic Plan records 3 AI workshops.')),
-            'a number in words': (self.full, lambda e: e.update(found='Your Strategic Plan covers forty programmes.')),
+                self.full, lambda e: e.update(found='The Strategic Plan records 3 AI-enabled campus workshops.')),
+            'a number in words': (self.full, lambda e: e.update(found='The Strategic Plan covers an AI-enabled campus in forty programmes.')),
             'scope widened beyond the quotation': (
                 self.partial, lambda e: e.update(text='This is partly shown, and AI is used in every department.')),
-            'single curly quotes': (self.full, lambda e: e.update(found='Your plan says \u2018AI in every classroom\u2019.')),
+            'single curly quotes': (self.full, lambda e: e.update(found='The plan says \u2018AI in every classroom\u2019.')),
             'a percentage': (self.partial, lambda e: e.update(text='This is about half shown, around 50%.')),
             'credit that names nothing': (self.full, lambda e: e.update(found='Good work here.')),
+            # 0.7 (30 Nov): the house style's vocabulary.
+            'second person': (self.full, lambda e: e.update(found='Your Strategic Plan sets an AI-enabled campus.')),
+            'owner': (self.partial, lambda e: e.update(next_step='Name an owner for the Strategic Plan.')),
+            'absence': (self.partial, lambda e: e.update(text='The institution lacks the rest of it.')),
         }
         nothing = next(r['condition_id'] for r in self.area['indicators'][0]['requirements']
                        if r['result'] == 'not yet shown')
@@ -225,8 +277,9 @@ class ExplanationTests(SimpleTestCase):
 
     def test_summaries_are_checked_too(self):
         code = self.area['indicators'][0]['code']
-        for name, change in {'an overclaim': {'text': 'You fully meet this.'},
-                             'an invented quotation': {'found': 'Your plan promises "AI for all students".'},
+        for name, change in {'an overclaim': {'text': 'The institution fully meets this.'},
+                             'an invented quotation': {'found': 'The plan promises "AI for all students".'},
+                             'second person': {'text': 'You have made a start.'},
                              'a number not in its counts': {'text': '3 of these are in place.'},
                              'widened scope': {'text': 'AI runs across the college.'}}.items():
             with self.subTest(name):
@@ -238,7 +291,7 @@ class ExplanationTests(SimpleTestCase):
         answer['indicators'][0]['text'] = '1 of the 6 requirements is shown in full, and 1 is partly shown.'
         passed, errors = explanations.validate(self.area, answer)
         self.assertIn(code, passed['indicators'], errors)   # true counts are allowed
-        answer = writer(self.area, spoil=lambda e, r: e.update(found='Your Strategic Plan, page 3, shows this.')
+        answer = writer(self.area, spoil=lambda e, r: e.update(found='The Strategic Plan, page 3, sets "an AI-enabled campus".')
                         if e['condition_id'] == self.full else None)
         self.assertIn(self.full, explanations.validate(self.area, answer)[0]['requirements'])   # a real page is fine
 
@@ -282,10 +335,10 @@ class ExplanationTests(SimpleTestCase):
         self.assertTrue(fallback['found'])   # what is still credited is still said
 
     def test_wording_found_in_test_13_is_sent_back(self):
-        # Test 13 (20 Nov): third person, eight documents in "where we looked", no "you" in a summary.
+        # Test 13 (20 Nov): eight documents in "where we looked". The voice is third person since 0.7 (30 Nov).
         cases = {
-            'third person': (self.partial, {'text': 'The institution has partly shown this.'}),
-            'credit not spoken to the college': (self.full, {'found': 'The Strategic Plan shows this.'}),
+            'second person': (self.partial, {'text': 'You have partly shown this.'}),
+            'credit that names nothing': (self.full, {'found': 'The Strategic Plan shows this.'}),
             'more than three documents named': (self.partial, {'looked': 'We read Strategic Plan, SSR 2024, the '
                                                                          'Criteria 3 files and the AICTE files.'}),
         }
@@ -297,10 +350,10 @@ class ExplanationTests(SimpleTestCase):
                 self.assertNotIn(cid, passed['requirements'], name)
         answer = writer(self.area)
         for entry in answer['indicators']:
-            entry.update(found='A clear start here.', text='Some requirements are shown.', next_step='See below.')
+            entry.update(found='A clear start is in place.', text='Some practices are evidenced.', next_step='See below.')
         passed, errors = explanations.validate(self.area, answer)
-        self.assertEqual(passed['indicators'], {})
-        answer = writer(self.area, spoil=lambda e, r: e.update(looked='We searched every document you uploaded; the '
+        self.assertEqual(len(passed['indicators']), 4, errors)   # third-person summaries pass since 0.7
+        answer = writer(self.area, spoil=lambda e, r: e.update(looked='Every document submitted was reviewed; the '
                                                                      'closest passages were in Strategic Plan and SSR 2024.')
                         if e['condition_id'] == self.partial else None)
         self.assertIn(self.partial, explanations.validate(self.area, answer)[0]['requirements'])   # three or fewer is fine
@@ -323,7 +376,7 @@ class ExplanationTests(SimpleTestCase):
         self.assertEqual(len(looked), explanations.MAX_LOOKED)
 
     def test_quoting_exact_words_from_a_quotation_passes(self):
-        answer = writer(self.area, spoil=lambda e, r: e.update(found='Your plan sets "an AI-enabled campus" as a goal.')
+        answer = writer(self.area, spoil=lambda e, r: e.update(found='The plan sets "an AI-enabled campus" as a goal.')
                         if e['condition_id'] == self.full else None)
         passed, errors = explanations.validate(self.area, answer)
         self.assertEqual(errors, [])
@@ -334,7 +387,7 @@ class ExplanationTests(SimpleTestCase):
                      if e['condition_id'] == self.full else None)
         model = self.model(bad, writer)
         written = explanations.explain(self.target, model)
-        self.assertEqual((written['calls'], written['fallbacks']), (2, []))
+        self.assertEqual((written['calls'], written['fallbacks']), (4, []))   # findings twice, the card, the summary
         self.assertIn('your_previous_answer_had_these_problems', model.calls[1])
         self.assertIn('the number 40', model.calls[1])
 
@@ -366,7 +419,7 @@ class ExplanationTests(SimpleTestCase):
             payload = _json.loads(content)
             if payload.get('area') == 'AIQIF-C2':
                 raise RecoverableExtractionError('timed out')
-            return writer(payload)
+            return stand_in(system, content, schema, name)
         with self.assertRaises(RecoverableExtractionError):
             explanations.explain(target, model)
         written = explanations.explain(target, model, concurrency=4,
@@ -379,12 +432,10 @@ class ExplanationTests(SimpleTestCase):
 
     def test_areas_written_side_by_side_give_the_same_result_and_respect_the_call_cap(self):
         target = {**self.target, 'rubric': release()}   # all nine areas
-        def model(system, content, schema, name):
-            import json as _json
-            return writer(_json.loads(content))
+        model = stand_in
         one = explanations.explain(target, model)
         four = explanations.explain(target, model, concurrency=4)
-        self.assertEqual((one['calls'], four['calls']), (9, 9))
+        self.assertEqual((one['calls'], four['calls']), (19, 19))   # findings and card for each pillar, one summary
         self.assertEqual(one['requirements'], four['requirements'])
         self.assertEqual(list(one['areas']), list(four['areas']))   # assembled in area order
         capped = explanations.explain(target, model, concurrency=4, max_calls=5)
@@ -402,6 +453,6 @@ class ExplanationTests(SimpleTestCase):
         self.assertEqual(out['records'][0]['explanation']['found'], written['requirements'][self.full]['found'])
         self.assertIsNone(out['records'][0]['explanation']['next_step'])   # empty fields read as absent
         self.assertIn('text', out['result']['indicators'][0]['explanation'])
-        self.assertEqual(out['result']['documented']['pillars'][0]['explanation']['text'], 'You have made a solid start.')
+        self.assertEqual(out['result']['documented']['pillars'][0]['explanation']['text'], 'A solid start has been made.')
         self.assertNotIn('explanation', assessment['records'][0])   # the stored payload is never changed
         self.assertIs(explanations.attach(assessment, None), assessment)

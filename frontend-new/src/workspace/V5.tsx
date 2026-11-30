@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { pathOf } from '../navigation';
 import type { ScreenPractice, ScreenStep, ScreenView } from '../types/capability';
+import { label, status } from '../utils/glossary';
 
 const STAR = 'M12 2.6l2.9 6.1 6.6.9-4.8 4.6 1.2 6.6L12 17.6 6.1 20.8l1.2-6.6L2.5 9.6l6.6-.9z';
 
@@ -61,20 +62,28 @@ export function ResultV5({ v, tag }: { v: ScreenView; tag?: string }) {
       </div>
       <div className="v5-result-r">
         <p className="v5-means">{v.level.meaning}</p>
-        <div className="v5-summ">
-          {v.summary_lines.map((s) => (
-            <div key={s.label}><span className="k">{s.label}</span><span><strong>{s.area}.</strong>{s.fact ? ` ${s.fact}` : ''}</span></div>
-          ))}
-        </div>
+        {v.executive ? (
+          <div className="v5-summ">
+            <h3>{label('key_findings')}</h3>
+            <ol>{v.executive.findings.map((f) => <li key={f}>{f}</li>)}</ol>
+          </div>
+        ) : (
+          <div className="v5-summ">
+            {v.summary_lines.map((s) => (
+              <div key={s.label}><span className="k">{s.label}</span><span><strong>{s.area}.</strong>{s.fact ? ` ${s.fact}` : ''}</span></div>
+            ))}
+          </div>
+        )}
       </div>
+      {v.executive && <p className="v5-gov">{v.executive.governing}</p>}
     </section>
   );
 }
 
 export function ChartV5({ v, areasLink = true }: { v: ScreenView; areasLink?: boolean }) {
   const held = v.stage1 && v.held_whole > 0;
-  const toNext = v.level.next ? (v.level.points_to_next <= 2 ? `Close to the next level: ${v.level.next}`
-    : `${v.level.points_to_next} points to the next level: ${v.level.next}`) : '';
+  const toNext = v.level.next ? (v.level.points_to_next <= 2 ? label('close_to_next', { tier: v.level.next })
+    : label('points_to_next', { points: v.level.points_to_next, tier: v.level.next })) : '';
   return (
     <section className="surface surface-pad v5-chart" aria-label="Where you stand">
       <div className="section-head">
@@ -106,9 +115,20 @@ export function ChartV5({ v, areasLink = true }: { v: ScreenView; areasLink?: bo
 
 export function NextLevelV5({ v }: { v: ScreenView }) {
   if (!v.level.next) return null;
+  const e = v.executive;
+  if (e && e.priorities.length && e.next_tier) {
+    return (
+      <section className="v5-road">
+        <h2>{label('path_to_next', { tier: v.level.next })}</h2>
+        <p>{label('next_tier_line', { tier: e.next_tier, start: e.next_from ?? '', word: v.institution_word })}</p>
+        <ol className="v5-prio">{e.priorities.map((p) => <li key={p.text}>{p.text}</li>)}</ol>
+        <p className="muted">{label('foundations_line', { word: v.institution_word, score: e.basics_whole })}</p>
+      </section>
+    );
+  }
   return (
     <section className="v5-road">
-      <h2>What gets you to {v.level.next}</h2>
+      <h2>{label('path_to_next', { tier: v.level.next })}</h2>
       <p>Finishing the basics in every area would bring you to about <strong>{v.basics.whole} out of 100</strong>
         {v.basics.reaches_next ? `, which is ${v.basics.level}.` : `. To reach ${v.level.next}, the next practices in each topic, the ones that show a thing in use, are needed too.`}
         {' '}The basics are the first two practices in each topic: the ones that show a thing has been set up.</p>
@@ -117,11 +137,31 @@ export function NextLevelV5({ v }: { v: ScreenView }) {
 }
 
 export function WhereToStartV5({ v }: { v: ScreenView }) {
+  // With the executive summary, the first step on each priority (30 Nov 2026); else the weakest areas' steps.
+  const fromSummary = (v.executive?.priorities || []).filter((p) => p.step)
+    .map((p) => ({ ...(p.step as ScreenStep), area: p.area, area_code: p.area_code }));
+  if (fromSummary.length) {
+    return (
+      <section className="v5-start">
+        <h2>{label('where_to_start')}</h2>
+        <div className="v5-start-grid">
+          {fromSummary.map((s, i) => (
+            <Link key={`${s.area_code}-${i}`} className="v5-start-card" to={`${pathOf('areas')}?area=${s.area_code}`}>
+              <div className="v5-start-top"><b>{i + 1}</b>{s.kind && <span className="v5-kind">{s.kind}</span>}</div>
+              <strong>{s.title}</strong>
+              {s.builds_on && <p>Builds on {s.builds_on.replace(/^Nothing/, 'nothing')}.</p>}
+              <span className="v5-area">{s.area}</span>
+            </Link>
+          ))}
+        </div>
+      </section>
+    );
+  }
   if (!v.start_here.length) return null;
   return (
     <section className="v5-start">
-      <h2>Where to start</h2>
-      <p className="muted">The first step in each of your three weakest areas.</p>
+      <h2>{label('where_to_start')}</h2>
+      <p className="muted">{label('where_to_start_note')}</p>
       <div className="v5-start-grid">
         {v.start_here.map((s, i) => (
           <Link key={s.area_code} className="v5-start-card" to={`${pathOf('areas')}?area=${s.area_code}`}>
@@ -149,7 +189,7 @@ export function StepV5({ s, stage1 }: { s: ScreenStep; stage1: boolean }) {
   );
 }
 
-const STATUS: Record<string, string> = { shown: 'In place', partly: 'Partly in place', missing: 'Not found' };
+const STATUS: Record<string, string> = { shown: status('shown'), partly: status('partly'), missing: status('missing') };
 
 export function Practice({ p, stage1, followUp }: { p: ScreenPractice; stage1: boolean; followUp?: string }) {
   // The page cites the documents as the detailed report does (26 Nov); the passage behind a finding is one click away.

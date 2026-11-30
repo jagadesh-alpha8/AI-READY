@@ -12,6 +12,7 @@ import re
 from functools import lru_cache
 
 from .action_plan import LEVEL_MEANINGS, tier_for, tiers
+from . import glossary
 from .report_projection import AREA_DEFINITIONS, AREA_TITLES, PILLARS, TOPIC_DEFINITIONS
 
 STAGE_ORDER = {'F': 0, 'A': 1, 'O': 2}
@@ -146,7 +147,7 @@ def _records_that_show(cid):
     return text[:1].upper() + text[1:]
 
 
-STATUS_WORDS = {'shown': 'in place', 'partly': 'partly in place', 'missing': 'not found'}
+STATUS_WORDS = {k: glossary.status(k).lower() for k in ('shown', 'partly', 'missing')}   # glossary_v1.json
 
 
 def topic_line(rows):
@@ -365,12 +366,14 @@ def practice_label(condition_id, text=''):
     return row.get('label') or _sentence(text), row.get('looked_for') or _sentence(text)
 
 
-KIND_LABELS = {'extend': 'Extend', 'name': 'Name', 'start': 'Start'}
+#: The reader never needs the kind's code. "Name" read as confusing (Vijay, 30 Nov 2026): "Confirm" for a step that
+#: documents who is responsible for something that exists, "Establish" for one that starts from nothing.
+KIND_LABELS = {'extend': 'Extend', 'name': 'Confirm', 'start': 'Establish'}
 #: A card's strengths are titled "The closest things you have" below this area score: what there is barely counts.
 CLOSEST_BELOW = 10
 #: How many cards share a leadership report page, after page 1 (the v5 mock: two, in larger type).
 CARDS_PER_PAGE = 2
-NOTHING_YET = 'Nothing in the documents you sent yet'
+NOTHING_YET = 'Nothing yet in the documents submitted'
 
 
 def basics_score(result, records):
@@ -429,7 +432,8 @@ def step_view(action):
     owner = action.get('owner') or {}
     lead = owner.get('name') or ''
     if lead:
-        lead += ' (suggested)' if owner.get('suggested') else ' (named in your documents)'
+        # House style (30 Nov 2026): no "(suggested)"; a generic role is offered as the natural home for the step.
+        lead += ' (where no other office is designated)' if owner.get('suggested') else ''
     labels = [practice_label(r['id'])[0] for r in action.get('requirements') or []]
     written = bool(action.get('generated'))
     lower = lambda l: l if l[1:2].isupper() else l[:1].lower() + l[1:]   # "AI ..." keeps its capitals
@@ -460,15 +464,19 @@ def card_view(area, step, word):
         strengths = [{'text': f"\u201c{area['quote']['text']}\u201d", 'source': area['quote']['source']}]
     gaps = [g['text'] for g in exp.get('gaps') or []] if written else \
         [practice_label(m['id'])[0] for m in (area.get('missing') or [])[:3]]
-    title = 'What you do well'
+    title = glossary.label('strengths')
     if area['score'] < CLOSEST_BELOW:
-        title = 'The closest things you have'
+        title = glossary.label('strengths_weak')
         if step and step['written'] and not step['start']:
             near = [{'text': x['text'], 'source': ', '.join(x.get('sources') or [])}
                     for x in (step['have'] or []) + (step['related'] or [])][:3]
             strengths = near or strengths
+    headline = exp.get('headline') or ''
+    # Since explanations-0.7 the headline is the pillar's conclusion and must begin "The <institution word>": it leads
+    # the card. Older text has a short fact there, for page 1 only.
+    lead = headline if written and headline.lower().startswith(f'the {word}') else ''
     return {'written': written, 'verdict': exp.get('verdict') or area.get('summary_short') or '',
-            'headline': exp.get('headline') or '', 'strengths_title': title, 'strengths': strengths[:3],
+            'headline': headline, 'lead': lead, 'strengths_title': title, 'strengths': strengths[:3],
             'gaps': gaps[:3]}
 
 
@@ -491,6 +499,27 @@ def levels_table():
         out.append({'name': name, 'stars': i + 1, 'from': int(start), 'to': int(end) if end is not None else None,
                     'meaning': LEVEL_MEANINGS.get(name, '')})
     return out
+
+
+def executive_view(summary, actions, overall, basics):
+    """Page 1's argument from the executive summary (executive.py), or None when the run has none (page 1 then prints
+    the code-built lines). Each priority carries the step that starts it, as the reports print steps."""
+    if not summary:
+        return None
+    names = glossary.pillars()
+    by_key = {a['key']: a for a in actions}
+    priorities = []
+    for p in summary.get('priorities') or []:
+        action = by_key.get(p.get('step_id') or '')
+        priorities.append({'text': p['text'], 'pillars': [names.get(c, c) for c in p['pillar_codes']],
+                           'step': action.get('view') if action else None,
+                           'area': action['area'] if action else names.get(p['pillar_codes'][0], ''),
+                           'area_code': (action or {}).get('area_code') or p['pillar_codes'][0]})
+    start = next((t['from'] for t in levels_table() if t['name'] == overall.get('next')), None)
+    return {'governing': summary['governing_sentence'], 'findings': [f['text'] for f in summary['key_findings']],
+            'priorities': priorities, 'next_tier': overall.get('next'), 'next_from': start,
+            'steps': [p for p in priorities if p['step']],
+            'basics_whole': whole(basics)}
 
 
 def build(payload, sentences=None):
@@ -646,13 +675,17 @@ def build(payload, sentences=None):
         action['card_page'] = page_of.get(action['area_code'])
         action['area_score'] = score_of.get(action['area_code'], 0.0)
     basics = basics_score(result, records)
+    executive = executive_view(result.get('executive_summary'), actions, overall, basics)
     summary_lines = []
     if ordered:
         # Nothing is "strong" at 0: then only the weakest line, which names the plainest gap.
         picks = [('Strongest', ordered[0])] if ordered[0]['score'] > 0 else []
         picks += [('Also strong', ordered[1])] if len(ordered) > 2 and ordered[1]['score'] > 0 else []
         picks += [('Weakest', ordered[-1])]
-        summary_lines = [{'label': l, 'area': a['name'], 'fact': a['card']['headline']} for l, a in picks]
+        # Without an executive summary: a short fact per line. Since explanations-0.7 the headline is the pillar's
+        # whole conclusion (it leads the card instead); too long for this column, so the line names the pillar only.
+        summary_lines = [{'label': l, 'area': a['name'],
+                          'fact': a['card']['headline'] if len(a['card']['headline']) <= 90 else ''} for l, a in picks]
     shown_whole = whole(min(100.0, score + held_points))
     if strengths:
         summary = f"Your documents show the most in {strengths[0]['name']}"
@@ -681,7 +714,7 @@ def build(payload, sentences=None):
             'summary_lines': summary_lines, 'start_here': [a for a in actions if a.get('start_here')],
             'basics': {'score': basics, 'whole': whole(basics), 'level': level(basics)['name'],
                        'reaches_next': bool(overall['next']) and level(basics)['stars'] > overall['stars']},
-            'institution_word': word, 'stage1': not final,
+            'institution_word': word, 'stage1': not final, 'executive': executive,
             'confirmed_whole': whole(score), 'shown_whole': shown_whole,
             'to_next_if_confirmed': max(0, levels_table()[min(4, overall['stars'])]['from'] - shown_whole)
             if overall['next'] else 0,
@@ -726,6 +759,10 @@ def for_screens(view):
         'basics': view['basics'], 'documents': view['documents'], 'pages': view.get('pages', 0),
         'requirements': view['requirements'],
         'institution_word': view['institution_word'], 'cards': cards,
+        'executive': None if not view.get('executive') else {
+            **{k: view['executive'][k] for k in ('governing', 'findings', 'next_tier', 'next_from', 'basics_whole')},
+            'priorities': [{'text': p['text'], 'pillars': p['pillars'], 'area': p['area'], 'area_code': p['area_code'],
+                            'step': step(p['step'])} for p in view['executive']['priorities']]},
         'start_here': [{'area': a['area'], 'area_code': a['area_code'], **step(a['view'])} for a in view['start_here']],
         'steps': [{'area': a['area'], 'area_code': a['area_code'], 'area_score': a['area_score'], **step(a['view'])}
                   for a in view['actions']],

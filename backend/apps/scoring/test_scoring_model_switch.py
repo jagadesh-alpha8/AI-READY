@@ -214,7 +214,9 @@ class ClaudeProductFlowTests(flow.ProductFlowTests):
               'score_explanations', frozenset(['answered', 'missing_items', 'questions']): 'depth_question_plan',
               frozenset(['groups']): 'depth_question_links', frozenset(['dimensions', 'follow_up']): 'answer_check',
               frozenset(['contradicts_evidence', 'dimension_findings', 'level', 'reason', 'relies_on_unsupported']):
-              'depth_judgment', frozenset(['advice']): 'capability_advice'}
+              'depth_judgment', frozenset(['advice']): 'capability_advice',
+              frozenset(['gaps', 'headline', 'strengths', 'verdict']): 'score_explanations_card',
+              frozenset(['governing_sentence', 'key_findings', 'priorities']): 'executive_summary'}
 
     def setUp(self):
         super().setUp()
@@ -491,3 +493,58 @@ class CeilingCheckQuotationTests(SimpleTestCase):
         self.assertFalse(_kept('approved the AI policy in its meeting of 12 March', 'p2', packet))
         self.assertFalse(_kept('approved the data policy', 'p1', packet))
         self.assertFalse(_kept('', 'p1', packet))
+
+
+class WritingModelTests(SimpleTestCase):
+    """CAPABILITY_AI_WRITING_MODEL (30 Nov 2026): the jobs that only write for a reader may use their own model, chosen
+    by the writer test; judging never does."""
+
+    @override_settings(**ON, CAPABILITY_AI_WRITING_MODEL='claude-sonnet-5-5')
+    def test_writing_jobs_get_the_writing_model_on_the_same_key_and_host(self):
+        service = AnthropicExtractionService(api_key='sk-ant-scoring', model='claude-sonnet-5-5', client=MagicMock())
+        with patch('apps.extraction.services.ai_service.get_ai_service', return_value=service) as get:
+            self.assertIs(model_choice.writing_service(), service)
+        get.assert_called_once_with(api_key='sk-ant-scoring', model='claude-sonnet-5-5', base_url='')
+        self.assertEqual(model_choice.writing_model(), 'claude-sonnet-5-5')
+        self.assertEqual(model_choice.scoring_model(), 'claude-haiku-5-5')   # judging is unchanged
+
+    @override_settings(**ON, CAPABILITY_AI_WRITING_MODEL='')
+    def test_without_a_writing_model_writing_uses_the_scoring_model(self):
+        with patch('apps.extraction.services.ai_service.get_ai_service', return_value='scoring') as get:
+            self.assertEqual(model_choice.writing_service(), 'scoring')
+        get.assert_called_once_with(api_key='sk-ant-scoring', model='claude-haiku-5-5', base_url='')
+        self.assertEqual(model_choice.writing_model(), 'claude-haiku-5-5')
+
+    @override_settings(**OFF, AI_MODEL='gemini-3.8-flash', CAPABILITY_AI_WRITING_MODEL='claude-sonnet-5-5')
+    def test_the_writing_model_needs_the_switch_on(self):
+        with patch('apps.extraction.services.ai_service.get_ai_service', return_value='extraction') as get:
+            self.assertEqual(model_choice.writing_service(), 'extraction')
+        get.assert_called_once_with()
+        self.assertEqual(model_choice.writing_model(), 'gemini-3.8-flash')
+
+    def test_only_writing_jobs_are_routed_to_it(self):
+        self.assertEqual(model_choice.WRITING_JOBS, {'explain', 'next_steps', 'questions'})
+        from .models import SecondLayerJob
+        judging = set(SecondLayerJob.Operation.values) - model_choice.WRITING_JOBS
+        self.assertEqual(judging, {'checks', 'depth', 'rejudge'})
+
+    @override_settings(**ON, CAPABILITY_AI_WRITING_MODEL='claude-sonnet-5-5')
+    def test_the_writing_commands_use_the_writing_model_and_judging_commands_do_not(self):
+        from .capability import depth
+        self.assertEqual(depth.default_model(writing=True).model_name, 'claude-sonnet-5-5')
+        self.assertEqual(depth.default_model().model_name, 'claude-haiku-5-5')
+        with patch.object(model_choice, 'writing_service', return_value=MagicMock(model='claude-sonnet-5-5')) as w, \
+                patch.object(model_choice, 'scoring_service') as s:
+            depth.default_model(writing=True)('system', 'content', {}, 'name')
+        w.assert_called_once_with()
+        s.assert_not_called()
+
+    def test_the_explain_command_leaves_room_for_every_call(self):
+        """Nine areas, two calls each, and the executive summary: 19 calls, each retried once at most."""
+        from .management.commands.capability_explain import Command
+        parser = Command().create_parser('manage.py', 'capability_explain')
+        self.assertGreaterEqual(parser.parse_args(['run']).max_calls, 38)
+
+    @override_settings(**ON, CAPABILITY_AI_WRITING_MODEL='claude-haiku-5-5')
+    def test_the_same_model_named_twice_is_not_a_separate_writing_model(self):
+        self.assertFalse(model_choice.separate_writing_model())

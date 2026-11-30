@@ -12,7 +12,9 @@ written areas side by side at the run's indicator concurrency (about 15 minutes 
 at a time), and stored when it finishes. It needs the second-layer jobs on and a worker running. Use it for a Stage 1
 result: publishing the final result starts the final run's explanations by itself.
 
-One model call per area (9), at most two each. The background job (second-layer operation 'explain') is the metered
+Since explanations-0.8 (30 Nov 2026): two calls per area (the rows, then the pillar card) and one for the executive
+summary, each retried once at most: 19 calls, 38 at most. --max-calls defaults to 40 so the summary is never starved;
+below 19 the last areas and the summary are left out and the reports stay a draft. The background job (second-layer operation 'explain') is the metered
 route for the product; this is for consultants and for checking the wording on a real run.
 """
 import json
@@ -27,7 +29,7 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser):
         parser.add_argument('run_id')
-        parser.add_argument('--max-calls', type=int, default=18)
+        parser.add_argument('--max-calls', type=int, default=40)
         parser.add_argument('--save', action='store_true')
         parser.add_argument('--out')
         parser.add_argument('--job', action='store_true',
@@ -56,7 +58,7 @@ class Command(BaseCommand):
             target = build_target(run)
         except ValueError as exc:
             raise CommandError(str(exc))
-        model = default_model()
+        model = default_model(writing=True)
         written = explain(target, model, max_calls=options['max_calls'])
         self.stdout.write(f"{written['calls']} calls; {len(written['requirements'])} requirements explained; "
                           f"{len(written['fallbacks'])} plain fallbacks.")

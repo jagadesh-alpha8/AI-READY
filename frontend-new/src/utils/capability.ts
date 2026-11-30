@@ -1,5 +1,6 @@
 /** Wording for capability-run results, matching A1's frontend/src/pages/capability/presentation.ts. */
 import type { ConditionRecord, DepthReserve, Job, Published, Result } from '../types/capability';
+import { PILLARS, TIERS } from './glossary.ts';
 
 export const isActive = (job?: Pick<Job, 'status'> | null) => !!job && (job.status === 'queued' || job.status === 'running');
 
@@ -106,7 +107,7 @@ export const capabilityTone = (s: string) =>
   s === 'demonstrated' || s === 'met' ? 'good' : s === 'requirements_unmet' || s === 'not_met' || s === 'conflicting' ? 'bad' : 'warn';
 
 /** The readiness levels as score bands on the part-credit score (backend action_plan.DEFAULT_TIERS; utils/levels.ts). */
-export const TIER_BANDS: [string, number][] = [['Starting out', 0], ['Getting there', 20], ['Prepared', 40], ['Advanced', 60], ['Leading', 80]];
+export const TIER_BANDS: [string, number][] = TIERS.map((t) => [t.name, t.from]);
 export const TIER_BANDS_TEXT = TIER_BANDS.map(([n, v]) => `${n} ${v}`).join(', ');
 
 /** The band a part-credit score reaches, the next one and the points to it. */
@@ -192,9 +193,5 @@ export const tierShown = (stage?: string | null) => stage === 'final';
 export const TIER_LATER = 'The tier is awarded on the final AI-READY Score, once the follow-up questions are complete.';
 
 /** The readiness areas' names, as the reports print them (backend report_projection.PILLARS). */
-export const PILLAR_NAMES: Record<string, string> = {
-  'AIQIF-C1': 'Leadership and investment', 'AIQIF-C2': 'Responsible and safe AI', 'AIQIF-C3': 'Curriculum and teaching',
-  'AIQIF-C4': 'Faculty and staff', 'AIQIF-C5': 'Student skills and careers', 'AIQIF-C6': 'Technology and data',
-  'AIQIF-C7': 'Research and innovation', 'AIQIF-C8': 'Services and partnerships', 'AIQIF-C9': 'Measurement and improvement',
-};
+export const PILLAR_NAMES: Record<string, string> = PILLARS;
 export const pillarName = (code: string) => PILLAR_NAMES[code] || code;

@@ -10,13 +10,14 @@ import type { ScreenCard, ScreenView } from '../types/capability';
 import { Icon } from './Icon';
 import { BarV5, Practice, round } from './V5';
 import { countsInWords } from '../utils/practices';
+import { status } from '../utils/glossary';
 
 export { countsInWords };
 
 type Topic = ScreenCard['topics'][number];
 type Status = 'all' | 'shown' | 'partly' | 'missing';
 const FILTERS: { key: Status; label: string }[] = [
-  { key: 'all', label: 'All' }, { key: 'shown', label: 'In place' }, { key: 'partly', label: 'Partly in place' }, { key: 'missing', label: 'Not found' },
+  { key: 'all', label: 'All' }, { key: 'shown', label: status('shown') }, { key: 'partly', label: status('partly') }, { key: 'missing', label: status('missing') },
 ];
 
 const has = (text: string | undefined, q: string) => !!text && text.toLowerCase().includes(q);
@@ -91,7 +92,10 @@ export function AreasV6({ v, area, topic, followUps, onArea, onTopic }: {
           </button>
           {isOpen(a.code) && (
             <div className="v6-area-body">
-              {a.card.verdict && <p className="v6-verdict">{a.card.verdict}</p>}
+              {/* The pillar's conclusion leads its card (explanations-0.7); older text had a short fact here. */}
+              {a.card.lead
+                ? <p className="v6-verdict"><strong>{a.card.lead}</strong>{a.card.verdict ? ` ${a.card.verdict}` : ''}</p>
+                : a.card.verdict && <p className="v6-verdict">{a.card.verdict}</p>}
               <h3 className="v6-sub">{filtering ? 'Topics that match' : 'The four topics in this area'}</h3>
               <ul className="v6-topics">
                 {ts.map((t) => (

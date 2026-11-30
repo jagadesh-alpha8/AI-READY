@@ -1,15 +1,16 @@
 {% load report_tags %}<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{ v.institution }}: AI readiness result</title>{% include "scoring/report_v5_leadership_css.html" %}</head><body>
 {# The leadership report (v5 mock, approved 26 Nov 2026): page 1, then the nine area cards two to a page, strongest first, then About this assessment. #}
-<section class="page p1{% if v.stage1 %} st1{% endif %}">
+<section class="page p1{% if v.stage1 %} st1{% endif %}{% if v.executive %} ex{% endif %}">
 {% if draft %}<div class="draftbar">Draft. The text of this report has not yet been written and checked. It is for InGage review and can't be downloaded by the college.</div>{% endif %}
 <header class="top"><div class="brand">AI-READY</div><div class="meta">{% if v.stage1 %}Stage 1 result{% else %}Final result{% endif %}, {{ exported|date:"F Y" }}</div></header>
 <div class="t1"><h1>{{ v.institution }}</h1><p class="sub">AI readiness result</p></div>
-<section class="howto slim"><h2>How to read this report</h2>
+<section class="howto slim"><h2>{% term "how_to_read" %}</h2>
 <p>We read the {{ v.documents|thousands }} documents you sent against {{ v.requirements }} practices in nine areas of AI readiness. Every score is out of 100 and counts only what those documents show: something you do but have not written down appears as missing.{% if v.stage1 and v.held_whole %} The lighter part of a bar is still to be confirmed by your follow-up answers and the documents that support them.{% endif %}</p></section>
 
 <div class="result"><div class="rl"><div class="lname">{{ v.level.name }}</div><div class="rline">{{ v.level.stars|starsvg }}<span class="outof"><b>{{ v.confirmed_whole }}</b> out of 100{% if v.stage1 and v.held_whole %}, confirmed{% endif %}</span></div></div>
-<div class="rr"><p class="means">{{ v.level.meaning }}</p><div class="summ">{% for s in v.summary_lines %}<div><b>{{ s.label }}</b><span><strong>{{ s.area }}.</strong>{% if s.fact %} {{ s.fact }}{% endif %}</span></div>{% endfor %}</div></div></div>
+<div class="rr"><p class="means">{{ v.level.meaning }}</p>{% if v.executive %}<div class="kf"><h3>{% term "key_findings" %}</h3><ol>{% for f in v.executive.findings %}<li>{{ f }}</li>{% endfor %}</ol></div>{% else %}<div class="summ">{% for s in v.summary_lines %}<div><b>{{ s.label }}</b><span><strong>{{ s.area }}.</strong>{% if s.fact %} {{ s.fact }}{% endif %}</span></div>{% endfor %}</div>{% endif %}</div></div>
+{% if v.executive %}<p class="gov">{{ v.executive.governing }}</p>{% endif %}
 {% if v.stage1 and v.held_whole %}<div class="action"><div><strong>Answer the follow-up questions, with a document for each, to confirm up to {{ v.held_whole }} more point{{ v.held_whole|pluralize }}</strong>
 <span>An answer counts when a document supports it. Your final result follows once the questions are closed.</span></div>
 {% if v.level.next %}<em>{{ v.level.points_to_next }} point{{ v.level.points_to_next|pluralize }} to the next level, {{ v.level.next }}.<br>{% if v.to_next_if_confirmed %}{{ v.to_next_if_confirmed }} if all {{ v.held_whole }} are confirmed.{% else %}{{ v.level.next }} if all {{ v.held_whole }} are confirmed.{% endif %}</em>{% endif %}</div>{% endif %}
@@ -18,14 +19,20 @@
 <div class="gx"><div class="gx-row gx-head"><div class="gx-l"></div><div class="gx-b gx-bands">{% for l in v.levels %}<div class="{% if forloop.counter0 == v.level_index %}on{% endif %}"><strong>{{ l.name }}</strong><span>{{ l.from }} to {% if l.to is not None %}{{ l.to }}{% else %}100{% endif %}</span></div>{% endfor %}</div><div class="gx-n"></div></div>
 <div class="gx-row gx-all"><div class="gx-l"><strong>Overall</strong><span>All nine areas together</span></div><div class="gx-b"><div class="bar ">{% if v.stage1 %}{{ v.score|bar:v.held_points }}{% else %}{{ v.score|bar }}{% endif %}</div>
 {% if v.stage1 and v.held_whole %}<div class="gx-note" style="margin-left:{{ v.score|pct }}%"><i style="width:{{ v.held_note_width|pct }}%"></i>Up to {{ v.held_whole }} more point{{ v.held_whole|pluralize }} to be confirmed</div>
-{% elif v.level.next %}<div class="gx-note" style="margin-left:{{ v.score|pct }}%"><i style="width:{{ v.next_note_width|pct }}%"></i>{% if v.level.points_to_next <= 2 %}Close to the next level: {{ v.level.next }}{% else %}{{ v.level.points_to_next }} points to the next level: {{ v.level.next }}{% endif %}</div>{% endif %}</div>
+{% elif v.level.next %}<div class="gx-note" style="margin-left:{{ v.score|pct }}%"><i style="width:{{ v.next_note_width|pct }}%"></i>{% if v.level.points_to_next <= 2 %}{% term "close_to_next" tier=v.level.next %}{% else %}{% term "points_to_next" points=v.level.points_to_next tier=v.level.next %}{% endif %}</div>{% endif %}</div>
 <div class="gx-n">{{ v.confirmed_whole }}{% if v.stage1 and v.held_whole %}<span class="plus">+{{ v.held_whole }}</span>{% endif %}</div></div>
 {% for a in v.cards %}<div class="gx-row"><div class="gx-l"><strong>{{ a.name }}</strong><span>{{ a.definition }}</span></div><div class="gx-b"><div class="bar ">{% if v.stage1 %}{{ a.score|bar:a.to_confirm }}{% else %}{{ a.score|bar }}{% endif %}</div></div><div class="gx-n">{{ a.score|whole }}{% if v.stage1 and a.to_confirm %}<span class="plus">+{{ a.to_confirm|whole }}</span>{% endif %}</div></div>
 {% endfor %}</div>
 
-{% if v.level.next %}<div class="h2row"><h2>What gets you to {{ v.level.next }}</h2></div>
+{% if v.level.next and v.executive and v.executive.priorities %}<div class="h2row"><h2>{% term "path_to_next" tier=v.level.next %}</h2></div>
+<div class="roadline"><p>{% term "next_tier_line" tier=v.executive.next_tier start=v.executive.next_from word=v.institution_word %}</p>
+<ol class="prio">{% for p in v.executive.priorities %}<li>{{ p.text }}</li>{% endfor %}</ol>
+<p class="fl">{% term "foundations_line" word=v.institution_word score=v.executive.basics_whole %}</p></div>
+{% elif v.level.next %}<div class="h2row"><h2>{% term "path_to_next" tier=v.level.next %}</h2></div>
 <div class="roadline"><p>{% if v.basics.reaches_next %}Finishing the basics in every area would bring you to about <strong>{{ v.basics.whole }} out of 100</strong>, which is {{ v.basics.level }}.{% else %}Finishing the basics in every area would bring you to about <strong>{{ v.basics.whole }} out of 100</strong>. To reach {{ v.level.next }}, the next practices in each topic, the ones that show a thing in use, are needed too.{% endif %} The basics are the first two practices in each topic: the ones that show a thing has been set up.</p></div>{% endif %}
-{% comment %}At Stage 1 the questions box takes this room: Where to start would spill onto a second page (checked 26 Nov).{% endcomment %}{% if not v.stage1 and v.start_here %}<div class="h2row"><h2>Where to start</h2><div class="legend">The first step in each of your three weakest areas.</div></div>
+{% comment %}At Stage 1 the questions box takes this room: Where to start would spill onto a second page (checked 26 Nov).{% endcomment %}{% if not v.stage1 and v.executive and v.executive.steps %}<div class="h2row"><h2>{% term "where_to_start" %}</h2></div>
+<div class="s3">{% for p in v.executive.steps %}<div><b>{{ forloop.counter }}</b><strong>{{ p.step.title }}</strong><span>{{ p.area }}</span></div>{% endfor %}</div>
+{% elif not v.stage1 and v.start_here %}<div class="h2row"><h2>{% term "where_to_start" %}</h2><div class="legend">{% term "where_to_start_note" %}</div></div>
 <div class="s3">{% for a in v.start_here %}<div><b>{{ forloop.counter }}</b><strong>{{ a.view.title }}</strong><span>{{ a.area }}, page {{ a.card_page }}</span></div>{% endfor %}</div>{% endif %}
 </section>
 
@@ -34,9 +41,9 @@
 {% for a in group %}<section class="card">
 <div class="chead"><div class="ctitle"><h3>{{ a.name }}</h3><p>{{ a.definition }}</p></div>
 <div class="cright"><div class="bar wide">{% if v.stage1 %}{{ a.score|bar:a.to_confirm }}{% else %}{{ a.score|bar }}{% endif %}</div><div class="cscore"><div class="num">{{ a.score|whole }}{% if v.stage1 and a.to_confirm >= 0.5 %}<span class="plus">+{{ a.to_confirm|whole }}</span>{% endif %}</div><div class="lvl">{{ a.level.name }}</div></div></div></div>
-{% if a.card.verdict %}<p class="verdict">{{ a.card.verdict }}</p>{% endif %}
+{% if a.card.lead %}<p class="verdict"><strong>{{ a.card.lead }}</strong>{% if a.card.verdict %} {{ a.card.verdict }}{% endif %}</p>{% elif a.card.verdict %}<p class="verdict">{{ a.card.verdict }}</p>{% endif %}
 <div class="cols"><div><h4>{{ a.card.strengths_title }}</h4>{% if a.card.strengths %}<ul class="well">{% for x in a.card.strengths %}<li>{{ x.text }}{% if x.source %} <small>{{ x.source }}</small>{% endif %}</li>{% endfor %}</ul>{% else %}<p class="none">{{ nothing_yet }}.</p>{% endif %}</div>
-<div><h4>What’s missing</h4><ul class="miss">{% for g in a.card.gaps %}<li>{{ g }}</li>{% endfor %}</ul></div></div>
+<div><h4>{% term "gaps" %}</h4><ul class="miss">{% for g in a.card.gaps %}<li>{{ g }}</li>{% endfor %}</ul></div></div>
 {% if a.step %}<div class="step"><div class="stitle">{% if a.step.kind %}<span class="kind">{{ a.step.kind }}</span>{% endif %}<strong>{{ a.step.title }}</strong></div>
 <dl><dt>Builds on</dt><dd>{{ a.step.builds_on|default:"—" }}{% if a.step.start and v.stage1 %}. If you already have this, send the document with your follow-up answers.{% endif %}</dd><dt>Lead</dt><dd>{{ a.step.lead|default:"—" }}</dd><dt>Done when</dt><dd class="wide2">{{ a.step.done_when_text }}</dd></dl></div>{% endif %}
 </section>{% endfor %}

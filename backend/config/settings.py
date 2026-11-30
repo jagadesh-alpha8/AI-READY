@@ -817,6 +817,11 @@ CAPABILITY_AI_EFFORT = os.getenv('CAPABILITY_AI_EFFORT', '').strip().lower() or 
 # recommendations, plan parsing); empty = the judging effort. Applies to Gemini too (xhigh and max become high,
 # none becomes minimal). Frozen with each run and second-layer job.
 CAPABILITY_AI_WRITING_EFFORT = os.getenv('CAPABILITY_AI_WRITING_EFFORT', '').strip().lower() or None
+# A different model for the jobs that only write text a reader sees (explanations, next steps, follow-up question
+# planning), with the same key and host as CAPABILITY_AI_MODEL; empty = that model. Judging never uses it. Chosen by
+# the writer test (30 Nov 2026): the reports are written by ~20 calls a run, against ~100 for judging, and the reader
+# sees only the writing. Needs a price in apps/extraction/pricing like any scoring model.
+CAPABILITY_AI_WRITING_MODEL = os.getenv('CAPABILITY_AI_WRITING_MODEL', '').strip()
 # Prompt ceiling for models priced by prompt length (prompt_ceiling.py): empty = off. Each assessment request is sent
 # with short IDs and, if its estimated prompt is still over the ceiling, rebuilt with a smaller keyword lane. 95000
 # keeps Claude Haiku 5.5 under its 100,000-token price step. Estimated at CAPABILITY_PROMPT_BYTES_PER_TOKEN (2.6 is
@@ -967,6 +972,15 @@ SECOND_LAYER_CORPUS_SUPPORT = os.getenv('SECOND_LAYER_CORPUS_SUPPORT', 'true').s
 # lowerings are applied: they are held for review. 'flag': contradictions are listed for review and change nothing.
 SECOND_LAYER_LOWERING = os.getenv('SECOND_LAYER_LOWERING', 'apply').strip().lower()
 SECOND_LAYER_LOWERING_MAX_PER_DOCUMENT = int(os.getenv('SECOND_LAYER_LOWERING_MAX_PER_DOCUMENT', '3'))
+# Compact re-judge for follow-up answers (apps/scoring/capability/compact.py; design 27 Nov). Each run's follow-up
+# stage freezes these the first time it reads them (FollowUpSettings), so switching one changes only later runs, and a
+# switch is a named change in a new standard version. Defaults stay whole / off / hidden until the replay tests pass.
+REJUDGE_PACKET = os.getenv('REJUDGE_PACKET', 'whole').strip().lower()                  # whole | compact
+REJUDGE_OTHER_REQUIREMENTS = os.getenv('REJUDGE_OTHER_REQUIREMENTS', 'false').strip().lower() in ('1', 'true', 'yes', 'on')
+REJUDGE_TYPED_ANSWER = os.getenv('REJUDGE_TYPED_ANSWER', 'hidden').strip().lower()     # shown | hidden
+# Compact mode tags uploaded pages with the evidence map when they have no tags yet (about a tenth of a cent a page).
+REJUDGE_TAG_UPLOADS = os.getenv('REJUDGE_TAG_UPLOADS', 'true').strip().lower() in ('1', 'true', 'yes', 'on')
+REJUDGE_TAG_MAX_COST_USD = os.getenv('REJUDGE_TAG_MAX_COST_USD', '0.50')
 SECOND_LAYER_JOBS_ENABLED = os.getenv('SECOND_LAYER_JOBS_ENABLED', 'false').strip().lower() in ('1', 'true', 'yes', 'on')
 # Score explanations (capability/explanations.py, Harsha's requirement of 12 Nov 2026): model-written, checked against
 # the run's record. An explain job runs on its own after a final result is published when this is on; for a
