@@ -98,8 +98,10 @@ this is the one place "you" and "your" belong. Name the thing the question is ab
 the fact, and ask for the document that shows it. One or two sentences. For example (Sample College): "Please provide \
 the College's policy on student use of AI tools, with the date of approval and the approving body." Not "Do you have \
 a policy on AI?".""",
-    SCREEN: """You are writing a short line for a web page: one or two sentences. Say what the document showed, then what \
-is still not evidenced. The institution is in the third person; name the document with its page.""",
+    SCREEN: """You are writing a short line for the web page the institution's staff use to answer the follow-up \
+questions: one or two sentences. Say what the document showed, then what is still not evidenced, naming the document \
+with its page. This is the one place besides questions where you may address the reader, and only to ask them to act \
+("If the page you mean is not listed, please name it."); what a document shows is stated plainly, as a finding.""",
 }
 
 
@@ -121,7 +123,7 @@ def vocabulary_problems(where, text, register=REPORT, allowed=''):
     as their name for their own thing."""
     problems = []
     own = (allowed or '').lower()
-    if register != QUESTION and SECOND_PERSON.search(text):
+    if register == REPORT and SECOND_PERSON.search(text):
         problems.append(f'{where}: write about the institution in the third person, never "you" or "your".')
     for word in {m.lower() for m in OWNER.findall(text)}:
         if not re.search(rf'\b{word}\b', own):

@@ -240,7 +240,7 @@ class PipelineTests(SimpleTestCase):
         result = run_pipeline(rubric_inputs(), Gate())
         a1 = next(a for a in result['original']['actions'] if a['id'] == 'a1')
         self.assertEqual(a1['status'], NEEDS_MORE)
-        self.assertIn('counts once your documents also show', a1['note'])
+        self.assertIn('counts once the documents also evidence', a1['note'])
 
     def test_unknown_practices_parts_and_phrases_are_dropped(self):
         class Bad(FixtureService):
