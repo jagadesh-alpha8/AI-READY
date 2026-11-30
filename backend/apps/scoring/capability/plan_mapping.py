@@ -25,7 +25,7 @@ from collections import OrderedDict
 from jsonschema import Draft202012Validator
 
 from apps.extraction.exceptions import AIOutputTruncated, AIResponseError
-from . import plan_credit
+from . import glossary, plan_credit
 from .storage import digest
 
 logger = logging.getLogger(__name__)
@@ -44,12 +44,7 @@ MAX_PASSAGES = 30
 PASSAGE_CHARS = 600
 MAX_ACTION_CHARS = 700
 
-AREAS = OrderedDict([
-    ('AIQIF-C1', 'Leadership and investment'), ('AIQIF-C2', 'Responsible and safe AI'),
-    ('AIQIF-C3', 'Curriculum and teaching'), ('AIQIF-C4', 'Faculty and staff'),
-    ('AIQIF-C5', 'Student skills and careers'), ('AIQIF-C6', 'Technology and data'),
-    ('AIQIF-C7', 'Research and innovation'), ('AIQIF-C8', 'Services and partnerships'),
-    ('AIQIF-C9', 'Measurement and improvement')])
+AREAS = OrderedDict(glossary.pillars())   # glossary_v1.json (30 Nov 2026)
 
 # --- wording -------------------------------------------------------------------------------------------------------
 GENERIC = re.compile(

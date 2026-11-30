@@ -1,0 +1,292 @@
+{
+ "version": "glossary-1",
+ "note": "The one place for the names and terms a reader sees: pillars, dimensions, rating tiers, status words and the labels the reports and the website share. The back end reads this file (capability/glossary.py); the front end reads a copy (frontend-new/src/generated/glossary.json, made by scripts/sync_glossary.py and checked equal by apps/scoring/test_glossary.py). Change it here, run the script, and both ends change together. glossary-1 holds the wording as it stood on 30 Nov 2026, before the consulting-standard rework.",
+ "pillars": [
+  {
+   "code": "AIQIF-C1",
+   "number": 1,
+   "name": "Leadership and investment",
+   "definition": "A plan, a budget and a named lead for AI"
+  },
+  {
+   "code": "AIQIF-C2",
+   "number": 2,
+   "name": "Responsible and safe AI",
+   "definition": "Rules for using AI fairly and safely"
+  },
+  {
+   "code": "AIQIF-C3",
+   "number": 3,
+   "name": "Curriculum and teaching",
+   "definition": "AI in what is taught and how it is taught"
+  },
+  {
+   "code": "AIQIF-C4",
+   "number": 4,
+   "name": "Faculty and staff",
+   "definition": "Training teachers and staff in AI, and checking it"
+  },
+  {
+   "code": "AIQIF-C5",
+   "number": 5,
+   "name": "Student skills and careers",
+   "definition": "AI skills for students, and a route to jobs"
+  },
+  {
+   "code": "AIQIF-C6",
+   "number": 6,
+   "name": "Technology and data",
+   "definition": "The computing, data and security AI depends on"
+  },
+  {
+   "code": "AIQIF-C7",
+   "number": 7,
+   "name": "Research and innovation",
+   "definition": "AI in research, innovation, patents and start-ups"
+  },
+  {
+   "code": "AIQIF-C8",
+   "number": 8,
+   "name": "Services and partnerships",
+   "definition": "AI in services, and work with industry partners"
+  },
+  {
+   "code": "AIQIF-C9",
+   "number": 9,
+   "name": "Measurement and improvement",
+   "definition": "Measuring results and acting on them"
+  }
+ ],
+ "dimensions": [
+  {
+   "code": "AIQIF-C1.1",
+   "name": "AI strategy and priorities",
+   "definition": "An AI priority in the plan, acted on and checked"
+  },
+  {
+   "code": "AIQIF-C1.2",
+   "name": "Decision-making and accountability",
+   "definition": "Who decides about AI, and how decisions are followed up"
+  },
+  {
+   "code": "AIQIF-C1.3",
+   "name": "Funding and resource planning",
+   "definition": "Money and resources for AI, weighed against need and benefit"
+  },
+  {
+   "code": "AIQIF-C1.4",
+   "name": "Adoption and staff support",
+   "definition": "Bringing in new tools and helping people use them"
+  },
+  {
+   "code": "AIQIF-C2.1",
+   "name": "Responsible-use guidance",
+   "definition": "A policy on using AI, applied and kept up to date"
+  },
+  {
+   "code": "AIQIF-C2.2",
+   "name": "Privacy and risk management",
+   "definition": "Protecting personal data and weighing the risks of AI"
+  },
+  {
+   "code": "AIQIF-C2.3",
+   "name": "Oversight of AI systems and data",
+   "definition": "Knowing which AI tools are in use, testing and watching them"
+  },
+  {
+   "code": "AIQIF-C2.4",
+   "name": "Human review and appeals",
+   "definition": "A person can review or overturn an AI decision"
+  },
+  {
+   "code": "AIQIF-C3.1",
+   "name": "AI learning within programmes",
+   "definition": "AI taught and assessed within degree programmes"
+  },
+  {
+   "code": "AIQIF-C3.2",
+   "name": "AI literacy across disciplines",
+   "definition": "Basic AI understanding for students of every subject"
+  },
+  {
+   "code": "AIQIF-C3.3",
+   "name": "AI in teaching and assessment",
+   "definition": "Using AI in teaching and assessment, with rules for students"
+  },
+  {
+   "code": "AIQIF-C3.4",
+   "name": "Applied AI learning",
+   "definition": "Projects and labs where students build with AI"
+  },
+  {
+   "code": "AIQIF-C4.1",
+   "name": "Faculty AI literacy",
+   "definition": "Faculty learning about AI, and checking what they know"
+  },
+  {
+   "code": "AIQIF-C4.2",
+   "name": "Role-specific faculty skills",
+   "definition": "AI skills for particular teaching and research roles"
+  },
+  {
+   "code": "AIQIF-C4.3",
+   "name": "AI in academic work",
+   "definition": "Faculty using AI in their own academic work, with checks"
+  },
+  {
+   "code": "AIQIF-C4.4",
+   "name": "Staff development and support",
+   "definition": "Training and support for administrative staff"
+  },
+  {
+   "code": "AIQIF-C5.1",
+   "name": "Student AI literacy and access",
+   "definition": "Basic AI understanding for students, delivered and assessed"
+  },
+  {
+   "code": "AIQIF-C5.2",
+   "name": "Advanced student skills",
+   "definition": "An advanced AI pathway, with skills shown in practice"
+  },
+  {
+   "code": "AIQIF-C5.3",
+   "name": "Student projects and portfolios",
+   "definition": "Student AI projects and portfolios, judged fairly"
+  },
+  {
+   "code": "AIQIF-C5.4",
+   "name": "Internships and career progression",
+   "definition": "AI internships and jobs, and what came of them"
+  },
+  {
+   "code": "AIQIF-C6.1",
+   "name": "Computing access and AI suitability",
+   "definition": "Computers fit for AI work, kept running"
+  },
+  {
+   "code": "AIQIF-C6.2",
+   "name": "Usable institutional data",
+   "definition": "Institutional data that is listed, owned and checked"
+  },
+  {
+   "code": "AIQIF-C6.3",
+   "name": "Security and recovery",
+   "definition": "Keeping systems secure and recovering after a failure"
+  },
+  {
+   "code": "AIQIF-C6.4",
+   "name": "Accessible AI learning environments",
+   "definition": "A lab or online space where learners use AI"
+  },
+  {
+   "code": "AIQIF-C7.1",
+   "name": "AI research and applied inquiry",
+   "definition": "AI research projects, led, reviewed and checked"
+  },
+  {
+   "code": "AIQIF-C7.2",
+   "name": "Innovation and mentoring support",
+   "definition": "A centre or service that mentors AI projects"
+  },
+  {
+   "code": "AIQIF-C7.3",
+   "name": "Funding, intellectual property and enterprise",
+   "definition": "Funding, patents and incubation for AI ventures"
+  },
+  {
+   "code": "AIQIF-C7.4",
+   "name": "Research collaboration and public benefit",
+   "definition": "AI work with research partners, for public benefit"
+  },
+  {
+   "code": "AIQIF-C8.1",
+   "name": "Digital services and AI operations",
+   "definition": "AI in the institution's own services, monitored for benefit"
+  },
+  {
+   "code": "AIQIF-C8.2",
+   "name": "Industry collaboration",
+   "definition": "AI work with industry partners, delivered and reviewed"
+  },
+  {
+   "code": "AIQIF-C8.3",
+   "name": "Employment and enterprise pathways",
+   "definition": "Routes from study into AI jobs and ventures"
+  },
+  {
+   "code": "AIQIF-C8.4",
+   "name": "Measuring educational and business benefits",
+   "definition": "Measuring what an AI initiative actually achieved"
+  },
+  {
+   "code": "AIQIF-C9.1",
+   "name": "Institutional measurement and review",
+   "definition": "Regular reviews against set indicators, used to set priorities"
+  },
+  {
+   "code": "AIQIF-C9.2",
+   "name": "Traceable institutional evidence",
+   "definition": "Records that trace each claim to its evidence"
+  },
+  {
+   "code": "AIQIF-C9.3",
+   "name": "Keeping assessments up to date",
+   "definition": "Keeping reviews up to date as things change"
+  },
+  {
+   "code": "AIQIF-C9.4",
+   "name": "Testing, feedback and improvement",
+   "definition": "Feedback on initiatives, acted on and checked"
+  }
+ ],
+ "tiers": [
+  {
+   "name": "Starting out",
+   "from": 0,
+   "stars": 1,
+   "meaning": "A few AI practices are in place. Most areas have yet to start."
+  },
+  {
+   "name": "Getting there",
+   "from": 20,
+   "stars": 2,
+   "meaning": "Foundations are in place in some areas. AI is not yet part of everyday teaching and operations."
+  },
+  {
+   "name": "Prepared",
+   "from": 40,
+   "stars": 3,
+   "meaning": "Foundations are in place in most areas, and AI is in use in several of them."
+  },
+  {
+   "name": "Advanced",
+   "from": 60,
+   "stars": 4,
+   "meaning": "AI is in regular use across most areas, with results being reviewed."
+  },
+  {
+   "name": "Leading",
+   "from": 80,
+   "stars": 5,
+   "meaning": "AI is embedded across the institution, with measured results and continuous improvement."
+  }
+ ],
+ "status": {
+  "shown": "In place",
+  "partly": "Partly in place",
+  "missing": "Not found",
+  "missing_long": "Not found in your documents",
+  "not_started": "Not started"
+ },
+ "labels": {
+  "how_to_read": "How to read this report",
+  "where_to_start": "Where to start",
+  "where_to_start_note": "The first step in each of your three weakest areas.",
+  "path_to_next": "What gets you to {tier}",
+  "points_to_next": "{points} points to the next level: {tier}",
+  "close_to_next": "Close to the next level: {tier}",
+  "strengths": "What you do well",
+  "strengths_weak": "The closest things you have",
+  "gaps": "What’s missing"
+ }
+}

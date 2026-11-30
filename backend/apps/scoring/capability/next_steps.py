@@ -27,6 +27,7 @@ import re
 from functools import lru_cache
 from pathlib import Path
 
+from . import glossary
 from .explanations import MACHINERY, NUMBER, NUMBER_WORDS, PERCENT, WIDENING, _norm, _spans
 
 logger = logging.getLogger(__name__)
@@ -35,7 +36,8 @@ DONE_WHEN_FILE = Path(__file__).with_name('done_when_v1.json')
 BUILDS_ON_FILE = Path(__file__).with_name('builds_on_v1.json')
 KINDS = ('extend', 'name', 'start')
 
-PARTLY, NOT_FOUND, NOT_STARTED = 'Partly in place', 'Not found in your documents', 'Not started'
+PARTLY, NOT_FOUND, NOT_STARTED = (glossary.status('partly'), glossary.status('missing_long'),   # glossary_v1.json
+                                   glossary.status('not_started'))
 
 # The owner when no office named in the college's own passages fits: a generic role, always marked "suggested".
 # Generic on purpose: no accreditation body's name (Siddharth, 24 Nov).
