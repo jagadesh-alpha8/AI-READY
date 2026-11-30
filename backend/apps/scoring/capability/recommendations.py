@@ -21,7 +21,7 @@ Each action has a gap. establish: nothing was found for the requirement; propose
 starting from what the institution already has. complete: part of it was found; the missing_parts say what is
 still to be shown; propose how to complete it. Conflicting means reconcile sources; do not assume which is correct.
 Use the operation allowed for each supplied action.
-Steps and owners are suggestions requiring local feasibility review, never established facts.
+Steps and suggested roles are suggestions requiring local feasibility review, never established facts.
 Do not invent people, teams, budgets, existing systems, dates, resources or institutional facts.
 Cite each factual basis using only exact citations attached to that action or supplied established strengths,
 or an exact quotation of at least 20 characters copied from one supplied source passage, with that passage's

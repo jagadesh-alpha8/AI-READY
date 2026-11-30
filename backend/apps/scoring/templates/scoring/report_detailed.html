@@ -28,7 +28,7 @@
 <div class="chead dh"><div class="ctitle"><h3>{{ a.name }}</h3><p>{{ a.definition }}</p></div>
 <div class="cright"><div class="cbar"><div class="bar wide">{{ a.score|bar }}</div></div><div class="cscore"><div class="num">{{ a.score|whole }}</div><div class="lvl">{{ a.level.name }}</div></div></div></div>
 {# The area's card, as in the leadership report (Harsha, 26 Nov): the verdict, what is there, what is missing. #}
-<div class="acard">{% if a.card.verdict %}<p class="verdict">{{ a.card.verdict }}</p>{% endif %}
+<div class="acard">{% if a.card.lead %}<p class="verdict"><strong>{{ a.card.lead }}</strong>{% if a.card.verdict %} {{ a.card.verdict }}{% endif %}</p>{% elif a.card.verdict %}<p class="verdict">{{ a.card.verdict }}</p>{% endif %}
 <div class="cols"><div><h4>{{ a.card.strengths_title }}</h4>{% if a.card.strengths %}<ul class="well">{% for x in a.card.strengths %}<li>{{ x.text }}{% if x.source %} <small>{{ x.source }}</small>{% endif %}</li>{% endfor %}</ul>{% else %}<p class="none">Nothing in this area was found in the documents yet.</p>{% endif %}</div>
 <div><h4>{% term "gaps" %}</h4><ul class="miss">{% for g in a.card.gaps %}<li>{{ g }}</li>{% endfor %}</ul></div></div></div>
 {% for t in a.subareas %}<div class="topic"><div class="thead"><h4>{{ t.name }}</h4><b>{{ t.score|whole }}</b></div>

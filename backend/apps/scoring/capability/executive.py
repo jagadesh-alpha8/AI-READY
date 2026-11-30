@@ -25,8 +25,8 @@ from . import glossary
 from .house_style import REPORT, prompt as build_prompt, vocabulary_problems
 
 VERSION = 'executive-1'
-MAX_GOVERNING_WORDS = 45
-MAX_ITEM_WORDS = 40
+MAX_GOVERNING_WORDS = 40
+MAX_ITEM_WORDS = 30   # page 1 must fit on one page until mock v6 sets the layout
 FINDINGS = 3
 PRIORITIES = 3
 NUMBER = re.compile(r'\d+(?:[.,]\d+)*')
@@ -40,16 +40,16 @@ practices not yet evidenced in each pillar (with how much of the overall score t
 recommended next steps already written for this institution.
 
 Write:
-- governing_sentence: the verdict, in one sentence of at most 45 words, beginning "The {word}": its rating tier and \
+- governing_sentence: the verdict, in one sentence of at most 40 words, beginning "The {word}": its rating tier and \
 score written as "{score} out of 100", and the shape of the result: where it is strongest and what most holds it \
 back. (Sample College: "The College is rated Getting there, at 31 out of 100: its teaching of AI is ahead of the \
 governance that should direct it.")
-- key_findings: three findings, most important first, each one sentence of at most 40 words, conclusion first. Look \
+- key_findings: three findings, most important first, each one sentence of at most 30 words, conclusion first. Look \
 across the pillars: where the same condition recurs in several pillars (for example an activity in place whose \
 responsible office is not documented), say so as one finding, and list every pillar it rests on. Name the pillars \
 by name. List the pillars each finding rests on in pillar_codes.
 - priorities: what stands between the {word} and the next rating tier: up to three priorities, most important first, \
-each one sentence of at most 40 words naming the specific foundational practices not yet evidenced, as their labels \
+each one sentence of at most 30 words naming the specific foundational practices not yet evidenced, as their labels \
 name them, in the pillars where most of the distance sits. List the practices in condition_ids and their pillars in \
 pillar_codes. Choose for each priority the step_id of the written step that starts it (one of its pillars' steps), \
 or leave step_id empty when none fits. Never say or imply that the priorities alone reach the next tier, and do not \

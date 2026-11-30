@@ -187,7 +187,7 @@ Task: list the plan's actions and constraints exactly as the plan states them. D
   - owner, timing, resources: as the plan states them for this action, else "Not stated". Never fill a gap.
 - constraints: at most {MAX_CONSTRAINTS}: every budget, timeline, scope (who or what the plan covers) and resource
   limit the plan states, each with its exact words as quote.
-- unclear: at most {MAX_UNCLEAR} short points where the plan is unclear (for example, an action with no owner or no
+- unclear: at most {MAX_UNCLEAR} short points where the plan is unclear (for example, an action with no one responsible for it or no
   date). Empty if none.'''
 
 LINK_PROMPT = BASE_PROMPT + f'''
@@ -216,7 +216,7 @@ Task: recommend changes to the college's own plan, so that more of what it alrea
 Build on the plan. Keep its goals, its order, its budget, its timeline and who it reaches. Most actions stay as they
 are: list only the actions you change, add or drop.
 - change: an action that adds little as written but would count with a small change, for example a short assessment
-  at the end of a training session, a named owner, an approval by the body that approves such things, or recording
+  at the end of a training session, the office responsible, by name, an approval by the body that approves such things, or recording
   the result. Write the action in full in "text", in the plan's style, keeping everything it already does.
 - add: at most {MAX_ADDITIONS} new actions, each small and done with the time and people the plan already has.
   Prefer the practices in "missed" that sit in areas the plan already covers ("plan_areas"); at most

@@ -528,6 +528,23 @@ class WritingModelTests(SimpleTestCase):
         judging = set(SecondLayerJob.Operation.values) - model_choice.WRITING_JOBS
         self.assertEqual(judging, {'checks', 'depth', 'rejudge'})
 
+    @override_settings(**ON, CAPABILITY_AI_WRITING_MODEL='claude-sonnet-5-5')
+    def test_the_writing_commands_use_the_writing_model_and_judging_commands_do_not(self):
+        from .capability import depth
+        self.assertEqual(depth.default_model(writing=True).model_name, 'claude-sonnet-5-5')
+        self.assertEqual(depth.default_model().model_name, 'claude-haiku-5-5')
+        with patch.object(model_choice, 'writing_service', return_value=MagicMock(model='claude-sonnet-5-5')) as w, \
+                patch.object(model_choice, 'scoring_service') as s:
+            depth.default_model(writing=True)('system', 'content', {}, 'name')
+        w.assert_called_once_with()
+        s.assert_not_called()
+
+    def test_the_explain_command_leaves_room_for_every_call(self):
+        """Nine areas, two calls each, and the executive summary: 19 calls, each retried once at most."""
+        from .management.commands.capability_explain import Command
+        parser = Command().create_parser('manage.py', 'capability_explain')
+        self.assertGreaterEqual(parser.parse_args(['run']).max_calls, 38)
+
     @override_settings(**ON, CAPABILITY_AI_WRITING_MODEL='claude-haiku-5-5')
     def test_the_same_model_named_twice_is_not_a_separate_writing_model(self):
         self.assertFalse(model_choice.separate_writing_model())
