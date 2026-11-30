@@ -148,6 +148,10 @@ class ProductFlowTests(APITestCase):
         from .test_explanations import card_from_input
         return card_from_input(payload)
 
+    def reply_executive_summary(self, payload):
+        from .test_explanations import summary_from_input
+        return summary_from_input(payload)
+
     def reply_capability_advice(self, payload):
         return {'advice': [{'condition_id': a['id'], 'operation': a['operation'],
                             'steps': ['Build on the existing records for ' + a['requirement']],
@@ -813,7 +817,7 @@ class ProductFlowTests(APITestCase):
         explained = self.run_queued()[0]
         self.assertEqual((explained.operation, explained.result['explained'], explained.result['fallbacks']),
                          ('explain', 216, 0))
-        self.assertEqual(explained.result['calls'], 18)   # findings and card for each area (explanations-0.7)
+        self.assertEqual(explained.result['calls'], 19)   # findings and card for each area, one summary (0.8)
         detail = self.client.get(f'{self.base}/{provisional.pk}').data['assessment']
         credited = next(r for r in detail['records'] if (r.get('credit') or 0) > 0)
         self.assertIn('has this on record', credited['explanation']['found'])
@@ -822,6 +826,11 @@ class ProductFlowTests(APITestCase):
         report = self.reports(provisional)   # all four formats render with them
         html = self.client.get(f'{self.base}/{provisional.pk}/report', {'audience': 'leadership', 'file': 'html'})
         self.assertIn('The foundations are in place. A solid start has been made.', html.content.decode())   # the area explanation
+        # The executive summary (explanations-0.8) leads page 1: the verdict, the key findings, the priorities.
+        page = self.client.get(f'{self.base}/{provisional.pk}/report', {'audience': 'summary', 'file': 'html'}).content.decode()
+        self.assertIn('out of 100: a start has been made, and much is still to do.', page)
+        self.assertIn('Key findings', page)
+        self.assertIn('class="prio"', page)
         # Test 13 (20 Nov) found the leadership PDF and both evidence reports without them; all three carry them now.
         # The PDFs made by self.reports() above are kept (report_views.pdf_cache_key); render them afresh to read them.
         fresh = patch('apps.scoring.capability.report_views.cache_get', return_value=None)

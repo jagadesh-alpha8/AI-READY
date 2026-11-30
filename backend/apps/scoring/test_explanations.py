@@ -63,10 +63,30 @@ def card_from_input(payload):
                      for p in missing[:2]]}
 
 
+def summary_from_input(payload):
+    """A valid executive summary for the summary writer's input (explanations-0.8)."""
+    word, overall = payload['institution_word'], payload['overall']
+    written = [p for p in payload['pillars'] if p['headline']] or payload['pillars'][:1]
+    findings = [{'text': f"{p['name']}: a start has been made in this pillar, and much of it is not yet in place.",
+                 'pillar_codes': [p['code']]} for p in (written * 3)[:3]]
+    priorities = []
+    for row in payload['foundations_not_evidenced'][:3]:
+        practice = row['practices'][0]
+        step = next((s['step_id'] for s in payload['steps'] if s['pillar'] == row['pillar']), '')
+        priorities.append({'text': f"Put in place: {practice['standard'].rstrip('.')}.", 'pillar_codes': [row['pillar']],
+                           'condition_ids': [practice['condition_id']], 'step_id': step})
+    return {'governing_sentence': f"The {word} is rated {overall['tier']}, at {overall['score']} out of 100: a start "
+                                  'has been made, and much is still to do.',
+            'key_findings': findings, 'priorities': priorities if overall['next_tier'] else []}
+
+
 def stand_in(system, content, schema, name):
-    """A model for whole runs: findings from writer(), cards from card_from_input()."""
+    """A model for whole runs: findings from writer(), cards from card_from_input(), the summary from
+    summary_from_input()."""
     import json as _json
     payload = _json.loads(content)
+    if name == 'executive_summary':
+        return summary_from_input(payload)
     return card_from_input(payload) if name == 'score_explanations_card' else writer(payload)
 
 
@@ -107,9 +127,8 @@ class ExplanationTests(SimpleTestCase):
         calls = []
 
         def call(system, content, schema, name):
-            if name == 'score_explanations_card':
-                import json as _json
-                return card_from_input(_json.loads(content))
+            if name in ('score_explanations_card', 'executive_summary'):
+                return stand_in(system, content, schema, name)
             calls.append(content)
             answer = answers[min(len(calls), len(answers)) - 1]
             return answer(self.area) if callable(answer) else answer
@@ -129,7 +148,8 @@ class ExplanationTests(SimpleTestCase):
 
     def test_a_valid_answer_is_kept_whole(self):
         written = explanations.explain(self.target, self.model(writer))
-        self.assertEqual((written['calls'], written['fallbacks'], written['errors']), (2, [], {}))   # findings, card
+        self.assertEqual((written['calls'], written['fallbacks'], written['errors']), (3, [], {}))   # findings, card, summary
+        self.assertTrue(written['executive']['governing_sentence'].startswith('The '))
         self.assertEqual(len(written['requirements']), 24)
         self.assertEqual(written['requirements'][self.full]['quote_ids'], ['Q1'])
         self.assertEqual(set(written['indicators']), {i['code'] for i in self.rubric['indicators']})
@@ -367,7 +387,7 @@ class ExplanationTests(SimpleTestCase):
                      if e['condition_id'] == self.full else None)
         model = self.model(bad, writer)
         written = explanations.explain(self.target, model)
-        self.assertEqual((written['calls'], written['fallbacks']), (3, []))   # findings twice, then the card
+        self.assertEqual((written['calls'], written['fallbacks']), (4, []))   # findings twice, the card, the summary
         self.assertIn('your_previous_answer_had_these_problems', model.calls[1])
         self.assertIn('the number 40', model.calls[1])
 
@@ -415,7 +435,7 @@ class ExplanationTests(SimpleTestCase):
         model = stand_in
         one = explanations.explain(target, model)
         four = explanations.explain(target, model, concurrency=4)
-        self.assertEqual((one['calls'], four['calls']), (18, 18))   # findings and card for each pillar
+        self.assertEqual((one['calls'], four['calls']), (19, 19))   # findings and card for each pillar, one summary
         self.assertEqual(one['requirements'], four['requirements'])
         self.assertEqual(list(one['areas']), list(four['areas']))   # assembled in area order
         capped = explanations.explain(target, model, concurrency=4, max_calls=5)

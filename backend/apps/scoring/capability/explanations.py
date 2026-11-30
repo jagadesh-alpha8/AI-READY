@@ -30,7 +30,8 @@ import re
 
 from .house_style import add_notes, style_notes, vocabulary_problems
 
-VERSION = 'explanations-0.7'
+VERSION = 'explanations-0.8'
+#: 0.8 (30 Nov 2026): the executive summary (executive.py), written after the nine cards: page 1's argument.
 #: 0.7 (30 Nov 2026): the house style (house_style.py): third person, the practice's label and standard in the input,
 #: conclusion first, "evidenced" words; the pillar card written in its own call from the finished findings (it was one
 #: item at the end of a call of about 125 fields); vocabulary checks (no "you", no "owner") and style counts.
@@ -761,6 +762,9 @@ def build_target(run):
             # A weak area's card lists its step's starting points (closest_on_card): the writer sees them.
             'area_scores': {p['code']: p['score'] for p in
                             ((event.payload.get('result') or {}).get('documented') or {}).get('pillars') or []},
+            # The overall score as the reports print it (presentation.build), for the executive summary.
+            'overall_score': next((float((event.payload.get('result') or {})[k]) for k in ('score', 'exact_score', 'lower')
+                                   if (event.payload.get('result') or {}).get(k) is not None), 0.0),
             'next_steps': next_steps_stored(str(run.pk), event.pk)[1]}
 
 
@@ -932,6 +936,15 @@ def explain(target, model, *, max_calls=None, concurrency=1, skip_error=None):
         out['areas'][area] = {**result['passed']['area'], 'closest_seen': bool(closest_on_card(area, target))}
         out['indicators'].update(result['passed']['indicators'])
         out['requirements'].update(result['passed']['requirements'])
+    # The executive summary (0.8): one call over the nine finished cards. A summary that fails its checks twice is
+    # left out (page 1 then prints the code-built lines): a warning in the run's errors, never a fallback that blocks.
+    out['executive'] = None
+    if any(not (a or {}).get('fallback') for a in out['areas'].values()):
+        from . import executive
+        summary, problems, calls = executive.write(target, out, model, take_call, skip_error)
+        out['executive'], out['calls'] = summary, out['calls'] + calls
+        if problems:
+            out['errors']['executive'] = problems
     return out
 
 
@@ -1052,6 +1065,8 @@ def attach(assessment, explanations, closed=False):
             return out_e
         documented['pillars'] = [{**p, 'explanation': for_area(p.get('code'))} for p in documented.get('pillars') or []]
         result['documented'] = documented
+    if explanations.get('executive'):
+        result['executive_summary'] = explanations['executive']
     out['result'] = result
     out['explanations_version'] = explanations.get('version')
     return out

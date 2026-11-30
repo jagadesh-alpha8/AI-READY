@@ -9,7 +9,8 @@
 <p>We read the {{ v.documents|thousands }} documents you sent against {{ v.requirements }} practices in nine areas of AI readiness. Every score is out of 100 and counts only what those documents show: something you do but have not written down appears as missing.{% if v.stage1 and v.held_whole %} The lighter part of a bar is still to be confirmed by your follow-up answers and the documents that support them.{% endif %}</p></section>
 
 <div class="result"><div class="rl"><div class="lname">{{ v.level.name }}</div><div class="rline">{{ v.level.stars|starsvg }}<span class="outof"><b>{{ v.confirmed_whole }}</b> out of 100{% if v.stage1 and v.held_whole %}, confirmed{% endif %}</span></div></div>
-<div class="rr"><p class="means">{{ v.level.meaning }}</p><div class="summ">{% for s in v.summary_lines %}<div><b>{{ s.label }}</b><span><strong>{{ s.area }}.</strong>{% if s.fact %} {{ s.fact }}{% endif %}</span></div>{% endfor %}</div></div></div>
+<div class="rr"><p class="means">{{ v.level.meaning }}</p>{% if v.executive %}<div class="kf"><h3>{% term "key_findings" %}</h3><ol>{% for f in v.executive.findings %}<li>{{ f }}</li>{% endfor %}</ol></div>{% else %}<div class="summ">{% for s in v.summary_lines %}<div><b>{{ s.label }}</b><span><strong>{{ s.area }}.</strong>{% if s.fact %} {{ s.fact }}{% endif %}</span></div>{% endfor %}</div>{% endif %}</div></div>
+{% if v.executive %}<p class="gov">{{ v.executive.governing }}</p>{% endif %}
 {% if v.stage1 and v.held_whole %}<div class="action"><div><strong>Answer the follow-up questions, with a document for each, to confirm up to {{ v.held_whole }} more point{{ v.held_whole|pluralize }}</strong>
 <span>An answer counts when a document supports it. Your final result follows once the questions are closed.</span></div>
 {% if v.level.next %}<em>{{ v.level.points_to_next }} point{{ v.level.points_to_next|pluralize }} to the next level, {{ v.level.next }}.<br>{% if v.to_next_if_confirmed %}{{ v.to_next_if_confirmed }} if all {{ v.held_whole }} are confirmed.{% else %}{{ v.level.next }} if all {{ v.held_whole }} are confirmed.{% endif %}</em>{% endif %}</div>{% endif %}
@@ -23,9 +24,15 @@
 {% for a in v.cards %}<div class="gx-row"><div class="gx-l"><strong>{{ a.name }}</strong><span>{{ a.definition }}</span></div><div class="gx-b"><div class="bar ">{% if v.stage1 %}{{ a.score|bar:a.to_confirm }}{% else %}{{ a.score|bar }}{% endif %}</div></div><div class="gx-n">{{ a.score|whole }}{% if v.stage1 and a.to_confirm %}<span class="plus">+{{ a.to_confirm|whole }}</span>{% endif %}</div></div>
 {% endfor %}</div>
 
-{% if v.level.next %}<div class="h2row"><h2>{% term "path_to_next" tier=v.level.next %}</h2></div>
+{% if v.level.next and v.executive and v.executive.priorities %}<div class="h2row"><h2>{% term "path_to_next" tier=v.level.next %}</h2></div>
+<div class="roadline"><p>{% term "next_tier_line" tier=v.executive.next_tier start=v.executive.next_from word=v.institution_word %}</p>
+<ol class="prio">{% for p in v.executive.priorities %}<li>{{ p.text }}</li>{% endfor %}</ol>
+<p class="fl">{% term "foundations_line" word=v.institution_word score=v.executive.basics_whole %}</p></div>
+{% elif v.level.next %}<div class="h2row"><h2>{% term "path_to_next" tier=v.level.next %}</h2></div>
 <div class="roadline"><p>{% if v.basics.reaches_next %}Finishing the basics in every area would bring you to about <strong>{{ v.basics.whole }} out of 100</strong>, which is {{ v.basics.level }}.{% else %}Finishing the basics in every area would bring you to about <strong>{{ v.basics.whole }} out of 100</strong>. To reach {{ v.level.next }}, the next practices in each topic, the ones that show a thing in use, are needed too.{% endif %} The basics are the first two practices in each topic: the ones that show a thing has been set up.</p></div>{% endif %}
-{% comment %}At Stage 1 the questions box takes this room: Where to start would spill onto a second page (checked 26 Nov).{% endcomment %}{% if not v.stage1 and v.start_here %}<div class="h2row"><h2>{% term "where_to_start" %}</h2><div class="legend">{% term "where_to_start_note" %}</div></div>
+{% comment %}At Stage 1 the questions box takes this room: Where to start would spill onto a second page (checked 26 Nov).{% endcomment %}{% if not v.stage1 and v.executive and v.executive.steps %}<div class="h2row"><h2>{% term "where_to_start" %}</h2></div>
+<div class="s3">{% for p in v.executive.steps %}<div><b>{{ forloop.counter }}</b><strong>{{ p.step.title }}</strong><span>{{ p.area }}</span></div>{% endfor %}</div>
+{% elif not v.stage1 and v.start_here %}<div class="h2row"><h2>{% term "where_to_start" %}</h2><div class="legend">{% term "where_to_start_note" %}</div></div>
 <div class="s3">{% for a in v.start_here %}<div><b>{{ forloop.counter }}</b><strong>{{ a.view.title }}</strong><span>{{ a.area }}, page {{ a.card_page }}</span></div>{% endfor %}</div>{% endif %}
 </section>
 
