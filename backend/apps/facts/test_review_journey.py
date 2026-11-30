@@ -373,3 +373,81 @@ class ReviewJourneyTests(APITestCase):
         self.assertEqual(sent['claims'][0]['value'], 20)
         self.assertEqual(sent['claims'][0]['decisions'][-1]['rationale'], 'Corrected from the explicitly cited programme access record')
         self.assertEqual(citation_issue([{'source_id': str(page.pk), 'quote': POSITIVE}], run.inputs['reviewed_evidence'], run.inputs['sources'], state='met'), '')
+
+
+@override_settings(SECURE_SSL_REDIRECT=False, FACT_VERIFICATION_MODE='shadow', CAPABILITY_JUDGMENT='conditions')
+class CollegeWordingTests(APITestCase):
+    """The facts check is visible to colleges (27 Nov 2026): what they read is plain, names pillars rather than rubric
+    codes, and names documents readably. Staff fields stay as they were."""
+    def setUp(self):
+        self.institution = Institution.objects.create(name='Synthetic College')
+        self.sprint = Sprint.objects.create(institution=self.institution)
+        self.user = User.objects.create_user(username='coordinator', email='coordinator@example.test',
+            role=User.Role.IQAC_COORDINATOR, institution=self.institution)
+        self.client.force_authenticate(self.user)
+        from apps.scoring.publication_fixtures import every_result_published
+        every_result_published(self)
+        self.url = f'/api/v1/sprints/{self.sprint.pk}/review-batch'
+        self.doc = Document.objects.create(sprint=self.sprint, original_filename='criteria 6 - 6.2.3_ICT.pdf',
+                                           document_type='naac_ssr')
+        DocumentPage.objects.create(document=self.doc, page_number=1, text=POSITIVE)
+
+    def fact(self, **overrides):
+        values = dict(sprint=self.sprint, document=self.doc, source_document=self.doc,
+            field_key='computing_access', field_name='Learner access to computing resources', value=20,
+            data_type='number', source_page='1', source_snippet=POSITIVE, confidence_score=0.98,
+            owner_role='iqac_coordinator', scope={'period': '2025-26', 'programme': 'engineering'}, fact_kind='context')
+        values.update(overrides)
+        return ExtractedFact.objects.create(**values)
+
+    STAFF_WORDS = ('scoped', 'attribute', 'capability findings', 'subsequent advice', 'defer', 'establish',
+                   'source attribution', 'AIQIF')
+
+    def college_text(self, case):
+        excerpts = [x.get('document', '') for a in case['alternatives'] for x in a['excerpts']]
+        return ' '.join([case['question'], case['reason'], case['suggestion'], *case['affected_pillars'], *excerpts])
+
+    def test_conflict_reads_plainly_with_pillar_names(self):
+        self.fact()
+        DocumentPage.objects.create(document=self.doc, page_number=2, text=NEGATIVE)
+        self.fact(value=0, source_page='2', source_snippet=NEGATIVE)
+        data = self.client.post(self.url, {}, format='json').data
+        conflict = next(c for c in data['cases'] if c['conflict'] and c.get('kind') != 'identity')
+        self.assertEqual(conflict['question'], 'Which value is correct for Learner access to computing resources?')
+        self.assertIn('different values', conflict['reason'])
+        text = self.college_text(conflict)
+        for word in self.STAFF_WORDS:
+            self.assertNotIn(word.lower(), text.lower(), word)
+        if conflict['affected_requirements']:
+            from apps.scoring.capability.report_projection import PILLARS
+            self.assertTrue(conflict['affected_pillars'])
+            self.assertTrue(set(conflict['affected_pillars']) <= set(PILLARS.values()))
+        excerpt = conflict['alternatives'][0]['excerpts'][0]
+        self.assertEqual(excerpt['filename'], 'criteria 6 - 6.2.3_ICT.pdf')   # unchanged for staff
+        self.assertEqual(excerpt['document'], 'Criteria 6 (6.2.3 ICT)')
+
+    def test_batches_stored_with_old_wording_read_the_new_way(self):
+        self.fact(verification_status='needs_review')
+        batch, _ = start(self.sprint)
+        old = [{**c, 'reason': 'May affect the listed capability findings or subsequent advice.',
+                'suggestion': 'Confirm only if the excerpt supports this scoped value; otherwise correct with a basis '
+                              'or leave it unknown.',
+                'question': 'Can you establish Learner access to computing resources?'} for c in batch.cases]
+        batch.cases = old
+        batch.save(update_fields=['cases'])
+        case = view(self.sprint)['cases'][0]
+        self.assertEqual(case['question'], 'Is this the correct value for Learner access to computing resources?')
+        for word in self.STAFF_WORDS:
+            self.assertNotIn(word.lower(), self.college_text(case).lower(), word)
+        self.assertEqual(ReviewBatch.objects.get(pk=batch.pk).cases[0]['reason'], old[0]['reason'])  # stored as is
+
+    def test_raw_field_key_never_reaches_the_question(self):
+        from apps.facts.review_queue import for_college
+        fact = self.fact()
+        fact.field_name = ''
+        case = {'id': 'x', 'fact_ids': [str(fact.pk)], 'conflict': False, 'alternatives': [],
+                'affected_requirements': ['AIQIF-C6.1.A1', 'AIQIF-C6.2.F1', 'AIQIF-C2.1.F1']}
+        out = for_college(case, {str(fact.pk): fact})
+        self.assertEqual(out['question'], 'Is this the correct value for Computing access?')
+        self.assertEqual(out['affected_pillars'], ['Responsible and safe AI', 'Technology and data'])
+        self.assertEqual(out['affected_requirements'], case['affected_requirements'])

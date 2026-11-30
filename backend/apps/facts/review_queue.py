@@ -20,6 +20,70 @@ from .verification.normalize import comparable_value
 from .verification.scope import read_scope
 
 
+#: What a college reads on each item of the facts check (Questionnaire › "Before the assessment"). The stored case
+#: keeps the reviewers' wording it was created with; view() replaces it with this at read time, so batches created
+#: before this change read the same way (30 Nov 2026: the facts check has been visible to colleges since 27 Nov,
+#: and it showed staff wording and rubric codes).
+COLLEGE_TEXT = {
+    'identity': {
+        'question': 'Which institution do these documents belong to?',
+        'reason': 'The documents name a different institution from the one in this profile.',
+        'suggestion': 'Please select the institution the documents belong to. The name saved in the profile does '
+                      'not change.'},
+    'conflict': {
+        'question': 'Which value is correct for {name}?',
+        'reason': 'Two or more of the documents submitted give different values for this.',
+        'suggestion': 'Please select the correct value, or type it with the document that shows it. If it cannot '
+                      'be confirmed now, skip it and return to it later.'},
+    'check': {
+        'question': 'Is this the correct value for {name}?',
+        'reason': 'This value bears on the assessment, so it is checked before the assessment runs.',
+        'suggestion': 'Please confirm the value if the document supports it, or type the correct value with the '
+                      'document that shows it. If it cannot be confirmed now, skip it and return to it later.'},
+}
+
+
+def _field_label(case, facts):
+    """The fact's readable name: the extractor's label, else its key made readable (never the raw key)."""
+    for fid in case.get('fact_ids') or []:
+        fact = facts.get(fid)
+        if fact is None:
+            continue
+        name = (fact.field_name or '').strip()
+        if name:
+            return name
+        key = (fact.field_key or '').replace('_', ' ').replace('-', ' ').strip()
+        if key:
+            return key[:1].upper() + key[1:]
+    return 'this value'
+
+
+def _pillar_names(requirement_ids):
+    """The pillars a case's linked requirements sit in, by name and in rubric order (codes stay for staff)."""
+    from apps.scoring.capability.report_projection import PILLARS
+    codes = {str(r).split('.')[0] for r in requirement_ids or []}
+    return [name for code, name in PILLARS.items() if code in codes]
+
+
+def _document_name(filename):
+    from apps.scoring.capability.explanations import _readable
+    return _readable(filename)[0] if filename else ''
+
+
+def for_college(case, facts):
+    """The case with the college's wording: question, reason and suggestion in plain terms, the pillars it bears on by
+    name, and each excerpt's document by a readable name. Everything else, including the requirement codes the staff
+    Verification page shows, is unchanged."""
+    kind = 'identity' if case.get('kind') == 'identity' else 'conflict' if case.get('conflict') else 'check'
+    text = COLLEGE_TEXT[kind]
+    alternatives = [{**alt, 'excerpts': [{**x, 'document': _document_name(x.get('filename'))}
+                                         for x in alt.get('excerpts') or []]}
+                    for alt in case.get('alternatives') or []]
+    return {**case, 'question': text['question'].format(name=_field_label(case, facts)),
+            'reason': text['reason'], 'suggestion': text['suggestion'],
+            'affected_pillars': _pillar_names(case.get('affected_requirements')), 'alternatives': alternatives}
+
+
 def fingerprint(fact):
     return hashlib.sha256(json.dumps([str(fact.pk), fact.value, fact.status, fact.scope,
         str(fact.source_document_id or fact.document_id), fact.source_page, fact.source_snippet,
@@ -130,7 +194,7 @@ def view(sprint):
         changed = (case.get('kind') == 'identity' and (identity_case(sprint) or {}).get('source_hash') != case.get('source_hash')) or any(fid not in facts or fingerprint(facts[fid]) != rev for fid, rev in case['revisions'].items())
         resolved_elsewhere = bool(case['fact_ids']) and all(fid in facts and facts[fid].status in ('confirmed', 'corrected', 'rejected') for fid in case['fact_ids'])
         state = decision['action'] if decision else 'resolved_elsewhere' if resolved_elsewhere else 'stale' if changed else 'awaiting'
-        cases.append({**case, 'state': state, 'changed': changed})
+        cases.append({**for_college(case, facts), 'state': state, 'changed': changed})
     known = {fid for c in batch.cases for fid in c['fact_ids']}
     new = list(ExtractedFact.objects.filter(sprint=sprint, status='extracted').exclude(pk__in=known).values_list('id', flat=True))
     further = fresh_candidates(sprint, batch)
