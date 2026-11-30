@@ -540,7 +540,10 @@ def run_second_layer_job(job_id, task_id):
         if pool is not None:
             lease = pool.acquire()
         with use_lease(lease):
-            meter = SecondLayerMeter(get_ai_service(), job)
+            # The jobs that only write for a reader may use their own model (CAPABILITY_AI_WRITING_MODEL).
+            from .model_choice import WRITING_JOBS, separate_writing_model, writing_service
+            writing = job.operation in WRITING_JOBS and separate_writing_model()
+            meter = SecondLayerMeter(writing_service() if writing else get_ai_service(), job)
             with usage_scope(sprint=job.run.sprint, stage='capability_second_layer', capability_run=job.run):
                 RUNNERS[job.operation](job, meter)
         # Done: write what the shown result's reports still need, or publish it (publication.keep_going never raises).

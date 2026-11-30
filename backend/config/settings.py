@@ -817,6 +817,11 @@ CAPABILITY_AI_EFFORT = os.getenv('CAPABILITY_AI_EFFORT', '').strip().lower() or 
 # recommendations, plan parsing); empty = the judging effort. Applies to Gemini too (xhigh and max become high,
 # none becomes minimal). Frozen with each run and second-layer job.
 CAPABILITY_AI_WRITING_EFFORT = os.getenv('CAPABILITY_AI_WRITING_EFFORT', '').strip().lower() or None
+# A different model for the jobs that only write text a reader sees (explanations, next steps, follow-up question
+# planning), with the same key and host as CAPABILITY_AI_MODEL; empty = that model. Judging never uses it. Chosen by
+# the writer test (30 Nov 2026): the reports are written by ~20 calls a run, against ~100 for judging, and the reader
+# sees only the writing. Needs a price in apps/extraction/pricing like any scoring model.
+CAPABILITY_AI_WRITING_MODEL = os.getenv('CAPABILITY_AI_WRITING_MODEL', '').strip()
 # Prompt ceiling for models priced by prompt length (prompt_ceiling.py): empty = off. Each assessment request is sent
 # with short IDs and, if its estimated prompt is still over the ceiling, rebuilt with a smaller keyword lane. 95000
 # keeps Claude Haiku 5.5 under its 100,000-token price step. Estimated at CAPABILITY_PROMPT_BYTES_PER_TOKEN (2.6 is
