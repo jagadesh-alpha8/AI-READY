@@ -25,6 +25,7 @@ KNOWN = {
     'IPR': 'Intellectual Property Rights', 'FDP': 'Faculty Development Programme', 'OBE': 'Outcome Based Education',
     'SSR': 'Self-Study Report', 'AQAR': 'Annual Quality Assurance Report',
     'IIQA': 'Institutional Information for Quality Assessment', 'CSE': 'Computer Science and Engineering',
+    'DVV': 'Data Validation and Verification', 'HEI': 'higher education institution',
     'ML': 'Machine Learning', 'NPTEL': 'National Programme on Technology Enhanced Learning',
     'MOOC': 'Massive Open Online Course', 'SOP': 'Standard Operating Procedure', 'IT': 'Information Technology',
     'R&D': 'Research and Development', 'SPoC': 'Single Point of Contact', 'IIC': "Institution's Innovation Council",
