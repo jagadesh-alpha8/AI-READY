@@ -1,9 +1,10 @@
+import { useLocation } from 'react-router-dom';
 import { useAccess } from '../hooks/useAccess';
 import { useResource } from '../hooks/useResource';
 import { getNextQuestion, listRuns } from '../services/capability';
 import type { Sprint } from '../types/api';
 import { JOURNEY, journeyOf, type Journey } from '../utils/journeySteps';
-import { isActive, shownRun } from '../utils/capability';
+import { isActive, previewChoice, shownRun } from '../utils/capability';
 
 export { JOURNEY };
 
@@ -13,7 +14,8 @@ export function useJourney(sprint: Sprint | null): Journey {
   const { staff } = useAccess();
   const runs = useResource(() => listRuns(sprint!.id), `journey-runs:${sprint?.id}`, !!sprint);
   const list = runs.data?.results || [];
-  const shown = shownRun(list, runs.data?.published, staff);
+  const { search } = useLocation();
+  const shown = shownRun(list, runs.data?.published, staff, staff && sprint ? previewChoice(sprint.id, search) : '');
   const final = shown.stage === 'final';
   const stage1 = !!shown.id && !final;
   const questions = useResource(() => getNextQuestion(sprint!.id, shown.provisionalId), `journey-q:${shown.provisionalId}`,

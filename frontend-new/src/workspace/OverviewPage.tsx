@@ -210,7 +210,7 @@ function ReportsStrip({ sprintId, runId, final }: { sprintId: string; runId: str
     <section className="surface surface-pad v6-reports" aria-label="Your reports">
       <div>
         <h2>Your {final ? 'final' : 'Stage 1'} reports</h2>
-        <p className="muted">{open ? 'The leadership report is six pages. The detailed report lists every practice, with the page it was found on.'
+        <p className="muted">{open ? 'The leadership report is the short version for the board. The detailed report lists every practice, with the page it was found on.'
           : 'Your reports are being written. They can be downloaded here as soon as they are ready.'}</p>
         {busy && <p role="status">Preparing the report…</p>}
         {failed && <p role="alert">The report could not be downloaded. Try again, or open it from the Reports page.</p>}

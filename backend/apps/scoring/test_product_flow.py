@@ -129,8 +129,8 @@ class ProductFlowTests(APITestCase):
                                'text': 'Some practices are evidenced; the rest have recommendations.', 'looked': '',
                                'next_step': 'See the recommendation under each practice.'})
             for r in indicator['requirements']:
-                credited = r['result'] in ('shown in full', 'partly shown') and r['quotations']
-                full = r['result'] == 'shown in full'
+                credited = r['result'] in ('evidenced', 'partly evidenced') and r['quotations']
+                full = r['result'] == 'evidenced'
                 gap = not full and not r['result'].startswith('not judged')
                 requirements.append({
                     'condition_id': r['condition_id'], 'quote_ids': [r['quotations'][0]['id']] if credited else [],

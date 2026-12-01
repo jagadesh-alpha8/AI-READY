@@ -117,6 +117,12 @@ test('the screens show the published run, never just the newest one', async () =
   assert.deepEqual([preview.id, preview.preview, preview.published], ['new', true, false]);
   const college = shownRun(list, null, false);
   assert.deepEqual([college.id, college.preparing, college.provisionalId], ['', true, '']);
+  // Staff may choose a completed run to look at; a college never can, and an unknown or unfinished choice is ignored.
+  const chosen = shownRun(list, pub('new'), true, 'stage1');
+  assert.deepEqual([chosen.id, chosen.chosen, chosen.published, chosen.preview], ['stage1', true, false, true]);
+  assert.equal(shownRun(list, pub('stage1'), true, 'stage1').published, true);
+  assert.equal(shownRun(list, null, false, 'stage1').id, '');
+  assert.equal(shownRun(list, null, true, 'failed').id, 'new');
   // No completed run at all: nothing to prepare.
   assert.equal(shownRun([job('x', 'running'), job('y', 'failed')], null, false).preparing, false);
 });

@@ -183,6 +183,19 @@ class DetailedReportTextTests(SimpleTestCase):
 
 
 class TopicDefinitionTests(SimpleTestCase):
+    def test_records_are_spelled_out_and_never_say_owner(self):
+        """Run 4 (1 Dec 2026) printed "AQAR" in a records cell: every record phrase reads in full."""
+        import re
+        from .capability.depth import spec
+        from .capability.presentation import _records_that_show
+        ids = [cid for i in spec()['indicators'].values() for cid in i['conditions']]
+        for cid in ids:
+            text = _records_that_show(cid)
+            self.assertNotRegex(text, r'\bowners?\b', cid)
+            for short in re.findall(r'\b[A-Z]{2,}s?\b', text):
+                self.assertTrue(short in ('AI', 'IT') or f'({short})' in text or short in ('NPTEL', 'ATAL'),
+                                (cid, short, text))
+
     def test_every_topic_has_a_one_line_definition(self):
         from .capability.engine import release
         from .capability.report_projection import TOPIC_DEFINITIONS

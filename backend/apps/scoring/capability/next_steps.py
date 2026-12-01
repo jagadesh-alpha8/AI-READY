@@ -78,6 +78,10 @@ COMMON_CAPITALS = {'AI', 'I', 'We', 'You', 'Your', 'Our', 'This', 'That', 'These
                    'Set', 'Start', 'Ask', 'Use', 'Make', 'Add', 'Keep', 'Record', 'Write', 'Name', 'Agree', 'Review',
                    'Not', 'Confirm', 'Document', 'Establish', 'Extend', 'Integrate', 'Formalise', 'Designate', 'Define',
                    'Introduce', 'Adopt', 'Assign', 'Appoint'} | ACTION_VERBS
+#: Words a college capitalises for its own bodies ("the Department", "the Committee"); they name no particular one, so
+#: they need not appear in the passages (run 4's "Department", 1 Dec 2026).
+GENERIC_CAPITALS = {'Department', 'Departments', 'Committee', 'Committees', 'Board', 'Office', 'Cell', 'Centre', 'Center',
+                    'Unit', 'School', 'Faculty', 'Principal', 'Registrar', 'Dean', 'Head', 'Heads', 'Library', 'Council'}
 MAX_FIELD_CHARS = 420
 ACTION_WORDS = 20        # the step's title: the v5 reports print it on page 1 and in the work list
 MAX_ITEMS = 3
@@ -719,6 +723,9 @@ def validate(given, output):
             if words and sentence.lstrip('\u201c"(').startswith(words[0]):
                 words = words[1:]   # the sentence's own first word
             for word in words:
+                # "AI-based", "AI-supported": a description, not a name (run 4, 1 Dec 2026).
+                if re.match(r'AI-[a-z]', word) or word in GENERIC_CAPITALS:
+                    continue
                 if word not in COMMON_CAPITALS and word.lower() not in everything:
                     problems.append(f'{where}: names "{word}", which is not in the passages.')
     if problems:
