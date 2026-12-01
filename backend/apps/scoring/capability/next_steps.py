@@ -82,6 +82,8 @@ COMMON_CAPITALS = {'AI', 'I', 'We', 'You', 'Your', 'Our', 'This', 'That', 'These
 #: they need not appear in the passages (run 4's "Department", 1 Dec 2026).
 GENERIC_CAPITALS = {'Department', 'Departments', 'Committee', 'Committees', 'Board', 'Office', 'Cell', 'Centre', 'Center',
                     'Unit', 'School', 'Faculty', 'Principal', 'Registrar', 'Dean', 'Head', 'Heads', 'Library', 'Council'}
+#: The step's fields that recommend; the others state what the documents show.
+RECOMMENDING = ('action', 'first_step')
 MAX_FIELD_CHARS = 420
 ACTION_WORDS = 20        # the step's title: the v5 reports print it on page 1 and in the work list
 MAX_ITEMS = 3
@@ -723,8 +725,11 @@ def validate(given, output):
             if words and sentence.lstrip('\u201c"(').startswith(words[0]):
                 words = words[1:]   # the sentence's own first word
             for word in words:
-                # "AI-based", "AI-supported": a description, not a name (run 4, 1 Dec 2026).
-                if re.match(r'AI-[a-z]', word) or word in GENERIC_CAPITALS:
+                # "AI-based", "the Department": a description or a generic body, not a name, in what the step
+                # recommends (action, first_step). In what it says exists (builds_on, not_found, have, related) the
+                # word must still come from the passages: "builds on the AI-based checker" or "the Department's
+                # register" there would claim something the documents do not show (audit, 1 Dec 2026).
+                if where in RECOMMENDING and (re.match(r'AI-[a-z]', word) or word in GENERIC_CAPITALS):
                     continue
                 if word not in COMMON_CAPITALS and word.lower() not in everything:
                     problems.append(f'{where}: names "{word}", which is not in the passages.')
