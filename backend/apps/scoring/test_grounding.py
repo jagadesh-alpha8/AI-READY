@@ -41,3 +41,10 @@ class SpellOutTests(SimpleTestCase):
         self.assertEqual(spell_out(['The CDC meets.']), ['The CDC meets.'])
         self.assertEqual(unexpanded('The CDC meets.'), ['CDC'])
         self.assertEqual(unexpanded('The Career Development Cell (CDC) meets; the CDC reports.'), [])
+
+
+class HyphenTests(SimpleTestCase):
+    def test_a_hyphenated_name_is_read_by_its_stem_except_ai(self):
+        self.assertEqual(names_not_in('The college runs ICT-enabled classrooms.', 'ICT facilities in every room'), [])
+        self.assertEqual(names_not_in('The college has an AI-based checker.', 'a plagiarism checker'), ['AI-based'])
+        self.assertEqual(names_not_in('The college has an AI-based checker.', 'an AI based checker'), [])

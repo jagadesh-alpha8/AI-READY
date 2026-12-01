@@ -747,6 +747,8 @@ def validate(given, output, lenient=False):
                 # register" there would claim something the documents do not show (audit, 1 Dec 2026).
                 if where in RECOMMENDING and (re.match(r'AI-[a-z]', word) or word in GENERIC_CAPITALS):
                     continue
+                if '-' in word and word.rsplit('-', 1)[1].islower() and not word.startswith('AI-'):
+                    word = word.rsplit('-', 1)[0]   # "ICT-enabled": the name is "ICT" (grounding.py)
                 if word not in COMMON_CAPITALS and word.lower() not in names_base:
                     problems.append(f'{where}: names "{word}", which is not in the passages.')
     if lenient:

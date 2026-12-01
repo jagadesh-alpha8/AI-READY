@@ -102,7 +102,7 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser):
         parser.add_argument('run_id')
-        parser.add_argument('--setting', action='append', dest='settings', default=[],
+        parser.add_argument('--setting', action='append', dest='trial_settings', default=[],
                             help='MODEL or MODEL:EFFORT; give it once per setting (default: the writing model).')
         parser.add_argument('--out-dir', required=True)
         parser.add_argument('--max-cost', type=float, default=12.0, help='USD for the whole trial (default 12).')
@@ -119,7 +119,7 @@ class Command(BaseCommand):
         run = CapabilityRun.objects.filter(pk=options['run_id']).first()
         if run is None:
             raise CommandError('Run not found.')
-        settings_ = [parse_setting(s) for s in options['settings']] or [(model_choice.writing_model(), None)]
+        settings_ = [parse_setting(s) for s in options['trial_settings']] or [(model_choice.writing_model(), None)]
         out_dir = Path(options['out_dir'])
         out_dir.mkdir(parents=True, exist_ok=True)
         ledger = Ledger(options['max_cost'])

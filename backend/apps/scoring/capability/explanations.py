@@ -581,6 +581,11 @@ def _area_scope(area):
         if area['indicators'] else {}
     scope = _summary_scope(everything, totals)
     _with_documents(scope, area, area['name'])
+    # A weak pillar's card is written from its step's starting points too (closest_things_on_the_card): what they
+    # name ("the Plagiarism Policy") is evidence for the card (run 4's audit, 1 Dec 2026).
+    closest = ' '.join(area.get('closest_things_on_the_card') or [])
+    scope['raw'] = scope.get('raw', '') + ' ' + closest
+    scope['text'] += ' ' + _norm(closest)
     return scope
 
 

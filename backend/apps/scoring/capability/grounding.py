@@ -69,6 +69,18 @@ def names_not_in(text, support, allowed=''):
             words = words[1:]
         for word in words:
             bare = re.sub(r"['’]s$", '', word)
+            if '-' in bare and bare.rsplit('-', 1)[1].islower():
+                # "ICT-enabled": the name is the part before the hyphen (run 4's audit, 1 Dec 2026). An "AI-…"
+                # compound ("AI-based") is a claim about the thing, so it must be in the evidence as written, with
+                # a hyphen or a space.
+                stem, tail = bare.rsplit('-', 1)
+                if stem == 'AI':
+                    if f'ai-{tail}' in base or f'ai {tail}' in base:
+                        continue
+                    if bare not in out:
+                        out.append(bare)
+                    continue
+                bare = stem
             if bare in COMMON or bare.lower() in base:
                 continue
             if bare not in out:
