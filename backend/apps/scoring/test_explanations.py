@@ -175,7 +175,8 @@ class ExplanationTests(SimpleTestCase):
             'must begin': lambda a: a.update(headline='A start has been made.'),
             'third person': lambda a: a.update(verdict='You have made a start.'),
             'responsible': lambda a: a.update(verdict='The plan has no named owner.'),
-            'at most two sentences': lambda a: a.update(verdict=f"The {self.area['institution_word']} has A. B. C. D."),
+            'at most two sentences': lambda a: a.update(verdict=f"The {self.area['institution_word']} has "
+                                                        + 'a long and winding finding ' * 14 + '. And more of it here.'),
             'no numbers': lambda a: a.update(headline='Audited 12 times.'),
             'one short sentence': lambda a: a.update(headline='The ' + 'x' * 200),
             'must cite a quotation given': lambda a: a['strengths'].append(dict(first, quote_id='Q9')),
@@ -187,6 +188,72 @@ class ExplanationTests(SimpleTestCase):
         for words, change in cases.items():
             with self.subTest(words=words):
                 self.assertTrue(any(words in e for e in broken(change)), broken(change))
+
+    def test_a_card_fails_small(self):
+        """1 Dec 2026: a third sentence is trimmed, a strength that fails is left out, and a card whose conclusion
+        never passes is built from the results instead of generic wording."""
+        def run(change):
+            def model(system, content, schema_, name):
+                answer = stand_in(system, content, schema_, name)
+                if name == 'score_explanations_card':
+                    change(answer)
+                return answer
+            return explanations.explain(self.target, model)
+        word = self.area['institution_word']
+        written = run(lambda c: c.update(verdict=f'The {word} has a plan. It is reviewed. It is funded.'))
+        self.assertEqual(written['areas']['AIQIF-C1']['verdict'], f'The {word} has a plan. It is reviewed.')
+        self.assertNotIn('AIQIF-C1', written['fallbacks'])
+
+        def one_bad(card):
+            card['strengths'].append(dict(card['strengths'][0], text='It does good work in many ways overall.'))
+        written = run(one_bad)
+        card = written['areas']['AIQIF-C1']
+        self.assertNotIn('AIQIF-C1', written['fallbacks'])
+        self.assertNotIn('It does good work in many ways overall.', [x['text'] for x in card['strengths']])
+
+        written = run(lambda c: c.update(headline='A start has been made.'))
+        card = written['areas']['AIQIF-C1']
+        self.assertIn('AIQIF-C1', written['fallbacks'])
+        self.assertTrue(card['from_evidence'] and card['headline'].startswith(f'The {word}'))
+        self.assertTrue(card['strengths'] and card['gaps'] and card['verdict'])
+
+    def test_the_verifier_reports_then_repairs(self):
+        """verify.py (1 Dec 2026): in report mode the labels are stored and nothing changes; in repair mode an
+        overstated finding takes its checked correction, an unsupported strength is left out, and a card whose
+        conclusion cannot be corrected is built from the results."""
+        import json as _json
+        from django.test import override_settings
+        asked = []
+
+        def verifier(system, content, schema_, name):
+            items = _json.loads(content)['items']
+            asked.append(name)
+            out = []
+            for item in items:
+                if item['id'].startswith('R|') and item['id'].endswith('|found') and self.full in item['id']:
+                    out.append({'id': item['id'], 'label': 'overstated', 'problem': 'more than one record shows',
+                                'correction': item['text']})
+                elif item['id'] == 'S|0':
+                    out.append({'id': 'S|0', 'label': 'unsupported', 'problem': 'not shown', 'correction': ''})
+                elif item['id'] == 'C|headline':
+                    out.append({'id': 'C|headline', 'label': 'unsupported', 'problem': 'not shown', 'correction': ''})
+                else:
+                    out.append({'id': item['id'], 'label': 'supported', 'problem': '', 'correction': ''})
+            return {'items': out}
+
+        with override_settings(CAPABILITY_TEXT_VERIFY='report'):
+            plain = explanations.explain(self.target, stand_in)
+            written = explanations.explain(self.target, stand_in, verifier=verifier)
+        self.assertEqual(written['areas']['AIQIF-C1']['headline'], plain['areas']['AIQIF-C1']['headline'])
+        self.assertEqual(written['verification_counts']['unsupported'], 2)
+        self.assertIn('text_verification', asked)
+        with override_settings(CAPABILITY_TEXT_VERIFY='repair'):
+            written = explanations.explain(self.target, stand_in, verifier=verifier)
+        card = written['areas']['AIQIF-C1']
+        self.assertTrue(card['from_evidence'])   # the conclusion could not be corrected
+        self.assertIn('AIQIF-C1', written['fallbacks'])
+        self.assertTrue(any(r.get('applied') for r in written['verification']['AIQIF-C1']))
+        self.assertNotIn(self.full, written['fallbacks'])   # its correction passed the checks
 
     def test_the_retry_asks_only_for_what_is_still_missing(self):
         """Run 4 (1 Dec 2026): asked for every practice again, Haiku left out the same 27 rows twice. The second call
@@ -431,8 +498,6 @@ class ExplanationTests(SimpleTestCase):
         cases = {
             'second person': (self.partial, {'text': 'You have partly shown this.'}),
             'credit that names nothing': (self.full, {'found': 'The Strategic Plan shows this.'}),
-            'more than three documents named': (self.partial, {'looked': 'We read Strategic Plan, Self-Study Report 2024, the '
-                                                                         'Criteria 3 files and the AICTE files.'}),
         }
         self.area['documents_searched']['names'] += ['the Criteria 3 files', 'the AICTE files']
         for name, (cid, change) in cases.items():
@@ -449,6 +514,13 @@ class ExplanationTests(SimpleTestCase):
                                                                      'closest passages were in Strategic Plan and Self-Study Report 2024.')
                         if e['condition_id'] == self.partial else None)
         self.assertIn(self.partial, explanations.validate(self.area, answer)[0]['requirements'])   # three or fewer is fine
+        # More than three: "where we looked" is not printed in the v6 reports, so it is cleared, not sent back (fail
+        # small, 1 Dec 2026).
+        answer = writer(self.area, spoil=lambda e, r: e.update(looked='We read Strategic Plan, Self-Study Report 2024, '
+                                                                     'the Criteria 3 files and the AICTE files.')
+                        if e['condition_id'] == self.partial else None)
+        kept = explanations.validate(self.area, answer)[0]['requirements'][self.partial]
+        self.assertEqual(kept['looked'], '')
 
     def test_document_names_and_groups(self):
         self.assertEqual(explanations._readable('criteria 3 - 3.2.1 (1).pdf'), ('Criteria 3 (3.2.1)', 'Criteria 3'))
@@ -499,7 +571,7 @@ class ExplanationTests(SimpleTestCase):
         self.assertEqual(written['fallbacks'], [self.full])
         fallback = written['requirements'][self.full]
         self.assertTrue(fallback['fallback'])
-        self.assertIn(QUOTE[:60], fallback['found'])
+        self.assertTrue(fallback['found'])   # built from the result (1 Dec 2026), not a raw quotation
         self.assertNotIn('40 programmes', str(written))
         self.assertTrue(written['errors']['AIQIF-C1'])
         # A model that returns nothing usable: every entry falls back, still complete.

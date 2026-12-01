@@ -32,7 +32,7 @@ from .house_style import vocabulary_problems
 from .explanations import MACHINERY, NUMBER, NUMBER_WORDS, PERCENT, WIDENING, _norm, _spans
 
 logger = logging.getLogger(__name__)
-VERSION = 'next-steps-0.4'   # 0.4 (1 Dec 2026): the completion lines (done_when_v2) and document names in the writer's input
+VERSION = 'next-steps-0.5'   # 0.5 (1 Dec 2026): fail small (three attempts, failed parts left out), abbreviations paired in the names check, house style on hedging
 DONE_WHEN_FILE = Path(__file__).with_name('done_when_v2.json')   # 1 Dec 2026: the management register (v1 kept)
 BUILDS_ON_FILE = Path(__file__).with_name('builds_on_v1.json')
 KINDS = ('extend', 'name', 'start')
@@ -215,7 +215,17 @@ def fallback(action, records, pages, not_started_ids=frozenset()):
             if cite:
                 found.append({'text': f'“{_quote(cite["quote"], 220)}”',
                               'sources': [_page_label(pages, cite.get('source_id'))]})
-    return {'key': action_key(action), 'generated': False, 'kind': None, 'builds_on': '', 'action': None,
+    # Built from the results (1 Dec 2026): a step that could not be written still says what it builds on, by the
+    # document that evidences part of it, rather than nothing.
+    documents = []
+    for item in found:
+        for source in item['sources']:
+            name = re.sub(r',? (?:page|p\.) ?\d+.*$', '', source or '').strip()
+            if name and name not in documents:
+                documents.append(name)
+    builds_on = f"what the {' and the '.join(documents[:2])} already record{'s' if len(documents[:2]) == 1 else ''}" \
+        if documents else ''
+    return {'key': action_key(action), 'generated': False, 'kind': None, 'builds_on': builds_on, 'action': None,
             'have': found[:MAX_ITEMS],
             'related': [],
             'not_found': _fallback_not_found(requirements), 'first_step': None,
@@ -595,7 +605,7 @@ def _clean(value):
     return re.sub(r'\s+', ' ', str(value or '')).strip()
 
 
-def validate(given, output):
+def validate(given, output, lenient=False):
     """(text, problems). text: the cleaned step when it passed every check, else None. problems: one line each, for
     the retry and the job's record."""
     problems = []
@@ -605,6 +615,12 @@ def validate(given, output):
                                 + [p['text'] + ' ' + p['where'] for p in given['passages']]
                                 + [r['what_it_asks'] + ' ' + r['done_when'] for r in given['requirements']]))
     passage_words = set(re.findall(r'[a-z]+', _norm(' '.join(p['text'] for p in given['passages']))))
+    # For the names check: the same text with abbreviations and their full names paired (grounding.py, 1 Dec 2026),
+    # so "Internal Quality Assurance Cell" passes where the passages say "IQAC".
+    from .grounding import extended
+    names_base = extended(' '.join([given['college'].get('name') or '', given['area'], given['topic']]
+                                   + [p['text'] + ' ' + p['where'] for p in given['passages']]
+                                   + [r['what_it_asks'] + ' ' + r['done_when'] for r in given['requirements']]))
     allowed_numbers = set(NUMBER.findall(' '.join([p['text'] + ' ' + p['where'] for p in given['passages']]
                                                   + [json.dumps(given['college'])])))
     out = output or {}
@@ -731,8 +747,12 @@ def validate(given, output):
                 # register" there would claim something the documents do not show (audit, 1 Dec 2026).
                 if where in RECOMMENDING and (re.match(r'AI-[a-z]', word) or word in GENERIC_CAPITALS):
                     continue
-                if word not in COMMON_CAPITALS and word.lower() not in everything:
+                if '-' in word and word.rsplit('-', 1)[1].islower() and not word.startswith('AI-'):
+                    word = word.rsplit('-', 1)[0]   # "ICT-enabled": the name is "ICT" (grounding.py)
+                if word not in COMMON_CAPITALS and word.lower() not in names_base:
                     problems.append(f'{where}: names "{word}", which is not in the passages.')
+    if lenient:
+        problems = [p for p in problems if not any(words in p for words in LENIENT)]
     if problems:
         return None, sorted(set(problems), key=problems.index)
     where = {p['id']: p['where'] for p in given['passages']}
@@ -744,17 +764,65 @@ def validate(given, output):
                       'source': where.get(owner['passage_id']) if owner['kind'] == 'named_in_documents' else None}}, []
 
 
+#: Problems a step can be kept without (fail small, 1 Dec 2026): about parts the reports never print (first_step,
+#: not_found) or can print without (builds_on, a have or related item), once salvage() has removed those parts.
+LENIENT = ('first_step is empty', 'builds_on: name what the step builds on', 'cite it under have or related',
+           'must build on a real starting point', 'nothing here is a starting point',
+           'not_found must say what is not evidenced')
+
+
+def salvage(given, output, problems, generic_owner):
+    """(text, removed) for a step whose action passed but some other part did not, after every attempt: the failing
+    parts are removed (never rewritten), and the step is kept. (None, []) when the action itself failed. Run 4 lost
+    whole steps to a "builds on" line one word too long and to one unsupported word in a "related" item."""
+    if not isinstance(output, dict) or any(p.split(':')[0].split(' ')[0] == 'action' for p in problems):
+        return None, []
+    out, removed = json.loads(json.dumps(output)), []
+    heads = [p.split(':')[0] for p in problems]
+    for field in ('have', 'related'):
+        drop = {int(h.split()[1]) for h in heads if h.startswith(field + ' ') and h.split()[1].isdigit()}
+        if any(h.startswith(f'{field} must be empty') or h == field for h in heads):
+            drop = set(range(1, len(out.get(field) or []) + 1))
+        if drop:
+            out[field] = [item for n, item in enumerate(out.get(field) or [], 1) if n not in drop]
+            removed.append(f'{field} {sorted(drop)}')
+    if any(h.startswith('builds_on') for h in heads):
+        out['builds_on'] = ''
+        removed.append('builds_on')
+    for field in ('first_step', 'not_found'):
+        if any(h.startswith(field) for h in heads):
+            out[field] = ''
+            removed.append(field)
+    if any(h.startswith('owner') for h in heads):
+        out['owner'] = {'name': generic_owner, 'kind': 'suggested_role', 'passage_id': ''}
+        removed.append('owner')
+    if out.get('kind') not in KINDS or (out.get('kind') == 'start' and (out.get('have') or out.get('related'))):
+        out['kind'] = 'extend' if out.get('have') or out.get('related') else 'start'
+    if out.get('kind') == 'start':
+        out['builds_on'] = ''
+    text, _ = validate(given, out, lenient=True)
+    if text is None:
+        return None, []
+    text['salvaged'] = removed
+    return text, removed
+
+
 def _write_one(action, target, model, take_call, skip_error=None):
     given = packet(action, target)
     ids = [p['id'] for p in given['passages']]
     content = json.dumps(given, ensure_ascii=False)
-    problems, calls = [], 0
-    for attempt in range(2):
+    problems, calls, response = [], 0, None
+    generic = GENERIC_OWNERS.get(action.get('area_code'), 'the office responsible for this area')
+    for attempt in range(3):
         if not take_call():
             break
         if attempt and problems:
-            content = json.dumps({**given, 'your_previous_answer_had_these_problems': problems[:30],
-                                  'instruction': 'Write the whole answer again, fixing every problem.'},
+            # The third attempt (fail small, 1 Dec 2026) shows the model its own answer and asks it to change only
+            # what the problems name, keeping the rest.
+            content = json.dumps({**given, 'your_previous_answer': response if attempt == 2 else None,
+                                  'your_previous_answer_had_these_problems': problems[:30],
+                                  'instruction': 'Write the whole answer again, fixing every problem.' if attempt == 1
+                                  else 'Change only what these problems name; keep everything else as it was.'},
                                  ensure_ascii=False)
         calls += 1
         try:
@@ -770,6 +838,9 @@ def _write_one(action, target, model, take_call, skip_error=None):
         text, problems = validate(given, response)
         if text is not None:
             return text, [], calls
+    text, removed = salvage(given, response, problems, generic)
+    if text is not None:
+        return text, [], calls
     return None, problems, calls
 
 
@@ -795,6 +866,8 @@ def write(target, model, *, max_calls=None, skip_error=None):
             out['errors'][key] = problems or ['no call left']
         else:
             out['actions'][key] = text
+            if text.get('salvaged'):   # kept without the parts that failed (fail small): recorded for the audit
+                out.setdefault('salvaged', {})[key] = text['salvaged']
     return out
 
 

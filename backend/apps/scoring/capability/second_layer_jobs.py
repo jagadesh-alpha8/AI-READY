@@ -491,7 +491,8 @@ def run_explain(job, meter):
         raise Layer2Error(str(exc))
     # A failed request leaves its area on the plain fallback text; a spent budget or a cancelled job still stops it.
     written = explain(target, metered_model(meter), concurrency=max(1, int(job.policy.get('indicator_concurrency') or 1)),
-                      skip_error=lambda exc: recoverable_failure(exc) and not isinstance(exc, ProviderQuotaExhausted))
+                      skip_error=lambda exc: recoverable_failure(exc) and not isinstance(exc, ProviderQuotaExhausted),
+                      verifier=verifier_model(job))
     with transaction.atomic():
         commit_point(job.pk, lock_run=True)
         CapabilityExplanation.objects.create(run=target_run, event_id=target['event_id'], version=written['version'],
@@ -499,6 +500,21 @@ def run_explain(job, meter):
         record_result(job.pk, {'run_id': str(target_run.pk), 'calls': written['calls'],
                                'explained': len(written['requirements']), 'fallbacks': len(written['fallbacks']),
                                'areas_with_problems': {a: len(e) for a, e in written['errors'].items()}})
+
+
+def verifier_model(job):
+    """The model that reads the written text beside its evidence (verify.py), metered against the same job and the
+    run's second-layer budget, or None when CAPABILITY_TEXT_VERIFY is off or the model cannot be used here (no
+    separate scoring key, no price): the text is then as the writer's checks passed it."""
+    from . import verify
+    from .model_choice import switched_on
+    if verify.mode() == 'off' or not settings.CAPABILITY_TEXT_VERIFY_MODEL or not switched_on():
+        return None
+    try:
+        return metered_model(SecondLayerMeter(get_ai_service(model=settings.CAPABILITY_TEXT_VERIFY_MODEL), job))
+    except Exception:
+        logger.warning('second_layer.verifier_unavailable job=%s model=%s', job.pk, settings.CAPABILITY_TEXT_VERIFY_MODEL)
+        return None
 
 
 def run_next_steps(job, meter):
@@ -510,8 +526,8 @@ def run_next_steps(job, meter):
     except ValueError as exc:
         raise Layer2Error(str(exc))
     # A failed request leaves its action on the plain checklist; a spent budget or a cancelled job still stops it.
-    # One step in each of the nine areas, a second call only to fix the first.
-    written = write(target, metered_model(meter), max_calls=18,
+    # One step in each of the nine areas, up to two more calls only to fix the first (fail small, 1 Dec 2026).
+    written = write(target, metered_model(meter), max_calls=27,   # three attempts a step since 1 Dec 2026
                     skip_error=lambda exc: recoverable_failure(exc) and not isinstance(exc, ProviderQuotaExhausted))
     with transaction.atomic():
         commit_point(job.pk, lock_run=True)
