@@ -177,7 +177,8 @@ def evidence_in(cites, pages, limit=3):
 
 
 _RESULT_WORDS = re.compile(r'^(?:this (?:requirement|practice) is |it is )?(?:shown in full|partly shown|not yet shown|'
-                           r'not shown)\s*[,.;:]?\s*(?:(?:as|because|since|so)\b\s*)?', re.I)
+                           r'not shown|partly evidenced|not evidenced|evidenced)\s*[,.;:]?\s*'
+                           r'(?:(?:as|because|since|so)\b\s*)?', re.I)
 
 
 def _why(text):
