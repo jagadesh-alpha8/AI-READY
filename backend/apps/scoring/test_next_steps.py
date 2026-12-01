@@ -254,8 +254,16 @@ class WriteTests(SimpleTestCase):
         self.assertEqual((out['calls'], list(out['actions']), out['fallbacks']), (2, ['AIQIF-C6.2:AIQIF-C6.2.F1'], []))
         with patch.object(ns, 'packet', return_value=packet):
             out = ns.write(target, lambda *a: dict(good(), action='You lack a register.'))
-        self.assertEqual((out['calls'], out['actions'], out['fallbacks']), (2, {}, ['AIQIF-C6.2:AIQIF-C6.2.F1']))
+        # Three attempts since 1 Dec 2026: the third changes only what the problems name.
+        self.assertEqual((out['calls'], out['actions'], out['fallbacks']), (3, {}, ['AIQIF-C6.2:AIQIF-C6.2.F1']))
         self.assertTrue(out['errors']['AIQIF-C6.2:AIQIF-C6.2.F1'])
+        # Fail small: a step whose action passed keeps everything but the parts that failed.
+        long = ' '.join(['the'] * 16)
+        with patch.object(ns, 'packet', return_value=packet):
+            out = ns.write(target, lambda *a: dict(good(), builds_on=long, first_step='Ask Salesforce.'))
+        step = out['actions']['AIQIF-C6.2:AIQIF-C6.2.F1']
+        self.assertEqual((out['fallbacks'], step['builds_on'], step['first_step']), ([], '', ''))
+        self.assertEqual(sorted(out['salvaged']['AIQIF-C6.2:AIQIF-C6.2.F1']), ['builds_on', 'first_step'])
 
         def broken(*args):
             raise TimeoutError('slow')

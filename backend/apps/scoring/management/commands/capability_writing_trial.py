@@ -108,6 +108,9 @@ class Command(BaseCommand):
         parser.add_argument('--max-cost', type=float, default=12.0, help='USD for the whole trial (default 12).')
         parser.add_argument('--concurrency', type=int, default=3, help='Pillars written side by side (default 3).')
         parser.add_argument('--seed', type=int, default=None, help='Fixes the letters\' order (default: random).')
+        parser.add_argument('--no-verify', action='store_true',
+                            help='Skip the verifier (verify.py), which reads each setting\'s text beside its evidence '
+                                 'with CAPABILITY_TEXT_VERIFY_MODEL and reports how often it goes beyond it.')
 
     def handle(self, *args, **options):
         from apps.scoring.capability import model_choice
@@ -127,7 +130,7 @@ class Command(BaseCommand):
                 self.stdout.write(f'{name}: skipped, the trial cap of ${ledger.cap} is spent.')
                 continue
             self.stdout.write(f'{name}: writing…')
-            result = self.write(run, model, effort, ledger, options['concurrency'])
+            result = self.write(run, model, effort, ledger, options['concurrency'], not options['no_verify'])
             result['name'] = name
             (out_dir / f'{name}.json').write_text(json.dumps(result, indent=2, ensure_ascii=False, default=str))
             results.append(result)
@@ -147,7 +150,8 @@ class Command(BaseCommand):
         self.stdout.write(f'Trial cost ${ledger.spent.quantize(Decimal("0.0001"))}. Wrote {out_dir}/summary.json, '
                           f'compare.html and key.json (which letter is which setting).')
 
-    def write(self, run, model, effort, ledger, concurrency):
+    def write(self, run, model, effort, ledger, concurrency, verify=True):
+        from django.conf import settings
         from apps.scoring.capability import explanations, model_choice, next_steps
         service = model_choice.scoring_service(model=model)
         if hasattr(service, 'json_output'):
@@ -164,7 +168,19 @@ class Command(BaseCommand):
         steps = next_steps.write(steps_target, call, max_calls=40)
         target = explanations.build_target(run)
         target['next_steps'] = steps   # the summary picks from this setting's own steps
-        written = explanations.explain(target, call, max_calls=60, concurrency=max(1, concurrency))
+        checker, checked = None, None
+        if verify and settings.CAPABILITY_TEXT_VERIFY_MODEL:
+            # The same reader for every setting, so their counts compare: how often each writer goes beyond its
+            # evidence, as well as how often it falls back.
+            reader = model_choice.scoring_service(model=settings.CAPABILITY_TEXT_VERIFY_MODEL)
+            if hasattr(reader, 'json_output'):
+                reader.json_output = True
+            checked = ledger.wrap(reader, settings.CAPABILITY_TEXT_VERIFY_MODEL)
+
+            def checker(system_prompt, user_content, response_schema, schema_name):
+                return reader.extract_structured_data(system_prompt=system_prompt, user_content=user_content,
+                                                      response_schema=response_schema, schema_name=schema_name)
+        written = explanations.explain(target, call, max_calls=60, concurrency=max(1, concurrency), verifier=checker)
         cards_plain = sorted(a for a, v in written['areas'].items() if (v or {}).get('fallback'))
         summary = {
             'model': model, 'effort': effort or 'model default', 'requests': usage['requests'],
@@ -175,6 +191,9 @@ class Command(BaseCommand):
             'steps': len(steps['chosen']), 'steps_plain': len(steps['fallbacks']),
             'check_errors': sum(len(e) for e in written['errors'].values()) + sum(len(e) for e in steps['errors'].values()),
             'style': written.get('style') or {},
+            # The verifier's labels over this setting's text (report mode: nothing changed), and what reading cost.
+            'verifier': written.get('verification_counts') or {},
+            'verifier_cost_usd': str(checked['cost_usd'].quantize(Decimal('0.0001'))) if checked else '0',
         }
         return {'summary': summary, 'next_steps': steps, 'explanations': written}
 
@@ -263,10 +282,12 @@ def compare_html(run, lettered):
     summary = ''.join(row([_t(letter), _t(r['summary']['requests']), '$' + _t(r['summary']['cost_usd']),
                            _t(r['summary']['cards_plain']), _t(r['summary']['rows_plain']),
                            _t(r['summary']['steps_plain']), _t(r['summary']['check_errors']),
+                           _t(', '.join(f'{k} {v}' for k, v in (r['summary']['verifier'] or {}).items()) or 'not read'),
                            _t(', '.join(f'{k} {v}' for k, v in (r['summary']['style'] or {}).items()))])
                       for letter, r in lettered)
     body.append('<h2>Checks</h2><table><tr><th>Writer</th><th>Requests</th><th>Cost</th><th>Cards on plain wording</th>'
                 '<th>Findings on plain wording</th><th>Steps on the plain checklist</th><th>Check errors</th>'
+                '<th>Verifier: supported, overstated, unsupported, judgement</th>'
                 f'<th>Style counts</th></tr>{summary}</table>')
     return f'<!doctype html><html><head><meta charset="utf-8"><title>Writer trial</title><style>{style}</style></head>' \
            f'<body>{"".join(body)}</body></html>'

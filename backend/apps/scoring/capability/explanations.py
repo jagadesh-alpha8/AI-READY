@@ -28,9 +28,10 @@ Explanations never change a score: they are stored beside the run (CapabilityExp
 import json
 import re
 
+from .grounding import names_not_in, strong_words
 from .house_style import add_notes, style_notes, vocabulary_problems
 
-VERSION = 'explanations-0.12'   # 1 Dec 2026: the input gives results as the report's status words (evidenced, partly evidenced, not evidenced); dimension definitions in the management register
+VERSION = 'explanations-0.13'   # 1 Dec 2026: fail small, evidence-built fallbacks, names and strong-word checks, the verifier
 #: 0.8 (30 Nov 2026): the executive summary (executive.py), written after the nine cards: page 1's argument.
 #: 0.7 (30 Nov 2026): the house style (house_style.py): third person, the practice's label and standard in the input,
 #: conclusion first, "evidenced" words; the pillar card written in its own call from the finished findings (it was one
@@ -442,6 +443,7 @@ def _scope(requirements, *, extra=''):
     texts, labels, quotes = [], [extra], []
     for r in requirements:
         texts += [r['requirement']] + [p['asks'] for p in r['parts']] + list(r['still_missing'])
+        texts += [r.get('label') or '', r.get('standard') or '']
         for q in r['quotations']:
             texts.append(q['text'])
             labels.append(q['document'])
@@ -452,6 +454,8 @@ def _scope(requirements, *, extra=''):
     names = {_norm(re.sub(r', page \d+$', '', label)) for label in labels if label}
     pages = {m for label in labels for m in re.findall(r', page (\d+)$', label or '')}
     return {'numbers': {n.replace(',', '') for n in NUMBER.findall(text)}, 'text': _norm(' '.join([text] + labels)),
+            # The same with its capitals, for the names check (grounding.names_not_in), which pairs abbreviations.
+            'raw': ' '.join([text] + [label for label in labels if label]),
             'quotes': quotes, 'names': sorted((n for n in names if n), key=len, reverse=True), 'pages': pages,
             'full': bool(requirements) and all(r['result'] == EVIDENCED for r in requirements)}
 
@@ -469,6 +473,12 @@ def _numbers_outside_names(value, scope):
     # _loose turned "2.5" into "2 5": read numbers back from the original where they survive outside names
     kept = set(text.split())
     return [n for n in NUMBER.findall(value) if all(part in kept for part in re.split(r'[.,]', n))]
+
+
+def _framework_words():
+    """The framework's own names (pillars, dimensions), which any text may use."""
+    from . import glossary
+    return ' '.join(list(glossary.pillars().values()) + list(glossary.dimensions().values()))
 
 
 #: The fields that state what the documents show. "looked" describes the standard and "next_step" recommends, so a
@@ -494,6 +504,16 @@ def _check(where, entry, scope, errors):
         for phrase in WIDENING.findall(value) if field in CLAIM_FIELDS else ():
             if _norm(phrase) not in scope['text']:
                 errors.append(f'{where}: {field} says "{phrase}", wider than its quotations show.')
+        if field in CLAIM_FIELDS:
+            # 1 Dec 2026: the names check the next steps had, for what the explanations say was found; an
+            # abbreviation and its full name count as one (grounding.py).
+            for name in names_not_in(value, scope.get('raw', ''), allowed=_framework_words()):
+                errors.append(f'{where}: {field} names "{name}", which is in none of its quotations.')
+            if not scope['full']:
+                for word in strong_words(value, scope.get('raw', '')):
+                    errors.append(f'{where}: {field} says "{word}", more than a practice only partly evidenced '
+                                  'carries. Say plainly what is evidenced and what is not ("has begun", "in part"); '
+                                  'do not soften it with "appears" or "may".')
         for span in _spans(value):
             if not any(_norm(span) in q for q in scope['quotes']):
                 errors.append(f'{where}: {field} quotes words that are not in its quotations.')
@@ -540,6 +560,7 @@ def _with_documents(scope, area, title=''):
     scope['pages'] = set(scope['pages']) | pages
     scope['numbers'] = set(scope['numbers']) | {str(area['documents_searched']['count'])}
     scope['text'] += ' ' + _norm(' '.join(names + [title]))
+    scope['raw'] = scope.get('raw', '') + ' ' + ' '.join(names + [title])
 
 
 def validate(area, output):
@@ -622,6 +643,11 @@ def validate_rows(area, output):
         scope = _scope([requirement])
         _with_documents(scope, area)
         _check(cid, entry, scope, problems)
+        if any(p.startswith(f'{cid}: looked') for p in problems):
+            # Fail small (1 Dec 2026): "where we looked" is not printed in the v6 reports, so a slip there clears it
+            # instead of sending the practice to plain wording.
+            entry['looked'] = ''
+            problems = [p for p in problems if not p.startswith(f'{cid}: looked')]
         errors += problems
         if not problems:
             passed['requirements'][cid] = {**entry, 'quote_ids': cited}
@@ -697,6 +723,16 @@ _CARD_STOP = {'which', 'their', 'there', 'these', 'those', 'about', 'other', 'un
               'while', 'every', 'being', 'would', 'should', 'could', 'after', 'before'}
 
 
+#: Problems about one strength or gap, or about how many there are: the card can stand without them (fail small,
+#: 1 Dec 2026). Anything else is about the conclusion or the verdict, and the card cannot.
+_ITEM_PROBLEM = re.compile(r'^area(?::| )(?: (?:strength|gap)| at most| give two)|^area (?:strength|gap) ')
+
+
+def card_core_problems(problems):
+    """The problems a card cannot stand without fixing: its conclusion (headline) and verdict."""
+    return [p for p in problems if not _ITEM_PROBLEM.match(p)]
+
+
 def _check_card(raw, area, given, scope):
     """The area card (AREA_FIELDS): the verdict stands alone in the third person, the headline is short and has no
     numbers, every strength names something its one quotation names, every gap is about practices not shown in
@@ -705,6 +741,11 @@ def _check_card(raw, area, given, scope):
     word = area.get('institution_word') or 'institution'
     clean = lambda v: re.sub(r'\s+', ' ', str(v or '')).strip()
     verdict, headline = clean(raw.get('verdict')), clean(raw.get('headline'))
+    sentences = re.split(r'(?<=[.!?])\s+', verdict)
+    if len(sentences) > 2 and len(' '.join(sentences[:2])) <= MAX_VERDICT_CHARS:
+        # A format slip, repaired rather than rejected (1 Dec 2026): the first two sentences stand on their own, and
+        # leaving out the third adds nothing (run 4's Student AI Skills and Careers fell back on a third sentence).
+        verdict = ' '.join(sentences[:2])
     if not headline.lower().startswith(f'the {word}'):
         problems.append(f'area: headline must begin "The {word}": the pillar\'s conclusion about the {word}.')
     problems += _verdict_length('area', verdict)
@@ -719,6 +760,8 @@ def _check_card(raw, area, given, scope):
         for phrase in WIDENING.findall(value):
             if _norm(phrase) not in scope['text']:
                 problems.append(f'area: {where} says "{phrase}", wider than its quotations show.')
+        for name in names_not_in(value, scope.get('raw', ''), allowed=_framework_words() + ' ' + word):
+            problems.append(f'area: {where} names "{name}", which is in none of the pillar\'s quotations.')
     strengths = []
     for n, item in enumerate((raw.get('strengths') or [])[:MAX_CARD_ITEMS + 1], 1):
         text, cid, qid = clean((item or {}).get('text')), (item or {}).get('condition_id'), (item or {}).get('quote_id')
@@ -730,18 +773,21 @@ def _check_card(raw, area, given, scope):
         if requirement is None or quote is None:
             problems.append(f'area: strength {n} must cite a quotation given (condition_id and quote_id).')
             continue
+        own = []
         if requirement['result'] not in (EVIDENCED, PARTLY):
-            problems.append(f'area: strength {n} cites a requirement with no credit.')
+            own.append(f'area: strength {n} cites a requirement with no credit.')
         shared = {w for w in re.findall(r'[a-z]{5,}', _norm(text)) if w not in _CARD_STOP} & \
             set(re.findall(r'[a-z]{5,}', _norm(quote['text'])))
         if len(shared) < 2 and not any(_norm(sp) in _norm(quote['text']) for sp in _spans(text)):
-            problems.append(f'area: strength {n} must name what its quotation names, in its words.')
+            own.append(f'area: strength {n} must name what its quotation names, in its words.')
         one = _scope([requirement])
         _with_documents(one, area)
         sub = []
         _check(f'area strength {n}', {'found': '', 'text': text, 'looked': '', 'next_step': ''}, one, sub)
-        problems += [p for p in sub if 'the institution' not in p]
-        strengths.append({'text': text, 'condition_id': cid, 'quote_id': qid, 'source': quote['document']})
+        own += [p for p in sub if 'the institution' not in p]
+        problems += own
+        if not own:   # fail small (1 Dec 2026): a strength that fails is left out; the others stand
+            strengths.append({'text': text, 'condition_id': cid, 'quote_id': qid, 'source': quote['document']})
     # Strengths are required where a practice is shown in full. Where everything is only partly shown (run 4's
     # Responsible and Safe AI, 1 Dec 2026), the model may fairly name none; the card then prints the plain
     # strengths (presentation.card_view) rather than falling back whole.
@@ -760,8 +806,10 @@ def _check_card(raw, area, given, scope):
             continue
         sub = []
         _check(f'area gap {n}', {'found': '', 'text': text, 'looked': '', 'next_step': ''}, scope, sub)
-        problems += [p for p in sub if 'the institution' not in p]
-        gaps.append({'text': text, 'condition_ids': ids})
+        own = [p for p in sub if 'the institution' not in p]
+        problems += own
+        if not own:   # fail small: a gap that fails is left out
+            gaps.append({'text': text, 'condition_ids': ids})
     if not gaps and any(r['result'] != EVIDENCED for r in given.values()):
         problems.append('area: give two or three gaps; not everything in this area is evidenced.')
     return {'verdict': verdict, 'headline': headline, 'strengths': strengths, 'gaps': gaps}, problems
@@ -782,8 +830,13 @@ def _lower_first(text):
 def fallback_requirement(requirement, indicator):
     result, quotes = requirement['result'], requirement['quotations']
     found = ''
-    if quotes and result in (EVIDENCED, PARTLY):
-        found = f"{quotes[0]['document']} records: \"{quotes[0]['text'][:200].strip()}\"."
+    if quotes and result == EVIDENCED and requirement.get('standard'):
+        # Built from the result (1 Dec 2026): what the standard asks, which the assessment found in place, rather
+        # than a raw quotation; the report cites the document and page beside it.
+        found = requirement['standard'].rstrip('.') + '.'
+    elif quotes and result in (EVIDENCED, PARTLY):
+        found = f"Evidenced in part in the {quotes[0]['document']}." if result == PARTLY else \
+            f"Evidenced in the {quotes[0]['document']}."
     shown = [p['asks'] for p in requirement['parts'] if p['result'] == 'evidenced']
     if result == EVIDENCED:
         text = 'This is evidenced in the documents reviewed.'
@@ -822,6 +875,96 @@ def fallback_summary(requirements, name):
             'looked': '',
             'next_step': 'The recommendations under each practice show what would add most.' if rest or part else '',
             'fallback': True}
+
+
+# ------------------------------------------------------------------ evidence-built text (1 Dec 2026)
+# When the model's text for a pillar cannot be used after every attempt, the card is built from the run's own
+# results instead of generic wording: the practices evidenced and not evidenced, by their labels and standards, and
+# the documents that evidence them. It says only what the assessment decided, so it cannot invent anything; it is
+# plainer than written text but specific to the institution, so the page is not left sparse.
+
+_LEVEL_ORDER = {'F': 0, 'A': 1, 'O': 2}
+
+
+def _order(requirement):
+    """Foundational practices first (F, then A, then O), in rubric order."""
+    cid = requirement['condition_id']
+    return (_LEVEL_ORDER.get(cid.rsplit('.', 1)[-1][:1], 3), cid)
+
+
+def _in_sentence(label):
+    """A practice label inside a sentence: "AI ..." and other acronyms keep their capitals."""
+    return label if label[1:2].isupper() else _lower_first(label)
+
+
+_WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six']
+
+
+def _count(n):
+    return _WORDS[n] if n < len(_WORDS) else str(n)
+
+
+def evidence_strengths(payload, limit=MAX_CARD_ITEMS):
+    """Strengths from the results: evidenced practices by their standard (what is in place), then partly evidenced
+    ones, each with the document that evidences it."""
+    rows = [r for i in payload['indicators'] for r in i['requirements'] if r['quotations']]
+    full = sorted((r for r in rows if r['result'] == EVIDENCED), key=_order)
+    part = sorted((r for r in rows if r['result'] == PARTLY), key=_order)
+    out = []
+    for r in (full + part)[:limit]:
+        text = (r.get('standard') or r['label']).rstrip('.') + '.' if r['result'] == EVIDENCED \
+            else f"Partial evidence of {_in_sentence(r['label'])}."
+        out.append({'text': text, 'condition_id': r['condition_id'], 'quote_id': r['quotations'][0]['id'],
+                    'source': r['quotations'][0]['document'], 'from_evidence': True})
+    return out
+
+
+def evidence_gaps(payload, limit=MAX_CARD_ITEMS):
+    """Gaps from the results: foundational practices not evidenced first, then those only partly evidenced. Worded
+    so that no verb has to agree with a practice's label ("Resources committed" is a plural)."""
+    rows = [r for i in payload['indicators'] for r in i['requirements']]
+    none = sorted((r for r in rows if r['result'] == NOT_EVIDENCED), key=_order)
+    part = sorted((r for r in rows if r['result'] == PARTLY), key=_order)
+    out = [{'text': f"The documents reviewed do not evidence {_in_sentence(r['label'])}.",
+            'condition_ids': [r['condition_id']], 'from_evidence': True} for r in none]
+    out += [{'text': f"The documents reviewed evidence {_in_sentence(r['label'])} only in part.",
+             'condition_ids': [r['condition_id']], 'from_evidence': True} for r in part]
+    return out[:limit]
+
+
+def evidence_card(payload):
+    """A whole card from the results, for a pillar whose written card could not be used."""
+    word = payload.get('institution_word') or 'institution'
+    dims = [(i['name'], any(r['result'] in (EVIDENCED, PARTLY) for r in i['requirements']),
+             any(r['result'] == PARTLY for r in i['requirements'])) for i in payload['indicators']]
+    with_ = [_in_sentence(n) for n, has, _ in dims if has]
+    without = [_in_sentence(n) for n, has, _ in dims if not has]
+    partial = any(p for _, _, p in dims)
+    if not with_:
+        headline = f"The {word}'s documents do not yet evidence the practices in this pillar."
+    elif not without:
+        headline = (f"The {word} has evidence in all {_count(len(dims))} dimensions of this pillar"
+                    + (', much of it partial.' if partial else '.'))
+    else:
+        rest = f"the other {_count(len(without))} dimension{'s' if len(without) != 1 else ''}"
+        headline = f"The {word} has evidence in {_list(with_)}, but not in {rest} of this pillar."
+        if len(headline) > MAX_HEADLINE_CHARS:
+            headline = (f"The {word} has evidence in {_count(len(with_))} of the {_count(len(dims))} dimensions of "
+                        f"this pillar, but not in {_list(without)}.")
+        if len(headline) > MAX_HEADLINE_CHARS:
+            headline = f"The {word} has evidence in {_count(len(with_))} of the {_count(len(dims))} dimensions of this pillar."
+    rows = [r for i in payload['indicators'] for r in i['requirements']]
+    pick = lambda result: [_in_sentence(r['label']) for r in sorted((r for r in rows if r['result'] == result),
+                                                                     key=_order)][:2]
+    full, part, none = pick(EVIDENCED), pick(PARTLY), pick(NOT_EVIDENCED)
+    first = (f"Evidenced practices include {_list(full)}." if full else
+             f"There is partial evidence of {_list(part)}." if part else '')
+    second = f"The documents reviewed do not evidence {' or '.join(none)}." if none else ''
+    verdict = ' '.join(x for x in (first, second) if x)
+    if len(verdict) > MAX_VERDICT_CHARS:
+        verdict = first if first and len(first) <= MAX_VERDICT_CHARS else second
+    return {'headline': headline, 'verdict': verdict, 'strengths': evidence_strengths(payload),
+            'gaps': evidence_gaps(payload), 'fallback': True, 'from_evidence': True}
 
 
 # ------------------------------------------------------------------ a run
@@ -877,14 +1020,14 @@ def card_input(payload, rows):
     return out
 
 
-def _ask(model, prompt, content, schema_, name, take_call, skip_error, check, retry=None):
+def _ask(model, prompt, content, schema_, name, take_call, skip_error, check, retry=None, attempts=2):
     """Up to two calls: the answer, then once more with its problems listed. Returns (best, problems, calls), where
     best is what check kept across both attempts. check(response, best) -> (best, problems). retry(best, problems):
     the second call's content, when it should ask only for what is still missing or wrong (the rows); by default
     the whole input again."""
     best, problems, calls = None, [], 0
     message = content
-    for attempt in range(2):
+    for attempt in range(attempts):
         if not take_call():
             break
         if attempt and problems:
@@ -920,7 +1063,7 @@ def _style(passed, payload):
     return notes
 
 
-def _explain_area(area, target, model, take_call, skip_error=None):
+def _explain_area(area, target, model, take_call, skip_error=None, verifier=None):
     """One pillar (explanations-0.7): the findings in one call, then the card in a second call from the findings that
     passed; each asked once more with its problems listed, and fallbacks for whatever still fails. take_call()
     reserves one call under the explanation's own cap (False when the cap is spent). skip_error: a test for request
@@ -983,28 +1126,50 @@ def _explain_area(area, target, model, take_call, skip_error=None):
 
         def check(response, best):
             checked, problems = check_card(payload, response)
-            return (checked if not problems else best), problems
+            # Fail small (1 Dec 2026): a card whose conclusion and verdict pass keeps the strengths and gaps that
+            # passed; the others are left out. Retried while anything failed, so a retry can still replace them.
+            return (checked if not card_core_problems(problems) else best), problems
 
         card, card_errors, card_calls = _ask(model, card_prompt(word),
                                              json.dumps(card_input(payload, passed), ensure_ascii=False),
-                                             card_schema(), 'score_explanations_card', take_call, skip_error, check)
+                                             card_schema(), 'score_explanations_card', take_call, skip_error, check,
+                                             attempts=3)
         calls += card_calls
-        errors += [f'card: {e}' for e in card_errors] if card is None else []
+        errors += [f'card: {e}' for e in card_errors]
     if card is not None:
+        # Strengths or gaps all left out: built from the results instead, so the card is never empty.
+        credited = any(r['result'] in (EVIDENCED, PARTLY) and r['quotations']
+                       for i in payload['indicators'] for r in i['requirements'])
+        if not card.get('strengths') and credited:
+            card = {**card, 'strengths': evidence_strengths(payload)}
+        if not card.get('gaps'):
+            card = {**card, 'gaps': evidence_gaps(payload)}
         passed['area'] = {**summary, **card}
     else:
-        passed['area'] = fallback_summary([r for i in payload['indicators'] for r in i['requirements']],
-                                          payload['name'])
+        # Built from the results, not generic wording (1 Dec 2026).
+        passed['area'] = {**fallback_summary([r for i in payload['indicators'] for r in i['requirements']],
+                                             payload['name']), **evidence_card(payload)}
         fallbacks.append(area)
+    verification = None
+    if verifier is not None:
+        # A second model reads the finished text beside its evidence (verify.py, 1 Dec 2026).
+        from . import verify
+        verification = verify.ask(verifier, verify.area_items(payload, passed),
+                                  {'pillar': payload['name'], 'institution_word': word}, )
+        if verify.mode() == 'repair':
+            changed = set(_repair_area(payload, passed, verification, fallbacks))
+            for row in verification:
+                row['applied'] = row['id'] in changed
     return {'passed': passed, 'errors': errors[:40], 'calls': calls, 'fallbacks': fallbacks,
-            'style': _style(passed, payload)}
+            'style': _style(passed, payload), 'verification': verification}
 
 
-def explain(target, model, *, max_calls=None, concurrency=1, skip_error=None):
+def explain(target, model, *, max_calls=None, concurrency=1, skip_error=None, verifier=None):
     """{'version', 'run_id', 'event_id', 'areas': {code: ...}, 'indicators': {code: ...}, 'requirements': {cid: ...},
     'fallbacks': [ids], 'calls': n}. model: the depth code's interface (system, content, schema, name) -> dict.
     concurrency: areas written side by side (the assessment's indicator concurrency in the job); the meter's
-    reservations are already serialised, and each worker thread gets its own database connection."""
+    reservations are already serialised, and each worker thread gets its own database connection. verifier: the
+    model that reads the text beside its evidence (verify.py), or None; what it may change is CAPABILITY_TEXT_VERIFY."""
     import threading
     out = {'version': VERSION, 'run_id': target['run_id'], 'event_id': target['event_id'], 'areas': {},
            'indicators': {}, 'requirements': {}, 'fallbacks': [], 'calls': 0, 'errors': {}, 'style': {}}
@@ -1022,7 +1187,7 @@ def explain(target, model, *, max_calls=None, concurrency=1, skip_error=None):
             return True
 
     if concurrency <= 1:
-        results = [_explain_area(area, target, model, take_call, skip_error) for area in areas]
+        results = [_explain_area(area, target, model, take_call, skip_error, verifier) for area in areas]
     else:
         import contextvars
         from concurrent.futures import ThreadPoolExecutor
@@ -1030,7 +1195,7 @@ def explain(target, model, *, max_calls=None, concurrency=1, skip_error=None):
 
         def run_in_thread(area):
             try:
-                return _explain_area(area, target, model, take_call, skip_error)
+                return _explain_area(area, target, model, take_call, skip_error, verifier)
             finally:
                 connections.close_all()
         executor = ThreadPoolExecutor(max_workers=concurrency, thread_name_prefix='capability-explain')
@@ -1050,16 +1215,115 @@ def explain(target, model, *, max_calls=None, concurrency=1, skip_error=None):
         out['areas'][area] = {**result['passed']['area'], 'closest_seen': bool(closest_on_card(area, target))}
         out['indicators'].update(result['passed']['indicators'])
         out['requirements'].update(result['passed']['requirements'])
+        if result.get('verification') is not None:
+            out.setdefault('verification', {})[area] = result['verification']
     # The executive summary (0.8): one call over the nine finished cards. A summary that fails its checks twice is
     # left out (page 1 then prints the code-built lines): a warning in the run's errors, never a fallback that blocks.
     out['executive'] = None
-    if any(not (a or {}).get('fallback') for a in out['areas'].values()):
+    # Since 1 Dec 2026 every card has text (written, or built from the results), so the summary is always asked for.
+    if out['areas']:
         from . import executive
         summary, problems, calls = executive.write(target, out, model, take_call, skip_error)
         out['executive'], out['calls'] = summary, out['calls'] + calls
         if problems:
             out['errors']['executive'] = problems
+    if out['executive'] and verifier is not None:
+        from . import verify
+        out.setdefault('verification', {})['executive'] = verify.ask(
+            verifier, executive_items(out, target), {'what': 'the executive summary over the nine pillars'})
+    if out.get('verification'):
+        from . import verify
+        out['verification_counts'] = verify.counts([row for rows in out['verification'].values() for row in rows])
+        out['verification_mode'] = verify.mode()
     return out
+
+
+def executive_items(out, target):
+    """The executive summary's sentences, each with the pillars' results as its evidence: the score and rating
+    tier, the card's conclusion and its gaps (verify.py checks them in report mode)."""
+    from .glossary import pillars
+    names = pillars()
+    results = [{'pillar': names.get(code, code), 'score': round((target.get('area_scores') or {}).get(code) or 0),
+                'conclusion': (card or {}).get('headline', ''),
+                'gaps': [g.get('text', '') for g in (card or {}).get('gaps') or []]}
+               for code, card in out['areas'].items()]
+    e = out['executive'] or {}
+    texts = [('E|governing', e.get('governing_sentence'))]
+    texts += [(f'E|finding|{n}', f.get('text') if isinstance(f, dict) else f) for n, f in enumerate(e.get('key_findings') or [])]
+    texts += [(f'E|priority|{n}', p.get('text')) for n, p in enumerate(e.get('priorities') or [])]
+    return [{'id': i, 'text': t, 'evidence': results} for i, t in texts if t]
+
+
+def _repair_area(payload, passed, labels, fallbacks):
+    """Repair mode (verify.py): what the verifier found overstated or unsupported, corrected where its correction
+    passes the writer's own checks, else left out or put on the evidence-built text. Returns the ids changed."""
+    fixes = {row['id']: row for row in labels if row['label'] in ('overstated', 'unsupported')}
+    if not fixes:
+        return []
+    applied = []
+    reqs = {r['condition_id']: (r, i) for i in payload['indicators'] for r in i['requirements']}
+    for key, row in fixes.items():
+        kind, ref, field = (key.split('|') + ['', ''])[:3]
+        if kind == 'R' and ref in passed['requirements'] and ref in reqs:
+            requirement, indicator = reqs[ref]
+            entry, problems = {**passed['requirements'][ref], field: row['correction']}, []
+            if row['correction']:
+                scope = _scope([requirement])
+                _with_documents(scope, payload)
+                _check(ref, entry, scope, problems)
+            if row['correction'] and not problems:
+                passed['requirements'][ref] = entry
+            else:
+                passed['requirements'][ref] = fallback_requirement(requirement, indicator)
+                if ref not in fallbacks:
+                    fallbacks.append(ref)
+            applied.append(key)
+        elif kind == 'T' and ref in passed['indicators']:
+            entry = dict(passed['indicators'][ref])
+            entry.pop('verdict', None)   # the topic prints its plain line instead
+            if row['correction']:
+                indicator = next(i for i in payload['indicators'] if i['code'] == ref)
+                scope = _summary_scope(indicator['requirements'], indicator['counts'])
+                _with_documents(scope, payload, indicator['name'])
+                verdict = _topic_verdict(ref, row['correction'], scope, problems := [])
+                if verdict and not problems:
+                    entry['verdict'] = verdict
+            passed['indicators'][ref] = entry
+            applied.append(key)
+    card_keys = [k for k in fixes if k.split('|')[0] in ('C', 'S', 'G')]
+    area = passed.get('area') or {}
+    if card_keys and area.get('verdict') and not area.get('fallback'):
+        raw = {'headline': area.get('headline', ''), 'verdict': area.get('verdict', ''),
+               'strengths': [dict(s) for s in area.get('strengths') or []],
+               'gaps': [dict(g) for g in area.get('gaps') or []]}
+        drop = {'strengths': set(), 'gaps': set()}
+        for key in card_keys:
+            kind, ref = key.split('|')[:2]
+            correction = fixes[key]['correction']
+            if kind == 'C':
+                raw[ref] = correction   # empty: the card cannot stand, and is built from the results below
+            else:
+                group = 'strengths' if kind == 'S' else 'gaps'
+                if correction and int(ref) < len(raw[group]):
+                    raw[group][int(ref)]['text'] = correction
+                else:
+                    drop[group].add(int(ref))
+        for group in drop:
+            raw[group] = [x for n, x in enumerate(raw[group]) if n not in drop[group]]
+        checked, problems = check_card(payload, raw)
+        if card_core_problems(problems):
+            passed['area'] = {**{k: v for k, v in area.items() if k not in AREA_FIELDS}, **evidence_card(payload)}
+            if payload['area'] not in fallbacks:
+                fallbacks.append(payload['area'])
+        else:
+            if not checked.get('strengths') and any(r['result'] in (EVIDENCED, PARTLY) and r['quotations']
+                                                    for r, _ in reqs.values()):
+                checked['strengths'] = evidence_strengths(payload)
+            if not checked.get('gaps'):
+                checked['gaps'] = evidence_gaps(payload)
+            passed['area'] = {**area, **checked}
+        applied += card_keys
+    return applied
 
 
 def import_cards(target, base, cards, written_by):

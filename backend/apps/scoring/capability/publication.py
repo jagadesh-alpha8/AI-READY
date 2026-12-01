@@ -179,7 +179,15 @@ def _readiness(execution, view):
                        'write them again.')
     else:
         exp['areas_on_plain_wording'] = sorted(code for code, entry in (written.get('areas') or {}).items()
-                                               if (entry or {}).get('fallback'))
+                                               if (entry or {}).get('fallback') and not entry.get('from_evidence'))
+        # Since 1 Dec 2026 a card that could not be written is built from the run's results (explanations.
+        # evidence_card): true and specific to the institution, so it is a warning, not a reason to hold the report.
+        exp['areas_from_evidence'] = sorted(code for code, entry in (written.get('areas') or {}).items()
+                                            if (entry or {}).get('from_evidence'))
+        if exp['areas_from_evidence']:
+            n = len(exp['areas_from_evidence'])
+            warnings.append(f"{n} pillar card{'s were' if n != 1 else ' was'} built from the results rather than "
+                            'written.')
         exp['others_on_plain_wording'] = sum(1 for part in ('indicators', 'requirements')
                                              for entry in (written.get(part) or {}).values()
                                              if (entry or {}).get('fallback'))
@@ -241,9 +249,11 @@ def _readiness(execution, view):
         reasons.append(f"The next steps were written by an earlier version ({steps.get('version')}); write them "
                        'again.')
     elif unwritten:
+        # A warning since 1 Dec 2026: a step that could not be written is built from the results (what to put in
+        # place, what it builds on, who leads it, when it is complete), which is true if plain.
         n = len(unwritten)
-        reasons.append(f"{n} of the {len(actions)} next steps {'are' if n != 1 else 'is'} on the plain checklist; "
-                       'write the next steps again.')
+        warnings.append(f"{n} of the {len(actions)} next steps {'were' if n != 1 else 'was'} built from the results "
+                        'rather than written.')
     return {'ready': not reasons, 'reasons': reasons, 'warnings': warnings, 'explanations': exp, 'next_steps': st}
 
 

@@ -535,7 +535,7 @@ def step_view(action):
     labels = [practice_label(r['id'])[0] for r in action.get('requirements') or []]
     written = bool(action.get('generated'))
     lower = lambda l: l if l[1:2].isupper() else l[:1].lower() + l[1:]   # "AI ..." keeps its capitals
-    title = action.get('action') if written else ('Put in place: ' + ' and '.join(lower(l) for l in labels)
+    title = action.get('action') if written else ('Put in place ' + ' and '.join(lower(l) for l in labels)
                                                    if labels else action.get('title', ''))
     if written and action.get('kind') == 'start':
         builds = NOTHING_YET
@@ -555,7 +555,8 @@ def card_view(area, step, word):
     plain fallback from the record (the reports are then a draft: publication.readiness). A weak area's strengths
     become "The closest things you have": the starting points its step was checked against."""
     exp = area.get('explanation') or {}
-    written = bool(exp.get('verdict')) and not exp.get('fallback')
+    # A card built from the results (explanations.evidence_card, 1 Dec 2026) prints like a written one.
+    written = bool(exp.get('verdict')) and (not exp.get('fallback') or bool(exp.get('from_evidence')))
     strengths = [{'text': x['text'], 'source': short_source(x.get('source'))} for x in exp.get('strengths') or []] \
         if written else []
     if not written or not strengths:
@@ -600,6 +601,40 @@ def levels_table():
         out.append({'name': name, 'stars': i + 1, 'from': int(start), 'to': int(end) if end is not None else None,
                     'meaning': LEVEL_MEANINGS.get(name, '')})
     return out
+
+
+def _spell_out_view(executive, other_steps, pillars):
+    """Abbreviations spelled out on first use (grounding.spell_out, 1 Dec 2026), as the house style asks: the summary
+    pages as one piece, then each pillar's block (conclusion, verdict, strengths, gaps, step) as one piece. Done here,
+    on what the reports print, so it holds for written and evidence-built text alike."""
+    from .grounding import spell_out
+
+    def run(slots):
+        # slots: (holder, key) pairs, read in the order the page prints them
+        slots = [(h, k) for h, k in slots if h is not None and isinstance(h.get(k), str) and h.get(k)]
+        for (holder, key), text in zip(slots, spell_out([h[k] for h, k in slots])):
+            holder[key] = text
+
+    page = []
+    if executive:
+        page.append((executive, 'governing'))
+        page += [(f, 'text') for f in executive.get('finding_refs') or []]
+        for p in executive.get('priorities') or []:
+            page += [(p, 'text'), (p.get('step'), 'title'), (p.get('step'), 'lead')]
+        executive['findings'] = [f['text'] for f in executive.get('finding_refs') or []] or executive['findings']
+    page += [(o.get('step'), 'title') for o in other_steps]
+    run(page)
+    for area in pillars:
+        card, step = area.get('card') or {}, area.get('step')
+        block = [(card, 'lead'), (card, 'verdict')]
+        block += [(x, 'text') for x in card.get('strengths') or [] if isinstance(x, dict)]
+        gaps = card.get('gaps') or []
+        holders = [{'text': g} for g in gaps]
+        block += [(h, 'text') for h in holders]
+        block += [(step, 'title'), (step, 'builds_on'), (step, 'lead')]
+        run(block)
+        if gaps:
+            card['gaps'] = [h['text'] for h in holders]
 
 
 def executive_view(summary, actions, overall, basics):
@@ -839,6 +874,7 @@ def build(payload, sentences=None):
     else:
         summary = 'Your documents show little AI-specific practice so far. The areas below show where to start.'
     routes = [{'name': r['name'], 'duration': r.get('indicative_duration', '')} for r in foundation.get('routes') or []]
+    _spell_out_view(executive, other_steps, in_order)
     return {'institution': (payload.get('scope') or {}).get('institution', {}).get('assessed_name')
             or payload['profile'].get('name', ''),
             'final': final, 'stage_label': 'Final result' if final else 'Stage 1 result: from your documents',
