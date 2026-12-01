@@ -121,3 +121,14 @@ def status(key):
     """A practice's status as a reader sees it (glossary_v1.json): {% status "partly" %}."""
     from apps.scoring.capability import glossary
     return glossary.status(key)
+
+
+@register.filter
+def lowerfirst(value):
+    """The first letter in lower case, for a phrase that continues a sentence ("Complete when a record shows ...").
+    Left alone when the first word is an acronym or a name in capitals ("IQAC", "ERP")."""
+    text = str(value or '')
+    first = text.split(' ', 1)[0]
+    if len(first) > 1 and first[1:2].isupper():
+        return text
+    return text[:1].lower() + text[1:]

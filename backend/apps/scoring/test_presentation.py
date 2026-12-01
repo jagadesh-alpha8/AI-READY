@@ -176,10 +176,10 @@ class DetailedReportTextTests(SimpleTestCase):
                 {'label_short': 'Usage records', 'status': 'partly'},
                 {'label_short': 'Fixing access problems', 'status': 'partly'},
                 {'label_short': 'Recovery test', 'status': 'missing'}]
-        self.assertEqual(topic_line(rows), 'Computing access is in place; usage records and fixing access problems '
-                                           'are partly in place; recovery test was not found.')
+        self.assertEqual(topic_line(rows), 'Computing access is evidenced; usage records and fixing access problems '
+                                           'are partly evidenced; recovery test is not evidenced.')
         self.assertEqual(topic_line([{'label_short': 'A', 'status': 'missing'}]),
-                         'None of these practices was found in the documents.')
+                         'None of these practices is evidenced in the documents reviewed.')
 
 
 class TopicDefinitionTests(SimpleTestCase):

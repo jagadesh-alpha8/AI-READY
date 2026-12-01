@@ -449,5 +449,5 @@ class CollegeWordingTests(APITestCase):
                 'affected_requirements': ['AIQIF-C6.1.A1', 'AIQIF-C6.2.F1', 'AIQIF-C2.1.F1']}
         out = for_college(case, {str(fact.pk): fact})
         self.assertEqual(out['question'], 'Is this the correct value for Computing access?')
-        self.assertEqual(out['affected_pillars'], ['Responsible and safe AI', 'Technology and data'])
+        self.assertEqual(out['affected_pillars'], ['Responsible and Safe AI', 'AI Technology and Data'])
         self.assertEqual(out['affected_requirements'], case['affected_requirements'])

@@ -166,17 +166,17 @@ class CapabilityReportTests(APITestCase):
         self.prepare_run()
         url = f'/api/v1/sprints/{self.sprint.pk}/capability-runs/{self.run.pk}/report'
         before = list(self.run.events.values_list('id', 'payload'))
-        for audience, heading in (('summary', 'Where you stand, overall and in each of the nine areas'),
-                                  ('detailed', 'the detailed report')):
+        # The v6 layout (1 Dec 2026): a rated scale instead of stars, the pillars numbered with "AI" in their names.
+        for audience, heading in (('summary', 'Executive summary'), ('detailed', 'Detailed report')):
             html = self.client.get(url, {'audience': audience})
             self.assertEqual(html.status_code, 200)
             body = html.content.decode()
             self.assertIn(heading, body)
-            self.assertIn('aria-label="1 of 5 stars"', body)
+            self.assertIn('AI Capability of Faculty and Staff', body)
             self.assertIn('Starting out', body)
             self.assertNotIn('<script>', body)
             self.assertIn('&lt;script&gt;profile_attack()&lt;/script&gt;', body)
-            for jargon in ('AIQIF', 'Silver', 'Diamond', ' tier', 'Tier', 'Pillar', 'held_points'):
+            for jargon in ('AIQIF', 'Silver', 'Diamond', 'held_points', 'next level', 'your ', 'You '):
                 self.assertNotIn(jargon, body.split('</style>', 1)[1], (audience, jargon))
             pdf = self.client.get(url, {'audience': audience, 'file': 'pdf'})
             self.assertEqual((pdf.status_code, pdf['Content-Type']), (200, 'application/pdf'))
@@ -237,7 +237,7 @@ class CapabilityReportTests(APITestCase):
             pdf = self.client.get(self.report_url, {'file': 'pdf'})
             data = json.loads(self.client.get(self.report_url, {'file': 'json'}).content)
         self.assertContains(html, 'Basic assessment report')
-        self.assertContains(html, 'Faculty and staff')
+        self.assertContains(html, 'AI Capability of Faculty and Staff')
         self.assertNotContains(html, 'AIQIF-C1.1.F1')
         document = pymupdf.open(stream=pdf.content, filetype='pdf')
         text = ''.join(page.get_text() for page in document)

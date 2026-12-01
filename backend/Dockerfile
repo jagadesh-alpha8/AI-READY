@@ -31,11 +31,12 @@ RUN pip install -r requirements/production.txt
 RUN pip install -r requirements/semantic.txt \
     && python scripts/bake_embedding_model.py /opt/embeddings/bge-small-en-v1.5
 
-# The reports' typeface (DM Sans, SIL Open Font License, fonts/dm-sans/OFL.txt). Without it every report on the server
-# fell back to DejaVu Sans, which the templates were never designed for (found 1 Dec 2026 in run 4's PDFs). The check
-# fails the build if a PDF still comes out without DM Sans, rather than the reports quietly changing.
-COPY fonts/dm-sans/ /usr/local/share/fonts/dm-sans/
-RUN python -c "from weasyprint import HTML; pdf = HTML(string='<p style=\"font-family:DM Sans;font-weight:600\">AI-READY</p>').write_pdf(uncompressed_pdf=True); assert b'DM-Sans' in pdf or b'DMSans' in pdf, 'DM Sans is not installed for the reports'"
+# The reports' typefaces (SIL Open Font License; the licences are beside the files): DM Sans for text and data, and
+# Source Serif 4 for titles (mock v6, 1 Dec 2026). Without them every report on the server fell back to DejaVu Sans,
+# which the templates were never designed for (found 1 Dec 2026 in run 4's PDFs). The check fails the build if a PDF
+# still comes out without either, rather than the reports quietly changing.
+COPY fonts/ /usr/local/share/fonts/ai-ready/
+RUN python -c "from weasyprint import HTML; pdf = HTML(string='<p style=\"font-family:DM Sans;font-weight:600\">AI-READY</p><p style=\"font-family:\x27Source Serif 4\x27\">AI-READY</p>').write_pdf(uncompressed_pdf=True); assert b'DM-Sans' in pdf or b'DMSans' in pdf, 'DM Sans is not installed for the reports'; assert b'Source-Serif' in pdf or b'SourceSerif' in pdf, 'Source Serif 4 is not installed for the reports'"
 
 COPY . .
 RUN chmod +x docker-entrypoint.sh

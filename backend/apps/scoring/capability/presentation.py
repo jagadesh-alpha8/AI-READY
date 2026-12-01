@@ -19,6 +19,57 @@ STAGE_ORDER = {'F': 0, 'A': 1, 'O': 2}
 STAGE_WORDS = {'F': 'Foundation', 'A': 'In use', 'O': 'Results'}
 
 
+def short_source(text):
+    """A source as the v6 reports print it: "page" as "p.", "pages" as "pp.", and an acronym dropped where the words
+    after it spell it out ("AQAR Annual Quality Assurance Report" -> "Annual Quality Assurance Report")."""
+    text = re.sub(r',\s+pages\s+', ', pp. ', re.sub(r',\s+page\s+', ', p. ', str(text or '')))
+    words = text.split(' ')
+    if len(words) > 2 and words[0].isupper() and len(words[0]) >= 2 and words[0].isalpha():
+        initials = ''.join(w[0] for w in re.split(r'[\s-]+', ' '.join(words[1:])) if w)
+        if initials.upper().startswith(words[0]):
+            return ' '.join(words[1:])
+    return text
+
+
+def _version_number(methodology):
+    """The assessment standard's version for the reader: "0.3" from "AIQIF-CAP-0.3"."""
+    found = re.search(r'(\d+(?:\.\d+)+)\s*$', str(methodology or ''))
+    return found.group(1) if found else ''
+
+
+NUMBER_WORDS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine']
+
+
+def tier_spread_title(areas):
+    """Exhibit 1's action title: how the nine pillars fall across the rating tiers, highest tier first
+    ("Of the nine pillars, three are rated Getting there and six Starting out")."""
+    counts = {}
+    for area in areas:
+        counts.setdefault(area['level']['name'], 0)
+        counts[area['level']['name']] += 1
+    order = [t['name'] for t in reversed(levels_table()) if t['name'] in counts]
+    if len(order) == 1:
+        return f"All {NUMBER_WORDS[len(areas)].lower()} pillars are rated {order[0]}"
+    parts = [f"{NUMBER_WORDS[counts[n]].lower()} {'is' if counts[n] == 1 else 'are'} rated {n}" if i == 0
+             else f"{NUMBER_WORDS[counts[n]].lower()} {n}" for i, n in enumerate(order)]
+    return f"Of the {NUMBER_WORDS[len(areas)].lower()} pillars, " + ', '.join(parts[:-1]) + ' and ' + parts[-1]
+
+
+def dimensions_note(areas):
+    """The note under the dimension map: the strongest dimension, and how many have nothing evidenced."""
+    topics = [t for a in areas for t in a['subareas']]
+    if not topics:
+        return ''
+    best = max(topics, key=lambda t: t['score'] or 0)
+    empty = sum(1 for t in topics if not whole(t['score'] or 0))
+    note = f"Dimension {best['number']} is the strongest, at {whole(best['score'] or 0)}" if best['score'] else ''
+    if empty:
+        tail = (f"{NUMBER_WORDS[empty].lower() if empty < 10 else empty} dimension{'s' if empty != 1 else ''} "
+                f"{'have' if empty != 1 else 'has'} nothing evidenced")
+        note = f'{note}; {tail}' if note else tail[:1].upper() + tail[1:]
+    return note + '.' if note else ''
+
+
 def _level_of(condition_id):
     return STAGE_ORDER.get(condition_id.rsplit('.', 1)[-1][:1], 3)
 
@@ -152,8 +203,8 @@ STATUS_WORDS = {k: glossary.status(k).lower() for k in ('shown', 'partly', 'miss
 
 def topic_line(rows):
     """A topic's plain line when its verdict is not written (explanations-0.6): the practices by status, in the
-    rubric's order, named by their short labels. "Computing access is in place; usage records and fixing access
-    problems are partly in place; no recovery test was found." """
+    rubric's order, named by their short labels. "Computing access is evidenced; usage records and fixing access
+    problems are partly evidenced; recovery test is not evidenced." """
     groups = {k: [r['label_short'] for r in rows if r['status'] == k] for k in ('shown', 'partly', 'missing')}
     low = lambda xs: [x[:1].lower() + x[1:] if not x[:2].isupper() else x for x in xs]
     join = lambda xs: xs[0] if len(xs) == 1 else f"{', '.join(xs[:-1])} and {xs[-1]}"
@@ -164,8 +215,8 @@ def topic_line(rows):
             parts.append(f"{join(names)} {'is' if len(names) == 1 else 'are'} {STATUS_WORDS[key]}")
     if groups['missing']:
         if not parts:
-            return 'None of these practices was found in the documents.'
-        parts.append(f"{join(low(groups['missing']))} {'was' if len(groups['missing']) == 1 else 'were'} not found")
+            return 'None of these practices is evidenced in the documents reviewed.'
+        parts.append(f"{join(low(groups['missing']))} {'is' if len(groups['missing']) == 1 else 'are'} not evidenced")
     text = '; '.join(parts)
     return text[:1].upper() + text[1:] + '.'
 
@@ -458,7 +509,7 @@ def card_view(area, step, word):
     become "The closest things you have": the starting points its step was checked against."""
     exp = area.get('explanation') or {}
     written = bool(exp.get('verdict')) and not exp.get('fallback')
-    strengths = [{'text': x['text'], 'source': x.get('source') or ''} for x in exp.get('strengths') or []] \
+    strengths = [{'text': x['text'], 'source': short_source(x.get('source'))} for x in exp.get('strengths') or []] \
         if written else []
     if not written:
         # A card that is not written yet names what the area has, as the gaps beside it name what it lacks, rather
@@ -471,7 +522,7 @@ def card_view(area, step, word):
     if area['score'] < CLOSEST_BELOW:
         title = glossary.label('strengths_weak')
         if step and step['written'] and not step['start']:
-            near = [{'text': x['text'], 'source': ', '.join(x.get('sources') or [])}
+            near = [{'text': x['text'], 'source': short_source(', '.join(x.get('sources') or []))}
                     for x in (step['have'] or []) + (step['related'] or [])][:3]
             strengths = near or strengths
     headline = exp.get('headline') or ''
@@ -519,7 +570,17 @@ def executive_view(summary, actions, overall, basics):
                            'area': action['area'] if action else names.get(p['pillar_codes'][0], ''),
                            'area_code': (action or {}).get('area_code') or p['pillar_codes'][0]})
     start = next((t['from'] for t in levels_table() if t['name'] == overall.get('next')), None)
+    numbers = glossary.pillar_numbers()
+
+    def refs(codes):
+        nums = sorted({numbers[c] for c in codes or [] if c in numbers})
+        if not nums:
+            return ''
+        return ('Pillar ' if len(nums) == 1 else 'Pillars ') + (', '.join(map(str, nums[:-1])) + ' and '
+                                                                 if len(nums) > 1 else '') + str(nums[-1])
     return {'governing': summary['governing_sentence'], 'findings': [f['text'] for f in summary['key_findings']],
+            'finding_refs': [{'text': f['text'], 'pillars': refs(f.get('pillar_codes'))}
+                             for f in summary['key_findings']],
             'priorities': priorities, 'next_tier': overall.get('next'), 'next_from': start,
             'steps': [p for p in priorities if p['step']],
             'basics_whole': whole(basics)}
@@ -624,10 +685,10 @@ def build(payload, sentences=None):
                              'summary': clean_text(' '.join(x for x in (exp.get('found'), exp.get('text')) if x), names)})
         # What the area has, by practice name with its document: the card's strengths when no written card passed its
         # checks (1 Dec 2026, in place of a raw quotation).
-        evidenced = [{'text': r['label_short'], 'source': r['source']} for s in subareas for r in s['requirements']
-                     if r['status'] == 'shown' and r['label_short']]
-        evidenced += [{'text': r['label_short'], 'source': r['source']} for s in subareas for r in s['requirements']
-                      if r['status'] == 'partly' and r['label_short']]
+        evidenced = [{'text': r['label_short'], 'source': short_source(r['source'])} for s in subareas
+                     for r in s['requirements'] if r['status'] == 'shown' and r['label_short']]
+        evidenced += [{'text': r['label_short'], 'source': short_source(r['source'])} for s in subareas
+                      for r in s['requirements'] if r['status'] == 'partly' and r['label_short']]
         quote = None
         for _, _, c in sorted(candidates, key=lambda x: (-x[0], -x[1])):
             if c['quote'] not in used_quotes:
@@ -677,6 +738,24 @@ def build(payload, sentences=None):
         area['level_index'] = min(4, whole(area['score']) // 20)
         area['confirmed'] = area['score']
         area['to_confirm'] = area['held'] if area['held'] >= 0.5 else 0.0
+    # The v6 reports (mock v6, 1 Dec 2026): the pillars numbered 1 to 9 in the rubric's order on every page, each
+    # dimension numbered within its pillar, evidenced practices apart from those not evidenced.
+    numbers = glossary.pillar_numbers()
+    for area in areas:
+        area['number'] = numbers.get(area['code'], 0)
+        area['not_evidenced'] = max(0, area['requirements'] - area['in_place'] - area['partly'])
+        area['tier_index'] = min(4, whole(area['score']) // 20)
+        area['strip'] = ['e'] * area['in_place'] + ['p'] * area['partly'] + ['n'] * area['not_evidenced']
+        area['tier_marks'] = [i <= area['tier_index'] for i in range(5)]
+        for n, topic in enumerate(area['subareas'], 1):
+            topic['number'] = f"{area['number']}.{n}"
+            topic['evidenced'] = [r for r in topic['requirements'] if r['status'] in ('shown', 'partly')]
+            topic['not_evidenced'] = [r for r in topic['requirements'] if r['status'] not in ('shown', 'partly')]
+            topic['partly_count'] = sum(1 for r in topic['requirements'] if r['status'] == 'partly')
+            topic['shown_count'] = len(topic['evidenced']) - topic['partly_count']
+            for r in topic['requirements']:
+                r['evidence_short'] = [short_source(e) for e in r['evidence_in']]
+    in_order = sorted(areas, key=lambda a: a['number'])
     page_of = {a['code']: a['card_page'] for a in ordered}
     score_of = {a['code']: a['score'] for a in areas}
     for action in actions:
@@ -685,6 +764,13 @@ def build(payload, sentences=None):
         action['area_score'] = score_of.get(action['area_code'], 0.0)
     basics = basics_score(result, records)
     executive = executive_view(result.get('executive_summary'), actions, overall, basics)
+    if executive:
+        for p in executive['priorities']:
+            p['number'] = numbers.get(p['area_code'], 0)
+            p['pillar_name'] = PILLARS.get(p['area_code'], p['area'])
+    first = {p['area_code'] for p in (executive or {}).get('priorities') or [] if p['step']}
+    other_steps = [{'number': a['number'], 'name': a['name'], 'step': a['step'], 'code': a['code']}
+                   for a in in_order if a.get('step') and a['code'] not in first]
     summary_lines = []
     if ordered:
         # Nothing is "strong" at 0: then only the weakest line, which names the plainest gap.
@@ -724,6 +810,19 @@ def build(payload, sentences=None):
             'basics': {'score': basics, 'whole': whole(basics), 'level': level(basics)['name'],
                        'reaches_next': bool(overall['next']) and level(basics)['stars'] > overall['stars']},
             'institution_word': word, 'stage1': not final, 'executive': executive,
+            # The v6 layout (1 Dec 2026).
+            'pillars': in_order, 'other_steps': other_steps, 'tier_spread': tier_spread_title(areas),
+            'actions_in_order': sorted(actions, key=lambda a: numbers.get(a['area_code'], 0)),
+            'pillar_numbers': {a['code']: a['number'] for a in areas},
+            'standard_version': _version_number(result.get('methodology')),
+            'tier_marks': [i <= min(4, whole(score) // 20) for i in range(5)],
+            'priority_count_word': NUMBER_WORDS[len(first)].lower(),
+            'dims_note': dimensions_note(in_order),
+            # "the University" in the reports' fixed text (mock v6); "the institution" stays lower case.
+            'word_title': word.capitalize() if word in ('university', 'college') else word,
+            'title': (executive or {}).get('governing') or (
+                f"{(payload.get('scope') or {}).get('institution', {}).get('assessed_name') or payload['profile'].get('name', '')}"
+                f" is rated {overall['name']}, at {whole(score)} out of 100."),
             'confirmed_whole': whole(score), 'shown_whole': shown_whole,
             'to_next_if_confirmed': max(0, levels_table()[min(4, overall['stars'])]['from'] - shown_whole)
             if overall['next'] else 0,
