@@ -30,7 +30,7 @@ import re
 
 from .house_style import add_notes, style_notes, vocabulary_problems
 
-VERSION = 'explanations-0.8'
+VERSION = 'explanations-0.9'
 #: 0.8 (30 Nov 2026): the executive summary (executive.py), written after the nine cards: page 1's argument.
 #: 0.7 (30 Nov 2026): the house style (house_style.py): third person, the practice's label and standard in the input,
 #: conclusion first, "evidenced" words; the pillar card written in its own call from the finished findings (it was one
@@ -51,6 +51,7 @@ FIELDS = ('found', 'text', 'looked', 'next_step')
 AREA_FIELDS = ('verdict', 'headline', 'strengths', 'gaps')
 MAX_CARD_ITEMS = 3
 MAX_VERDICT_CHARS = 320
+MAX_VERDICT_WORDS = 45   # what the prompts ask for; the check counts characters
 MAX_HEADLINE_CHARS = 160   # the pillar's conclusion, its title in the report (0.7; a short fact before)
 
 ROWS_TASK = """Your task: the findings for one pillar of the assessment.
@@ -63,7 +64,8 @@ and what is still missing (assessor wording: understand it, do not copy it).
 For each practice write four fields:
 - found: only when something was evidenced (in full or in part): what the institution has, with the institution or \
 one of its offices as the subject ("The Internal Quality Assurance Cell (IQAC) runs an annual academic audit against \
-a set of indicators."). List the quotations it rests on in quote_ids. The report prints the document and page beside \
+a set of indicators."). List the quotations it rests on in quote_ids, using only that practice's own \
+quotation ids (every id in the pillar is different). The report prints the document and page beside \
 it, so the document need not be named. You may quote a few words in double quotes, exactly as given, when they read \
 as a whole phrase; a quotation cut off by the document's layout ("The firewall is upgraded to") is said in your own \
 words. Empty when nothing was evidenced.
@@ -80,7 +82,7 @@ For each dimension, and for the pillar as a whole, write the same four fields as
 sentences each, conclusion first.
 
 For each dimension also write a verdict, which the detailed report prints under the dimension's name: one or two \
-sentences, first what is in place, named as its quotations name it (a programme, policy, office, system), then what \
+sentences, at most 45 words in all, first what is in place, named as its quotations name it (a programme, policy, office, system), then what \
 is not evidenced. No numbers. When nothing is evidenced, say so plainly.
 
 Further rules:
@@ -98,8 +100,8 @@ practice its label, its result, what was found, and the quotations it rests on (
 in this pillar, and the most important thing not evidenced. It is the pillar's title in the report. (Sample College: \
 "The College's digital infrastructure is established, but responsibility for its data and security is not \
 documented.")
-- verdict: one or two sentences that support the headline, naming what is in place as the quotations name it. No \
-numbers.
+- verdict: one or two sentences, at most 45 words in all, that add to the headline without repeating it: what is in \
+place, named as the quotations name it, and what is not evidenced. No numbers.
 - strengths: two or three things the {word} has in this pillar, each one sentence that names the thing as its \
 quotation names it and draws a measured judgment, citing exactly one quotation (condition_id and quote_id) from a \
 practice evidenced in full or in part. Empty when nothing in the pillar is evidenced.
@@ -261,6 +263,7 @@ def area_input(area, target):
     merge = {row['condition_id']: row for row in target.get('merge') or []}
     planned = set((target.get('plan') or {}).get('condition_ids') or [])
     indicators = []
+    numbered = 0   # 0.9: quotation ids run across the pillar (Q1 to Qn), so no two practices share one
     for indicator in rubric['indicators']:
         if indicator.get('pillar') != area:
             continue
@@ -274,8 +277,9 @@ def area_input(area, target):
             parts = [{'asks': (parts_spec.get(p['id']) or {}).get('full') or p['id'], 'result': _part_result(p)}
                      for p in record.get('parts') or []]
             quotes = []
-            for n, citation in enumerate((record.get('citations') or [])[:MAX_QUOTES], start=1):
-                quotes.append({'id': f'Q{n}', 'document': _where(citation.get('source_id'), sources, names),
+            for citation in (record.get('citations') or [])[:MAX_QUOTES]:
+                numbered += 1
+                quotes.append({'id': f'Q{numbered}', 'document': _where(citation.get('source_id'), sources, names),
                                'text': (citation.get('quote') or '')[:QUOTE_CHARS]})
             credit = credit_of(record)
             if credit >= 1:
@@ -523,11 +527,17 @@ def validate_rows(area, output):
         item, entry, problems = seen[cid], _clean(seen[cid]), []
         ids = {q['id'] for q in requirement['quotations']}
         cited = [q for q in item.get('quote_ids') or [] if isinstance(q, str)]
-        if set(cited) - ids:
-            problems.append(f'{cid}: quote_ids {sorted(set(cited) - ids)} were not given for it.')
         full = requirement['result'] == 'shown in full'
         credited = requirement['result'] in ('shown in full', 'partly shown')
         lowered = 'contradicts' in requirement.get('changed_after_follow_up', '')
+        if not credited and not lowered and (entry['found'] or cited):
+            # 0.9: repaired, not rejected. found is never printed for a practice with no credit (run 4 on live,
+            # 1 Dec 2026: Haiku described related passages here, and whole pillars fell back for it).
+            entry['found'], cited = '', []
+        if set(cited) - ids:
+            own = ', '.join(sorted(ids, key=_quote_order)) or 'none'
+            problems.append(f'{cid}: quote_ids {sorted(set(cited) - ids, key=_quote_order)} belong to other practices; '
+                            f'its own quotations are {own}.')
         if credited and requirement['quotations'] and not (set(cited) & ids):
             problems.append(f'{cid}: it is credited, so found must rest on at least one of its quotations.')
         if credited and not entry['found']:
@@ -540,11 +550,9 @@ def validate_rows(area, output):
                 problems.append(f'{cid}: found must name what its quotations name, in their words.')
         if entry['looked'] and len(_documents_named(entry['looked'], area)) > MAX_LOOKED:
             problems.append(f'{cid}: looked names more than {MAX_LOOKED} documents; name the most relevant.')
-        if not credited and entry['found'] and not lowered:
-            problems.append(f'{cid}: nothing was credited, so found must be empty.')
         processing = requirement['result'] == NOT_JUDGED
         if full and (entry['looked'] or entry['next_step']):
-            problems.append(f'{cid}: it is shown in full, so looked and next_step must be empty.')
+            entry['looked'] = entry['next_step'] = ''   # 0.9: repaired, as found above
         if not full and not processing and not entry['next_step']:
             problems.append(f'{cid}: next_step is empty, but something is not shown.')
         if not full and not processing and not entry['looked'] and not lowered:
@@ -588,8 +596,7 @@ def _topic_verdict(code, value, scope, problems):
     verdict = re.sub(r'\s+', ' ', str(value or '')).strip()
     if not verdict:   # left out: the detailed report prints the topic's plain line, and readiness warns
         return verdict
-    if len(verdict) > MAX_VERDICT_CHARS or len(re.findall(r'[.!?](?:\s|$)', verdict)) > 2:
-        problems.append(f'{code}: verdict is at most two sentences.')
+    problems += _verdict_length(code, verdict)
     if NUMBER.search(verdict) or PERCENT.search(verdict) or MACHINERY.search(verdict):
         problems.append(f'{code}: verdict carries no numbers, codes or internal terms.')
     if SECOND_PERSON.search(verdict):
@@ -598,6 +605,23 @@ def _topic_verdict(code, value, scope, problems):
     _check(f'{code} verdict', {'found': '', 'text': verdict, 'looked': '', 'next_step': ''}, scope, sub)
     problems += [p for p in sub if 'the institution' not in p]
     return verdict
+
+
+def _verdict_length(where, verdict):
+    """The verdict's limit, two sentences and MAX_VERDICT_CHARS characters, as one problem that says which was
+    broken and by how much. Before 0.9 the message named only the sentences, so a retry kept two long sentences and
+    failed again (run 4 on live, 1 Dec 2026: six pillar cards fell back on this alone)."""
+    sentences = len(re.findall(r'[.!?](?:\s|$)', verdict))
+    if len(verdict) <= MAX_VERDICT_CHARS and sentences <= 2:
+        return []
+    return [f'{where}: verdict is at most two sentences and {MAX_VERDICT_CHARS} characters (about '
+            f'{MAX_VERDICT_WORDS} words); yours has {sentences} sentence{"s" * (sentences != 1)} and '
+            f'{len(verdict)} characters. Shorten it.']
+
+
+def _quote_order(qid):
+    digits = re.sub(r'\D', '', str(qid))
+    return (int(digits) if digits else 0, str(qid))
 
 
 def _names_its_quotation(text, quotation):
@@ -621,8 +645,7 @@ def _check_card(raw, area, given, scope):
     verdict, headline = clean(raw.get('verdict')), clean(raw.get('headline'))
     if not headline.lower().startswith(f'the {word}'):
         problems.append(f'area: headline must begin "The {word}": the pillar\'s conclusion about the {word}.')
-    if len(verdict) > MAX_VERDICT_CHARS or len(re.findall(r'[.!?](?:\s|$)', verdict)) > 2:
-        problems.append('area: verdict is at most two sentences.')
+    problems += _verdict_length('area', verdict)
     if not headline or len(headline) > MAX_HEADLINE_CHARS:
         problems.append(f'area: headline is one short sentence (at most {MAX_HEADLINE_CHARS} characters).')
     if NUMBER.search(headline) or NUMBER.search(verdict):
@@ -716,7 +739,7 @@ def fallback_requirement(requirement, indicator):
     # The reports and screens put "Next step:" in front of it themselves.
     next_step = '' if full else (f'Show {_lower_first(missing[0]).rstrip(".")}.' if missing else '')
     return {'found': found, 'text': text, 'looked': looked, 'next_step': next_step,
-            'quote_ids': ['Q1'] if found else [], 'fallback': True}
+            'quote_ids': [quotes[0]['id']] if found else [], 'fallback': True}
 
 
 def fallback_summary(requirements, name):
