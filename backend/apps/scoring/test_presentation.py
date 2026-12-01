@@ -25,7 +25,7 @@ class PresentationRuleTests(SimpleTestCase):
         self.assertIn('The same document also shows surveys.', out)
         self.assertNotIn('1.4.1', out)
         self.assertIn('the NAAC criterion files', out)
-        self.assertEqual(p.doc_label('NAAC SSR  Latest Self-Study Report.pdf'), 'NAAC SSR Latest Self-Study Report')
+        self.assertEqual(p.doc_label('NAAC SSR  Latest Self-Study Report.pdf'), 'Self-Study Report')
 
     def test_one_step_per_area_the_basics_first_weakest_area_first(self):
         def indicator(code, weight):
@@ -100,7 +100,7 @@ class ReadingFixesTests(SimpleTestCase):
         self.assertTrue(alone.startswith('there is a set route'))
         step = step_view({'requirements': [{'id': i, 'done_when': done_when(by[i])}
                                            for i in ('AIQIF-C4.2.F2', 'AIQIF-C4.2.F1')]})
-        self.assertLess(step['done_when_text'].index('aimed at a named academic role'),
+        self.assertLess(step['done_when_text'].index('directed at a named academic role'),
                         step['done_when_text'].index('for that role'))
 
 

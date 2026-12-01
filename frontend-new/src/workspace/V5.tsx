@@ -200,19 +200,19 @@ export function Practice({ p, stage1, followUp }: { p: ScreenPractice; stage1: b
       <i className={`v5-mk ${p.status}`} aria-hidden="true" />
       <div>
         <div className="v5-ps"><strong>{p.label_short}</strong><span className={`v5-st ${p.status}`}>{p.label === 'Not started' ? 'Not started' : STATUS[p.status]}</span></div>
-        <p><em>We looked for</em> {p.looked_for}</p>
-        {(p.found || p.why) && <p><em>We found</em> {[p.found, p.why].filter(Boolean).join(' ')}</p>}
+        <p><em>Standard</em> {p.looked_for}</p>
+        {(p.found || p.why) && <p><em>Finding</em> {[p.found, p.why].filter(Boolean).join(' ')}</p>}
         {where && (
-          <p className="v5-ev"><em>Evidence found in</em> {where}
+          <p className="v5-ev"><em>Source</em> {where}
             {p.quote && <button type="button" className="text-btn v5-passage" aria-expanded={passage} onClick={() => setPassage(!passage)}>
               {passage ? 'Hide the passage' : 'Show the passage'}</button>}
           </p>
         )}
         {passage && p.quote && <p className="v5-q">“{p.quote}” <small>{p.source}</small></p>}
-        {p.status === 'missing' && p.records && <p><em>Records that would show it</em> {p.records}</p>}
+        {p.status === 'missing' && p.records && <p><em>Records that would evidence it</em> {p.records}</p>}
         {followUp && <p><Link className="text-btn v5-fu" to={followUp}>Answer this in the follow-up questions</Link></p>}
         {stage1 && p.follow_up && <p><em>To be confirmed</em> {p.follow_up}</p>}
-        {p.status !== 'shown' && (p.next_step || p.done_when) && <p><em>Next</em> {p.next_step || `Done when ${p.done_when}`}</p>}
+        {p.status !== 'shown' && (p.next_step || p.done_when) && <p><em>Recommended</em> {p.next_step || `Complete when ${p.done_when.charAt(0).toLowerCase()}${p.done_when.slice(1)}`}</p>}
       </div>
     </div>
   );

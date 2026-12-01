@@ -7,6 +7,8 @@ import { ActionCard, ChecklistLine } from './ResultParts';
 import { NoResult } from './NoResult';
 import { useResultView } from './useResult';
 import { NextLevelV5 } from './V5';
+import { PathV6, StepText } from './V6';
+import { label } from '../utils/glossary';
 import type { ScreenView } from '../types/capability';
 import './v5.css';
 
@@ -65,30 +67,22 @@ function Body({ sprint }: { sprint: Sprint }) {
   );
 }
 
-/** Plan › Steps (merged design, 27 Nov): what gets you to the next level, then the nine steps as built, the three to
- * start with first. */
+/** Plan › Steps in the v6 layout (1 Dec 2026), as the leadership report prints them: the three priorities beside the
+ * first step on each, then the recommended next step in every other pillar, each as one paragraph. Without the
+ * executive summary, the nine steps in pillar order. */
 function StepsV6({ v }: { v: ScreenView }) {
-  // The first step on each priority of the executive summary (30 Nov 2026), as page 1 shows; else the weakest areas.
-  const fromSummary = (v.executive?.priorities || []).filter((p) => p.step).map((p) => p.area_code);
-  const first = new Set(fromSummary.length ? fromSummary : v.start_here.map((s) => s.area_code));
-  const steps = [...v.steps.filter((s) => first.has(s.area_code)), ...v.steps.filter((s) => !first.has(s.area_code))];
+  if (v.level.next && v.executive?.priorities.some((p) => p.step)) {
+    return <div className="v5"><div className="v6-page"><PathV6 v={v} full /></div></div>;
+  }
+  const steps = v.steps.some((s) => s.number) ? [...v.steps].sort((a, b) => (a.number ?? 0) - (b.number ?? 0)) : v.steps;
   return (
     <div className="v5">
       <NextLevelV5 v={v} />
-      <section className="surface surface-pad v6-steps">
-        <h2>{steps.length === 9 ? 'Nine steps' : `${steps.length} steps`}</h2>
-        <ol>
+      <section className="v6-page">
+        <div className="v6-kicker">{label('recommended_step')} in each pillar</div>
+        <ol className="v6-steplist">
           {steps.map((s) => (
-            <li key={s.area_code}>
-              <div className="v6-step-tags">{s.kind && <span className="v5-kind dark">{s.kind}</span>}
-                {first.has(s.area_code) && <span className="v6-start">Start here</span>}<span className="muted">{s.area}</span></div>
-              <strong>{s.title}</strong>
-              <dl>
-                {s.builds_on && <div><dt>Builds on</dt><dd>{s.builds_on}</dd></div>}
-                {s.lead && <div><dt>Lead</dt><dd>{s.lead}</dd></div>}
-                <div><dt>Done when</dt><dd>{s.done_when_text}</dd></div>
-              </dl>
-            </li>
+            <li key={s.area_code}><b>{s.number || ''}</b><div><small>{s.area}</small><StepText s={s} /></div></li>
           ))}
         </ol>
       </section>

@@ -30,7 +30,7 @@ import re
 
 from .house_style import add_notes, style_notes, vocabulary_problems
 
-VERSION = 'explanations-0.10'   # 1 Dec 2026: the new pillar names (glossary-2) are in the writers' input
+VERSION = 'explanations-0.11'   # 1 Dec 2026: documents are named by the naming rule (Self-Study Report 2024, not the filed name)
 #: 0.8 (30 Nov 2026): the executive summary (executive.py), written after the nine cards: page 1's argument.
 #: 0.7 (30 Nov 2026): the house style (house_style.py): third person, the practice's label and standard in the input,
 #: conclusion first, "evidenced" words; the pillar card written in its own call from the finished findings (it was one
@@ -168,24 +168,75 @@ def _names():
     return PILLARS, AREA_TITLES
 
 
-def _readable(filename):
-    """(name, group) for an uploaded file. Colleges upload files under a group ("criteria 3 - 3.2.1.pdf", "AICTE
-    Approval - AICTE-Engineering-Approvals.pdf"): the name keeps both ("Criteria 3 (3.2.1)"), the group lets several
-    files be named together ("the Criteria 3 files")."""
+#: The naming rule for documents (1 Dec 2026): the standard accreditation documents by their proper names, whatever
+#: the college called the file ("NAAC SSR Latest Self-Study Report" is the Self-Study Report), with a year kept.
+STANDARD_DOCUMENTS = (
+    (re.compile(r'\bSSR\b|self[\s-]*study[\s-]*report', re.I), 'Self-Study Report'),
+    (re.compile(r'\bAQAR\b|annual[\s-]*quality[\s-]*assurance[\s-]*report', re.I), 'Annual Quality Assurance Report'),
+    (re.compile(r'\bIIQA\b|institutional[\s-]*information[\s-]*for[\s-]*quality[\s-]*assessment', re.I),
+     'Institutional Information for Quality Assessment'),
+)
+#: Acronyms spelt out in a document's name.
+SPELT_OUT = {'BOS': 'Board of Studies', 'BoS': 'Board of Studies'}
+#: Words that say nothing about the document.
+FILLER_WORDS = re.compile(r'\b(?:latest|updated|copy\s+of)\b\s*', re.I)
+PART = re.compile(r'\b(?:part|volume|vol\.?|section)\s*[\w.]+', re.I)
+YEAR = re.compile(r'\b(?:19|20)\d{2}(?:\s*[-\u2013/]\s*(?:19|20)?\d{2})?\b')
+
+
+def _tidy_name(name):
+    """The generic part of the naming rule: "&" as "and", filler words out, an acronym dropped where its own expansion
+    follows it ("AQAR Annual Quality ..."), and the acronyms in SPELT_OUT written out."""
+    name = re.sub(r'\s*&\s*', ' and ', name)
+    name = FILLER_WORDS.sub('', name)
+    words = name.split(' ')
+    kept = []
+    for i, word in enumerate(words):
+        if len(word) >= 2 and word.isalpha() and word.isupper():
+            initials = ''.join(w[0] for w in re.split(r'[\s-]+', ' '.join(words[i + 1:])) if w)
+            if initials.upper().startswith(word):
+                continue
+        kept.append(SPELT_OUT.get(word, word))
+    name = re.sub(r'\s+', ' ', ' '.join(kept)).strip()
+    return name[:1].upper() + name[1:]
+
+
+def _readable(filename, standard=True):
+    """(name, group) for an uploaded file, by the naming rule (1 Dec 2026). Colleges upload files under a group
+    ("criteria 3 - 3.2.1.pdf"): the name keeps both ("Criteria 3 (3.2.1)"), the group lets several files be named
+    together ("the Criteria 3 files"); an item that is only a raw file name ("AICTE-Engineering-Approvals-Upto-2026")
+    is left out. The standard accreditation documents get their proper names (STANDARD_DOCUMENTS)."""
     stem = re.sub(r'\.[A-Za-z0-9]{2,5}$', '', filename or '').replace('_', ' ')
     stem = re.sub(r'\s*\(\d+\)$', '', re.sub(r'\s+', ' ', stem)).strip()
     if not stem:
         return 'an uploaded document', None
+    for pattern, proper in STANDARD_DOCUMENTS if standard else ():
+        if pattern.search(stem):
+            extra = [m.group(0) for m in (YEAR.search(stem), PART.search(stem)) if m]
+            return ' '.join([proper] + [x[:1].upper() + x[1:] for x in extra]), None
     group, _, item = stem.partition(' - ')
-    group = group[:1].upper() + group[1:]
+    group = _tidy_name(group)
+    item = item.strip()
+    if item and ' ' not in item and len(item) > 15:   # a raw file name, not a code like "3.2.1" or "b"
+        item = ''
     if item:
-        return f'{group} ({item.strip()})', group
-    return group, None
+        return f'{group} ({_tidy_name(item) if " " in item else item})', group
+    return group, (group if stem.partition(' - ')[2] else None)
 
 
 def document_names(manifest):
-    """{document id: readable name} from the run's manifest (_readable)."""
-    return {str(entry['document_id']): _readable(entry.get('filename'))[0] for entry in manifest or []}
+    """{document id: readable name} from the run's manifest, by the naming rule (_readable). Two files the rule would
+    give one name (two files both read as the Self-Study Report) keep their own tidied file names instead, so a
+    citation never points at two documents."""
+    entries = [(str(entry['document_id']), entry.get('filename')) for entry in manifest or []]
+    names = {doc: _readable(filename)[0] for doc, filename in entries}
+    counts = {}
+    for name in names.values():
+        counts[name] = counts.get(name, 0) + 1
+    for doc, filename in entries:
+        if counts[names[doc]] > 1:
+            names[doc] = _readable(filename, standard=False)[0]
+    return names
 
 
 def document_groups(manifest):

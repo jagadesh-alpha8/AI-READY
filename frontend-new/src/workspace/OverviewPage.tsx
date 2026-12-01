@@ -11,6 +11,7 @@ import { ActionCard, AreaBars, FocusCards, LevelLadder, LevelRing, NextLevel, St
 import { NoResult } from './NoResult';
 import { useResultView } from './useResult';
 import { ChartV5, HowToRead, NextLevelV5, ResultV5, WhereToStartV5 } from './V5';
+import { FindingsV6, PathV6, PillarChartV6, ScaleV6, TitleV6 } from './V6';
 import { useAccess } from '../hooks/useAccess';
 import { downloadCapabilityReport, getReportReadiness } from '../services/capability';
 import type { ReportReadiness, ScreenView } from '../types/capability';
@@ -157,6 +158,24 @@ function OverviewV5({ v, sprint, runId, final, closed, left }: {
 }) {
   // "Step 4 of 5" in the next-step box says the same as the progress bar above (merged design, 27 Nov).
   const journey = useJourney(sprint);
+  // The v6 layout (approved 1 Dec 2026), when the result carries it: the reports' first page, on the screen.
+  if (v.cards.some((c) => c.number)) {
+    return (
+      <div className="v5">
+        {/* The one next step leads, full width, so the rating's scale has the page's width (v6, 1 Dec 2026). */}
+        <NextStepBox v={v} sprintId={sprint.id} runId={runId} final={final} closed={closed} left={left} step={journey.stepNumber} />
+        <div className="v6-page">
+          <TitleV6 v={v} kicker={final ? 'Final result' : 'Stage 1 result · from the documents'} />
+          <ScaleV6 v={v} />
+          <FindingsV6 v={v} />
+          <p className="muted v6-docs">Read from the {v.documents.toLocaleString('en-IN')} documents{v.pages ? ` (${v.pages.toLocaleString('en-IN')} pages)` : ''} you sent, against {v.requirements} practices in nine pillars. A practice counts only where a document shows it.</p>
+        </div>
+        <div className="v6-page"><PillarChartV6 v={v} /></div>
+        {v.level.next && v.executive?.priorities.length ? <div className="v6-page"><PathV6 v={v} /></div> : <NextLevelV5 v={v} />}
+        <ReportsStrip sprintId={sprint.id} runId={runId} final={final} />
+      </div>
+    );
+  }
   return (
     <div className="v5">
       <HowToRead v={v} />
@@ -229,7 +248,7 @@ function NextStepBox({ v, sprintId, runId, final, closed, left, step }: {
         <h2>Take the result to your board.</h2>
         {open ? (
           <>
-            <p>The leadership report is six pages. The detailed report lists every practice, with the page it was found on.</p>
+            <p>The leadership report is the short version for the board. The detailed report lists every practice, with the page it was found on.</p>
             <div className="row">
               <button className="btn-ol" disabled={busy} onClick={() => void get('summary')}>Download the leadership report</button>
               <button className="lnk" disabled={busy} onClick={() => void get('detailed')}>Download the detailed report</button>

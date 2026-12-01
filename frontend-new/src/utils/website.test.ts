@@ -19,7 +19,7 @@ test('every page belongs to one section of the merged website design', () => {
 
 test('a college sees no staff tabs, no hidden tabs, and Results has no Summary', () => {
   for (const s of SECTIONS) for (const t of visibleTabs(s, false)) assert.ok(!t.staff && !t.hidden, `${s.key}: ${t.page}`);
-  assert.deepEqual(visibleTabs(sectionOf('areas'), false).map((t) => t.label), ['Readiness areas', 'Reports']);
+  assert.deepEqual(visibleTabs(sectionOf('areas'), false).map((t) => t.label), ['Pillars', 'Reports']);
   assert.deepEqual(visibleTabs(sectionOf('questionnaire'), false).map((t) => t.label), ['Follow-up questions', 'Your answers']);
   assert.deepEqual(visibleTabs(sectionOf('actions'), false).map((t) => t.label), ['Steps', 'Choose a pace', 'Check your own plan']);
   assert.ok(visibleTabs(sectionOf('questionnaire'), true).some((t) => t.page === 'assessment'));
@@ -43,8 +43,8 @@ test('the progress bar follows the assessment', () => {
 
 test('a topic is counted in words, never as dots', () => {
   const p = (status: 'shown' | 'partly' | 'missing') => ({ status });
-  assert.equal(countsInWords([p('shown'), p('partly'), p('partly'), p('missing')]), '1 in place, 2 partly, 1 not found');
-  assert.equal(countsInWords([p('missing'), p('missing')]), '2 not found');
+  assert.equal(countsInWords([p('shown'), p('partly'), p('partly'), p('missing')]), '1 evidenced, 2 partly evidenced, 1 not evidenced');
+  assert.equal(countsInWords([p('missing'), p('missing')]), '2 not evidenced');
 });
 
 test('the follow-up list marks where answers stop adding much', () => {

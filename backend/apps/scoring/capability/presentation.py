@@ -40,6 +40,11 @@ def _version_number(methodology):
 NUMBER_WORDS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine']
 
 
+def _priorities_lead(n):
+    """"Three priorities stand", "One priority stands": the opening of the priorities title (glossary priorities_title)."""
+    return f"{NUMBER_WORDS[n]} priorit{'y stands' if n == 1 else 'ies stand'}"
+
+
 def tier_spread_title(areas):
     """Exhibit 1's action title: how the nine pillars fall across the rating tiers, highest tier first
     ("Of the nine pillars, three are rated Getting there and six Starting out")."""
@@ -596,7 +601,9 @@ def build(payload, sentences=None):
     final = stage.get('stage') == 'final'
     score = next((float(result[k]) for k in ('score', 'exact_score', 'lower') if result.get(k) is not None), 0.0)
     records = {r['condition_id']: record_whole(r, sentences) for r in assessment['records']}
-    pages = {str(p['page_id']): f"{doc_label(d['filename'])}, page {p.get('number', '?')}"
+    from .explanations import document_names
+    named = document_names(payload.get('source_manifest'))   # the naming rule, with clashes resolved per run
+    pages = {str(p['page_id']): f"{named.get(str(d.get('document_id')), doc_label(d['filename']))}, page {p.get('number', '?')}"
              for d in payload.get('source_manifest') or [] for p in d.get('pages', [])}
     plan = (payload.get('deterministic_plan') or {}).get('priority_plan') or {}
     foundation = (payload.get('deterministic_plan') or {}).get('foundation_plan') or {}
@@ -817,6 +824,8 @@ def build(payload, sentences=None):
             'standard_version': _version_number(result.get('methodology')),
             'tier_marks': [i <= min(4, whole(score) // 20) for i in range(5)],
             'priority_count_word': NUMBER_WORDS[len(first)].lower(),
+            # The priorities title's opening, by how many priorities the summary gave (up to three).
+            'priorities_lead': _priorities_lead(len((executive or {}).get('priorities') or [])),
             'dims_note': dimensions_note(in_order),
             # "the University" in the reports' fixed text (mock v6); "the institution" stays lower case.
             'word_title': word.capitalize() if word in ('university', 'college') else word,
@@ -843,14 +852,18 @@ def for_screens(view):
         return None if not s else {k: s[k] for k in ('title', 'kind', 'builds_on', 'lead', 'done_when_text', 'start',
                                                     'written', 'first_step')}
     cards = []
-    for a in view['cards']:
+    # The v6 layout (1 Dec 2026): the pillars in rubric order, numbered 1 to 9, as in the reports.
+    for a in view.get('pillars') or view['cards']:
         cards.append({
-            'code': a['code'], 'name': a['name'], 'definition': a['definition'], 'score': a['score'],
+            'code': a['code'], 'number': a.get('number', 0), 'in_place': a['in_place'], 'partly': a['partly'],
+            'not_evidenced': a.get('not_evidenced', 0), 'requirements': a['requirements'],
+            'name': a['name'], 'definition': a['definition'], 'score': a['score'],
             'level': a['level']['name'], 'level_index': a['level_index'], 'to_confirm': a['to_confirm'],
             'card': a['card'], 'step': step(a.get('step')),
             # A topic's one-line definition and its verdict (or plain line), for the website's topic rows and
             # drawer (merged website design, 27 Nov), as the detailed report prints them.
-            'topics': [{'code': t['code'], 'name': t['name'], 'score': t['score'], 'marks': t['marks'],
+            'topics': [{'code': t['code'], 'number': t.get('number', ''), 'name': t['name'], 'score': t['score'],
+                        'marks': t['marks'],
                         'definition': t.get('definition', ''), 'verdict': t.get('verdict', ''), 'line': t.get('line', ''),
                         # The website cites documents as the detailed report does (26 Nov); the passage itself stays
                         # one click away (quote), for a college that wants to check a finding.
@@ -867,11 +880,18 @@ def for_screens(view):
         'basics': view['basics'], 'documents': view['documents'], 'pages': view.get('pages', 0),
         'requirements': view['requirements'],
         'institution_word': view['institution_word'], 'cards': cards,
+        'title': view.get('title', ''), 'tier_spread': view.get('tier_spread', ''),
+        'word_title': view.get('word_title', view['institution_word']),
+        'priorities_lead': view.get('priorities_lead', ''),
+        'standard_version': view.get('standard_version', ''),
         'executive': None if not view.get('executive') else {
             **{k: view['executive'][k] for k in ('governing', 'findings', 'next_tier', 'next_from', 'basics_whole')},
+            'finding_refs': view['executive'].get('finding_refs') or [],
             'priorities': [{'text': p['text'], 'pillars': p['pillars'], 'area': p['area'], 'area_code': p['area_code'],
-                            'step': step(p['step'])} for p in view['executive']['priorities']]},
+                            'number': p.get('number', 0), 'step': step(p['step'])}
+                           for p in view['executive']['priorities']]},
         'start_here': [{'area': a['area'], 'area_code': a['area_code'], **step(a['view'])} for a in view['start_here']],
-        'steps': [{'area': a['area'], 'area_code': a['area_code'], 'area_score': a['area_score'], **step(a['view'])}
-                  for a in view['actions']],
+        'steps': [{'area': a['area'], 'area_code': a['area_code'], 'area_score': a['area_score'],
+                   'number': view.get('pillar_numbers', {}).get(a['area_code'], 0), **step(a['view'])}
+                  for a in view.get('actions_in_order') or view['actions']],
     }

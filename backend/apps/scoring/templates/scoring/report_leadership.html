@@ -29,7 +29,7 @@
 </section>
 
 <section class="pb y"><div class="kicker">Executive summary</div>
-{% if v.executive and v.executive.priorities and v.level.next %}<h1 class="title n">{% term "priorities_title" word=v.word_title %}</h1>
+{% if v.executive and v.executive.priorities and v.level.next %}<h1 class="title n">{% term "priorities_title" count=v.priorities_lead word=v.word_title %}</h1>
 <p class="lede">The next rating tier is {{ v.level.next }}, which begins at {{ v.executive.next_from }} out of 100. Each priority groups foundational practices that are not yet evidenced. The step beside it is where to begin.</p>
 <div class="sec"><div class="ex-h"><span class="no">Exhibit 2</span><span class="t">{% term "path_to_next" %}, and the immediate next step on each priority</span></div>
 <div class="prio"><div class="prow head"><div style="flex:0 0 7mm"></div><div style="flex:0 0 78mm">Priority</div><div style="flex:1">Immediate next step</div></div>
