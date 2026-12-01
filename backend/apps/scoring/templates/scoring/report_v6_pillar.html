@@ -1,0 +1,12 @@
+{% load report_tags %}{% comment %} One pillar (mock v6): number, name and definition, its practices at a glance, score and rating tier, the
+   pillar's conclusion, verdict, strengths beside gaps, and the recommended next step as a paragraph. {% endcomment %}
+<div class="pillar{% if first %} first{% endif %}" id="pillar-{{ a.number }}"><div class="gut">{{ a.number }}</div><div class="body">
+<div class="phead"><div><div class="nm">{{ a.name }}</div><div class="df">{{ a.definition }}</div>
+<div class="profile"><div class="ticks">{% for t in a.strip %}<i class="{{ t }}"></i>{% endfor %}</div><span>Of {{ a.requirements }} practices: {{ a.in_place }} evidenced, {{ a.partly }} partly evidenced, {{ a.not_evidenced }} not evidenced</span></div></div>
+<div class="rt"><div class="sc">{{ a.score|whole }}{% if v.stage1 and a.to_confirm %}<small>up to {{ a.to_confirm|whole }} more at follow-up</small>{% else %}<small>out of 100</small>{% endif %}</div>
+<div class="tn"><span class="steps5">{% for on in a.tier_marks %}<i class="{% if on %}on{% endif %}"></i>{% endfor %}</span><span>{{ a.level.name }}</span></div></div></div>
+{% if a.card.lead %}<div class="hl">{{ a.card.lead }}</div>{% endif %}{% if a.card.verdict %}<p class="vd">{{ a.card.verdict }}</p>{% endif %}
+{% if not detailed %}<div class="sg"><div><div class="kicker">{{ a.card.strengths_title }}</div>{% if a.card.strengths %}<ul>{% for x in a.card.strengths %}<li>{{ x.text }}{% if x.source %} <cite>{{ x.source }}</cite>{% endif %}</li>{% endfor %}</ul>{% else %}<p class="small">{{ nothing_yet }}.</p>{% endif %}</div>
+<div><div class="kicker">{% term "gaps" %}</div>{% if a.card.gaps %}<ul>{% for g in a.card.gaps %}<li>{{ g }}</li>{% endfor %}</ul>{% else %}<p class="small">Every practice in this pillar is evidenced.</p>{% endif %}</div></div>{% endif %}
+{% if a.step %}<div class="rec"><div class="kicker g">{% term "recommended_step" %}</div><p><b>{{ a.step.title|capfirst }}{% if a.step.title|slice:"-1:" != "." %}.{% endif %}</b>{% if a.step.builds_on and not a.step.start %} This builds on {{ a.step.builds_on }}.{% endif %}{% if a.step.lead %} <em>Lead:</em> {{ a.step.lead }}.{% endif %}{% if a.step.done_when_text %} <em>Complete when</em> {{ a.step.done_when_text|lowerfirst }}{% if a.step.done_when_text|slice:"-1:" != "." %}.{% endif %}{% endif %}</p></div>{% endif %}
+</div></div>

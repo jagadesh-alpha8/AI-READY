@@ -1,60 +1,60 @@
 {
- "version": "glossary-1",
- "note": "The one place for the names and terms a reader sees: pillars, dimensions, rating tiers, status words and the labels the reports and the website share. The back end reads this file (capability/glossary.py); the front end reads a copy (frontend-new/src/generated/glossary.json, made by scripts/sync_glossary.py and checked equal by apps/scoring/test_glossary.py). Change it here, run the script, and both ends change together. glossary-1 holds the wording as it stood on 30 Nov 2026, before the consulting-standard rework.",
+ "version": "glossary-2",
+ "note": "The one place for the names and terms a reader sees: pillars, dimensions, rating tiers, status words and the labels the reports and the website share. The back end reads this file (capability/glossary.py); the front end reads a copy (frontend-new/src/generated/glossary.json, made by scripts/sync_glossary.py and checked equal by apps/scoring/test_glossary.py). Change it here, run the script, and both ends change together. glossary-1 holds the wording as it stood on 30 Nov 2026, before the consulting-standard rework. glossary-2 (1 Dec 2026): pillar names with \"AI\" and numbered 1 to 9; status words Evidenced / Partly evidenced / Not evidenced; \"rating tier\" for level; labels for the v6 report layout.",
  "pillars": [
   {
    "code": "AIQIF-C1",
    "number": 1,
-   "name": "Leadership and investment",
-   "definition": "A plan, a budget and a named lead for AI"
+   "name": "AI Leadership and Investment",
+   "definition": "AI strategy, investment and accountable leadership"
   },
   {
    "code": "AIQIF-C2",
    "number": 2,
-   "name": "Responsible and safe AI",
-   "definition": "Rules for using AI fairly and safely"
+   "name": "Responsible and Safe AI",
+   "definition": "Policies, controls and oversight for the ethical and safe use of AI"
   },
   {
    "code": "AIQIF-C3",
    "number": 3,
-   "name": "Curriculum and teaching",
-   "definition": "AI in what is taught and how it is taught"
+   "name": "AI in Curriculum and Teaching",
+   "definition": "AI in curricula, teaching methods and assessment"
   },
   {
    "code": "AIQIF-C4",
    "number": 4,
-   "name": "Faculty and staff",
-   "definition": "Training teachers and staff in AI, and checking it"
+   "name": "AI Capability of Faculty and Staff",
+   "definition": "AI training and assessed capability of faculty and staff"
   },
   {
    "code": "AIQIF-C5",
    "number": 5,
-   "name": "Student skills and careers",
-   "definition": "AI skills for students, and a route to jobs"
+   "name": "Student AI Skills and Careers",
+   "definition": "Student AI skills and career pathways"
   },
   {
    "code": "AIQIF-C6",
    "number": 6,
-   "name": "Technology and data",
-   "definition": "The computing, data and security AI depends on"
+   "name": "AI Technology and Data",
+   "definition": "Infrastructure, data governance and cybersecurity for AI"
   },
   {
    "code": "AIQIF-C7",
    "number": 7,
-   "name": "Research and innovation",
-   "definition": "AI in research, innovation, patents and start-ups"
+   "name": "AI Research and Innovation",
+   "definition": "AI research, innovation and entrepreneurship"
   },
   {
    "code": "AIQIF-C8",
    "number": 8,
-   "name": "Services and partnerships",
-   "definition": "AI in services, and work with industry partners"
+   "name": "AI in Services and Partnerships",
+   "definition": "AI in institutional services and external partnerships"
   },
   {
    "code": "AIQIF-C9",
    "number": 9,
-   "name": "Measurement and improvement",
-   "definition": "Measuring results and acting on them"
+   "name": "AI Measurement and Improvement",
+   "definition": "Measurement of AI outcomes and continuous improvement"
   }
  ],
  "dimensions": [
@@ -244,25 +244,25 @@
    "name": "Starting out",
    "from": 0,
    "stars": 1,
-   "meaning": "A few AI practices are in place. Most areas have yet to start."
+   "meaning": "A few AI practices are in place. Most pillars have yet to start."
   },
   {
    "name": "Getting there",
    "from": 20,
    "stars": 2,
-   "meaning": "Foundations are in place in some areas. AI is not yet part of everyday teaching and operations."
+   "meaning": "Foundations are in place in some pillars. AI is not yet part of everyday teaching and operations."
   },
   {
    "name": "Prepared",
    "from": 40,
    "stars": 3,
-   "meaning": "Foundations are in place in most areas, and AI is in use in several of them."
+   "meaning": "Foundations are in place in most pillars, and AI is in use in several of them."
   },
   {
    "name": "Advanced",
    "from": 60,
    "stars": 4,
-   "meaning": "AI is in regular use across most areas, with results being reviewed."
+   "meaning": "AI is in regular use across most pillars, with results being reviewed."
   },
   {
    "name": "Leading",
@@ -272,24 +272,29 @@
   }
  ],
  "status": {
-  "shown": "In place",
-  "partly": "Partly in place",
-  "missing": "Not found",
-  "missing_long": "Not found in your documents",
+  "shown": "Evidenced",
+  "partly": "Partly evidenced",
+  "missing": "Not evidenced",
+  "missing_long": "Not evidenced in the documents reviewed",
   "not_started": "Not started"
  },
  "labels": {
-  "how_to_read": "How to read this report",
-  "where_to_start": "Where to start",
-  "where_to_start_note": "The first step in each of your three weakest areas.",
-  "path_to_next": "What gets you to {tier}",
-  "points_to_next": "{points} points to the next level: {tier}",
-  "close_to_next": "Close to the next level: {tier}",
-  "strengths": "What you do well",
-  "strengths_weak": "The closest things you have",
-  "gaps": "What’s missing",
+  "how_to_read": "Basis of assessment",
+  "where_to_start": "Immediate next steps",
+  "where_to_start_note": "The first step on each of the three priorities.",
+  "path_to_next": "Path to the next rating tier",
+  "points_to_next": "{points} points to the next rating tier: {tier}",
+  "close_to_next": "Close to the next rating tier: {tier}",
+  "strengths": "Strengths",
+  "strengths_weak": "Existing foundations",
+  "gaps": "Gaps",
   "key_findings": "Key findings",
-  "next_tier_line": "The next level is {tier}, from {start} out of 100. What stands between the {word} and it:",
-  "foundations_line": "Putting the foundational practices in place in every area would bring the {word} to about {score} out of 100."
+  "next_tier_line": "The next rating tier is {tier}, which begins at {start} out of 100. What stands between the {word} and it:",
+  "foundations_line": "Putting the foundational practices in place in every pillar would bring the {word} to about {score} out of 100.",
+  "recommended_step": "Recommended next step",
+  "approach": "Approach and limitations",
+  "priorities_title": "Three priorities stand between the {word} and the next rating tier",
+  "other_steps": "Recommended next step in the other pillars",
+  "next_stage": "Next stage of this assessment"
  }
 }

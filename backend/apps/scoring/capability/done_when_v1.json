@@ -4,7 +4,7 @@
  "note": "One plain rewrite per requirement, shown after \"Done when:\". Each was checked against its requirement (same requirement, not weaker, not stricter, nothing dropped), then re-checked by a separate reviewer (24 Nov 2026). sentence_hash is the first 16 hex digits of the SHA-256 of the requirement sentence it rewrites: when the rubric changes that sentence, the line is not used until it is rewritten and checked again.",
  "conditions": {
   "AIQIF-C1.1.F1": {
-   "done_when": "an approved plan for your institution names a digital or AI priority.",
+   "done_when": "an approved plan for the institution names a digital or AI priority.",
    "sentence_hash": "76e42c3b828b0b48"
   },
   "AIQIF-C1.1.F2": {
@@ -12,15 +12,15 @@
    "sentence_hash": "081312b2b7fa1eff"
   },
   "AIQIF-C1.1.A1": {
-   "done_when": "records show an AI initiative actually running in a named area of your institution's work.",
+   "done_when": "records show an AI initiative actually running in a named area of the institution's work.",
    "sentence_hash": "ed096835c292afff"
   },
   "AIQIF-C1.1.A2": {
-   "done_when": "a review of your set of initiatives records a decision about an AI initiative.",
+   "done_when": "a review of the institution's set of initiatives records a decision about an AI initiative.",
    "sentence_hash": "0fabed4d98d2de88"
   },
   "AIQIF-C1.1.O1": {
-   "done_when": "a completed review of your set of initiatives compares a measured result with the objective stated for it.",
+   "done_when": "a completed review of the institution's set of initiatives compares a measured result with the objective stated for it.",
    "sentence_hash": "a87daa266f6e0d58"
   },
   "AIQIF-C1.1.O2": {
@@ -28,7 +28,7 @@
    "sentence_hash": "d4f31a9aeb286c50"
   },
   "AIQIF-C1.2.F1": {
-   "done_when": "a named body in your institution has authority over the relevant digital or AI decisions.",
+   "done_when": "a named body in the institution has authority over the relevant digital or AI decisions.",
    "sentence_hash": "a78a6f8666423e40"
   },
   "AIQIF-C1.2.F2": {
@@ -100,7 +100,7 @@
    "sentence_hash": "ba8c61e28c7540c1"
   },
   "AIQIF-C2.1.F1": {
-   "done_when": "guidance in force at your institution deals with AI use explicitly.",
+   "done_when": "guidance in force at the institution deals with AI use explicitly.",
    "sentence_hash": "e6666ab1ad84620a"
   },
   "AIQIF-C2.1.F2": {
@@ -124,7 +124,7 @@
    "sentence_hash": "acef8464df1d5c7c"
   },
   "AIQIF-C2.2.F1": {
-   "done_when": "a person or office is made responsible for personal or sensitive data your institution holds.",
+   "done_when": "a person or office is made responsible for personal or sensitive data the institution holds.",
    "sentence_hash": "51664b5781ca18a4"
   },
   "AIQIF-C2.2.F2": {
@@ -148,7 +148,7 @@
    "sentence_hash": "e711ce390146ea7f"
   },
   "AIQIF-C2.3.F1": {
-   "done_when": "a list names the AI services in use in the part of your institution being assessed.",
+   "done_when": "a list names the AI services in use in the part of the institution being assessed.",
    "sentence_hash": "9dd7727009ffb4a7"
   },
   "AIQIF-C2.3.F2": {
@@ -508,7 +508,7 @@
    "sentence_hash": "059371c854681d03"
   },
   "AIQIF-C6.2.F1": {
-   "done_when": "a register lists the relevant datasets or systems your institution holds.",
+   "done_when": "a register lists the relevant datasets or systems the institution holds.",
    "sentence_hash": "395ed38ac808fccd"
   },
   "AIQIF-C6.2.F2": {
@@ -604,7 +604,7 @@
    "sentence_hash": "99de41f5b9a8099b"
   },
   "AIQIF-C7.2.F1": {
-   "done_when": "an AI centre, or an innovation function spread across your institution, has a set remit.",
+   "done_when": "an AI centre, or an innovation function spread across the institution, has a set remit.",
    "sentence_hash": "5aa0810c7f28704c"
   },
   "AIQIF-C7.2.F2": {
@@ -676,7 +676,7 @@
    "sentence_hash": "42784fe2b1097426"
   },
   "AIQIF-C8.1.F1": {
-   "done_when": "a digital service your institution runs has a set purpose.",
+   "done_when": "a digital service the institution runs has a set purpose.",
    "sentence_hash": "c7c3d93d20711567"
   },
   "AIQIF-C8.1.F2": {
@@ -684,7 +684,7 @@
    "sentence_hash": "7c93bcbb8dc85cbc"
   },
   "AIQIF-C8.1.A1": {
-   "done_when": "operating records show AI being used repeatedly in a named service of your institution.",
+   "done_when": "operating records show AI being used repeatedly in a named service of the institution.",
    "sentence_hash": "d5fdf0c63e082532"
   },
   "AIQIF-C8.1.A2": {
@@ -772,7 +772,7 @@
    "sentence_hash": "b567273d88606a80"
   },
   "AIQIF-C9.1.F1": {
-   "done_when": "a review process run by your institution uses set indicators.",
+   "done_when": "a review process run by the institution uses set indicators.",
    "sentence_hash": "b64df94cc96e28fc"
   },
   "AIQIF-C9.1.F2": {
@@ -844,7 +844,7 @@
    "sentence_hash": "624c673e5298caa9"
   },
   "AIQIF-C9.4.F1": {
-   "done_when": "a process for gathering feedback covers a digital or learning initiative of your institution.",
+   "done_when": "a process for gathering feedback covers a digital or learning initiative of the institution.",
    "sentence_hash": "a11c84b69c354527"
   },
   "AIQIF-C9.4.F2": {

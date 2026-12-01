@@ -375,7 +375,7 @@ class NextStepsFlowTests(APITestCase):
         html = self.client.get(f'{self.base}/{run.pk}/report', {'file': 'html', 'audience': 'summary'})
         # The v5 card prints the step's title, what it builds on, who leads it and when it is done.
         self.assertIn('to put this in place', html.content.decode())
-        self.assertIn('<dt>Done when</dt>', html.content.decode())
+        self.assertIn('<em>Complete when</em>', html.content.decode())
         self.assertEqual(CapabilityNextSteps.objects.filter(run=run).count(), 1)
         self.assertEqual(SecondLayerJob.objects.filter(run=run, operation='next_steps').count(), 1)
 

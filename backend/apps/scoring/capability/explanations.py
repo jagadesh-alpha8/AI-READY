@@ -30,7 +30,7 @@ import re
 
 from .house_style import add_notes, style_notes, vocabulary_problems
 
-VERSION = 'explanations-0.9'
+VERSION = 'explanations-0.10'   # 1 Dec 2026: the new pillar names (glossary-2) are in the writers' input
 #: 0.8 (30 Nov 2026): the executive summary (executive.py), written after the nine cards: page 1's argument.
 #: 0.7 (30 Nov 2026): the house style (house_style.py): third person, the practice's label and standard in the input,
 #: conclusion first, "evidenced" words; the pillar card written in its own call from the finished findings (it was one
@@ -515,6 +515,7 @@ def validate_rows(area, output):
     passed; errors: one line per problem, phrased for the retry."""
     errors, passed = [], {'area': None, 'indicators': {}, 'requirements': {}}
     given = {r['condition_id']: r for i in area['indicators'] for r in i['requirements']}
+    indicator_of = {r['condition_id']: i for i in area['indicators'] for r in i['requirements']}
     seen = {}
     for item in (output or {}).get('requirements') or []:
         cid = item.get('condition_id')
@@ -553,10 +554,11 @@ def validate_rows(area, output):
         processing = requirement['result'] == NOT_JUDGED
         if full and (entry['looked'] or entry['next_step']):
             entry['looked'] = entry['next_step'] = ''   # 0.9: repaired, as found above
-        if not full and not processing and not entry['next_step']:
-            problems.append(f'{cid}: next_step is empty, but something is not shown.')
-        if not full and not processing and not entry['looked'] and not lowered:
-            problems.append(f'{cid}: looked is empty, but something is not shown.')
+        if not full and not processing and (not entry['next_step'] or not entry['looked'] and not lowered):
+            # 0.10: filled from the checked plain text rather than losing the model's finding (C9.3.F1, run 4).
+            plain = fallback_requirement(requirement, indicator_of[cid])
+            entry['next_step'] = entry['next_step'] or plain['next_step']
+            entry['looked'] = entry['looked'] or ('' if lowered else plain['looked'])
         scope = _scope([requirement])
         _with_documents(scope, area)
         _check(cid, entry, scope, problems)
@@ -877,6 +879,7 @@ def _explain_area(area, target, model, take_call, skip_error=None):
     passed, errors, calls = _ask(model, rows_prompt(word), json.dumps(payload, ensure_ascii=False),
                                  schema(ids, codes), 'score_explanations', take_call, skip_error, check_rows)
     passed = passed or {'area': None, 'indicators': {}, 'requirements': {}}
+    written_rows = bool(passed['requirements'] or passed['indicators'])   # before any fallback is filled in
     fallbacks = []
     for indicator in payload['indicators']:
         for requirement in indicator['requirements']:
@@ -887,8 +890,13 @@ def _explain_area(area, target, model, take_call, skip_error=None):
         if indicator['code'] not in passed['indicators']:
             passed['indicators'][indicator['code']] = fallback_summary(indicator['requirements'], indicator['name'])
             fallbacks.append(indicator['code'])
+    # 0.10 (run 4 on live, 1 Dec 2026): the card is written whether or not the pillar's own four-field summary passed.
+    # The card reads the findings, not that summary, and the v6 reports print the card; C9 fell back only because its
+    # summary named two numbers. A summary that failed is replaced by the plain one beneath the card.
+    summary = passed['area'] or {k: v for k, v in fallback_summary(
+        [r for i in payload['indicators'] for r in i['requirements']], payload['name']).items() if k != 'fallback'}
     card = None
-    if passed['area']:   # the card is written from findings that passed; a pillar on fallback text gets none
+    if written_rows:   # a pillar whose findings all failed (a failed request) gets no card: nothing to write from
 
         def check(response, best):
             checked, problems = check_card(payload, response)
@@ -899,8 +907,8 @@ def _explain_area(area, target, model, take_call, skip_error=None):
                                              card_schema(), 'score_explanations_card', take_call, skip_error, check)
         calls += card_calls
         errors += [f'card: {e}' for e in card_errors] if card is None else []
-    if passed['area'] and card is not None:
-        passed['area'] = {**passed['area'], **card}
+    if card is not None:
+        passed['area'] = {**summary, **card}
     else:
         passed['area'] = fallback_summary([r for i in payload['indicators'] for r in i['requirements']],
                                           payload['name'])
