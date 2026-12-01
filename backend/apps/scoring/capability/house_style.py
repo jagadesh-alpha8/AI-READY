@@ -64,7 +64,9 @@ writing leans on (leverage, holistic, robust, ecosystem, journey, going forward,
 softening the sentence with "appears", "seems", "may" or "likely"; an occasional qualifier is fine where the \
 documents themselves are uncertain.
 - It introduces an abbreviation once: the full name with the short form in brackets on first use, the short form \
-after ("Internal Quality Assurance Cell (IQAC)"), unless the documents only ever use the short form.
+after ("Internal Quality Assurance Cell (IQAC)"). Where the documents only ever use the short form, it \
+spells it out only when sure of the full name, as for a national body ("National Association of Software and \
+Service Companies (NASSCOM)"); a college's own committee or centre it leaves in the short form rather than guess.
 
 Where the institution's own documents use a word in another sense ("credit course", "focus areas", "stakeholder \
 feedback", "Best Practices"), use it as the documents do, as their name for their own thing.

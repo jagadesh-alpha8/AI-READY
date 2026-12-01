@@ -39,7 +39,10 @@ instance, the whole institution from one department or programme, a policy "in f
 "systematic" or "fully" for a practice that is only partly evidenced, a result or effect the evidence does not \
 report.
 - unsupported: the evidence does not show what it says: a name, office, system, document, partner, number or event \
-that is in none of the evidence, or a claim the quotations do not make.
+that is in none of the evidence, or a claim the quotations do not make. A full name written out for an \
+abbreviation the evidence uses ("National Association of Software and Service Companies (NASSCOM)") is supported \
+when it is that body's real full name; unsupported when it is wrong, or when the abbreviation is the institution's \
+own committee, centre or unit and the evidence never gives its full name.
 - judgement: a conclusion drawn across several pieces of evidence (a pillar's headline, a comparison between \
 pillars). Label it judgement when the results support it; overstated or unsupported when they contradict it.
 
