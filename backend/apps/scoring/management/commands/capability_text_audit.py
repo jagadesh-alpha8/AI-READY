@@ -32,14 +32,6 @@ from django.core.management.base import BaseCommand, CommandError
 
 from apps.scoring.models import CapabilityRun
 
-COMMON = {'The', 'This', 'These', 'That', 'Those', 'It', 'Its', 'A', 'An', 'AI', 'In', 'On', 'Of', 'For', 'And', 'But',
-          'No', 'Not', 'Each', 'Every', 'All', 'One', 'Two', 'Three', 'Some', 'Where', 'When', 'With', 'As', 'At', 'By',
-          'To', 'From', 'Extend', 'Establish', 'Confirm', 'Document', 'Put', 'Set', 'Record', 'Name', 'Ask', 'Assign',
-          'Review', 'Define', 'Introduce', 'Add', 'Use', 'Keep', 'Write', 'Make', 'Lead', 'Complete', 'Responsibility',
-          'Reviews', 'Records', 'Evidence', 'Pillar', 'Pillars'}
-STRONG = re.compile(r'\b(?:established|systematic(?:ally)?|regular(?:ly)?|consistent(?:ly)?|comprehensive|robust|'
-                    r'fully|complete(?:ly)?|every|all|institution-wide|across the (?:institution|university|college)|'
-                    r'routinely|embedded|mature)\b', re.I)
 NUMBER = re.compile(r'\b\d[\d,.]*\b')
 
 
@@ -48,24 +40,16 @@ def _norm(text):
 
 
 def flags(text, support, *, partly=False, allowed=''):
-    """The flags for one piece of written text against the text it rests on."""
-    out = []
+    """The flags for one piece of written text against the text it rests on (the writers' own checks,
+    capability/grounding.py, so the audit and the checks agree on what counts as a name)."""
+    from apps.scoring.capability.grounding import names_not_in, strong_words
+    out = [f'NAME "{n}"' for n in names_not_in(text, support, allowed=allowed)]
     base = _norm(support + ' ' + allowed)
-    for sentence in re.split(r'(?<=[.!?:;])\s+', text or ''):
-        words = re.findall(r"\b[A-Z][A-Za-z&'\-]+", sentence)
-        if words and sentence.lstrip('“"(').startswith(words[0]):
-            words = words[1:]
-        for word in words:
-            bare = re.sub(r"['\u2019]s$", "", word)
-            if bare in COMMON or bare.lower() in base:
-                continue
-            out.append(f'NAME "{bare}"')
     for number in NUMBER.findall(text or ''):
         if number.rstrip('.,') not in base:
             out.append(f'NUMBER {number.rstrip(".,")}')
     if partly:
-        out += [f'STRONG "{m.group(0)}"' for m in STRONG.finditer(text or '')
-                if _norm(m.group(0)) not in _norm(support)]
+        out += [f'STRONG "{w}"' for w in strong_words(text, support)]
     return sorted(set(out), key=out.index)
 
 
@@ -149,6 +133,15 @@ class Command(BaseCommand):
                              f'<p>Recommended: {esc(row.get("next_step"))}</p>'
                              + ''.join(f'<q>{esc(q["text"])}</q><small>{esc(q["document"])}</small>' for q in cited)
                              + note(cid, fl) + '</div>')
+            checked = (written.get('verification') or {}).get(code) or []
+            doubts = [r for r in checked if r['label'] in ('overstated', 'unsupported')]
+            if checked:
+                parts.append(f'<div class="row"><b>Verifier</b> ({esc(written.get("verification_mode"))}): '
+                             f'{len(checked)} items read, {len(doubts)} overstated or unsupported.'
+                             + ''.join(f'<p><span class="f">{esc(r["label"])}</span> {esc(r["id"])}: {esc(r["problem"])}'
+                                       f'{" Correction: " + esc(r["correction"]) if r["correction"] else ""}'
+                                       f'{" (applied)" if r.get("applied") else ""}</p>' for r in doubts) + '</div>')
+                found.extend((f'{code} {r["id"]}', f'VERIFIER {r["label"]}') for r in doubts)
             for key in [k for k in steps.get('chosen') or [] if k.startswith(code + '.')]:
                 s = (steps.get('actions') or {}).get(key)
                 if not s:
@@ -188,6 +181,11 @@ class Command(BaseCommand):
                     [(f'Priority {n}', p.get('text')) for n, p in enumerate(executive.get('priorities') or [], 1)]:
                 top.append(f'<div class="row"><b>{label}</b>: {esc(text)}'
                            f'{note(label, flags(text, every_quote, allowed=institution + " Getting there Starting out Prepared Advanced Leading"))}</div>')
+            for r in (written.get('verification') or {}).get('executive') or []:
+                if r['label'] in ('overstated', 'unsupported'):
+                    top.append(f'<p><span class="f">{esc(r["label"])}</span> {esc(r["id"])}: {esc(r["problem"])}'
+                               f'{" Correction: " + esc(r["correction"]) if r["correction"] else ""}</p>')
+                    found.append((r['id'], f'VERIFIER {r["label"]}'))
         else:
             top.append('<p class="m">Not written.</p>')
         counts = {}

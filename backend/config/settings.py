@@ -822,6 +822,11 @@ CAPABILITY_AI_WRITING_EFFORT = os.getenv('CAPABILITY_AI_WRITING_EFFORT', '').str
 # the writer test (30 Nov 2026): the reports are written by ~20 calls a run, against ~100 for judging, and the reader
 # sees only the writing. Needs a price in apps/extraction/pricing like any scoring model.
 CAPABILITY_AI_WRITING_MODEL = os.getenv('CAPABILITY_AI_WRITING_MODEL', '').strip()
+# A second model reads the report text beside its evidence (capability/verify.py, 1 Dec 2026). off: not asked;
+# report (default): labels stored and shown in the audit, nothing changed; repair: overstated and unsupported text
+# corrected or left out, every correction checked like the writer's text. The model runs on the scoring key and host.
+CAPABILITY_TEXT_VERIFY = os.getenv('CAPABILITY_TEXT_VERIFY', 'report').strip().lower()
+CAPABILITY_TEXT_VERIFY_MODEL = os.getenv('CAPABILITY_TEXT_VERIFY_MODEL', 'claude-sonnet-5-5').strip()
 # Prompt ceiling for models priced by prompt length (prompt_ceiling.py): empty = off. Each assessment request is sent
 # with short IDs and, if its estimated prompt is still over the ceiling, rebuilt with a smaller keyword lane. 95000
 # keeps Claude Haiku 5.5 under its 100,000-token price step. Estimated at CAPABILITY_PROMPT_BYTES_PER_TOKEN (2.6 is

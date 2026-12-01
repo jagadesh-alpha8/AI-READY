@@ -60,6 +60,9 @@ Never "owner" or "ownership": readers take "ownership of data" to mean legal own
 - It is plainly written: declarative sentences, one idea each, mostly under 25 words; British spelling (programme, \
 organise, analyse); "use", not "utilise". No praise words, no alarm words, and none of the filler weak business \
 writing leans on (leverage, holistic, robust, ecosystem, journey, going forward, seamless, cutting-edge).
+- It states its conclusions. Where the evidence is partial, it says what is evidenced and what is not, rather than \
+softening the sentence with "appears", "seems", "may" or "likely"; an occasional qualifier is fine where the \
+documents themselves are uncertain.
 - It introduces an abbreviation once: the full name with the short form in brackets on first use, the short form \
 after ("Internal Quality Assurance Cell (IQAC)"), unless the documents only ever use the short form.
 
@@ -154,14 +157,25 @@ def _sentences(text):
     return [s for s in re.split(r'(?<=[.!?])\s+', text.strip()) if s]
 
 
+#: Hedging words (1 Dec 2026). Some are fair; a report that leans on them stops stating its conclusions. Counted per
+#: run, never a reason to reject; a verifier's correction may not use them (verify.py).
+HEDGES = re.compile(r"\b(?:appears? to|appear|seems? to|seem|may|might|possibly|perhaps|likely|arguably|somewhat|"
+                    r"to some extent|it is possible|suggests? that|tends? to)\b", re.I)
+
+
 def style_notes(text, allowed=''):
-    """Counts of style slips in a piece of text: {'long_sentences', 'filler', 'american'}. Never a reason to reject.
-    allowed: the institution's own words (a programme named "AI Program" keeps its spelling)."""
+    """Counts of style slips in a piece of text: {'long_sentences', 'filler', 'american', 'hedges',
+    'unexpanded_abbreviations'}. Never a reason to reject. allowed: the institution's own words (a programme named
+    "AI Program" keeps its spelling)."""
+    from .grounding import unexpanded
     own = (allowed or '').lower()
     american = [w for w in AMERICAN.findall(text) if w.lower() not in _KEEP and w.lower() not in own]
     return {'long_sentences': sum(1 for s in _sentences(text) if len(s.split()) > LONG_SENTENCE),
             'filler': len([w for w in FILLER.findall(text) if w.lower() not in own]),
-            'american': len(american)}
+            'american': len(american),
+            'hedges': len(HEDGES.findall(text)),
+            # Abbreviations the reports cannot spell out (grounding.spell_out knows the common ones).
+            'unexpanded_abbreviations': len(unexpanded(text))}
 
 
 def add_notes(total, notes):
