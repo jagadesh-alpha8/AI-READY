@@ -160,6 +160,8 @@ class ValidationTests(SimpleTestCase):
         output['first_step'] = 'Ask the Department to list each AI-based tool in use.'
         text, problems = self.check(output)
         self.assertEqual(problems, [])
+        # In what the step says exists, the same words must come from the passages.
+        self.assert_rejected(lambda o: o.update(builds_on='the AI-based records of the Department'), 'names "AI-based"')
 
     def test_the_three_kinds(self):
         text, problems = self.check(good())
@@ -295,6 +297,24 @@ class NextStepsFlowTests(APITestCase):
 
     def detail(self, run):
         return self.client.get(f'{self.base}/{run.pk}').data
+
+    def test_the_text_audit_lays_written_text_beside_its_evidence(self):
+        """capability_text_audit (1 Dec 2026): each written sentence beside what it rests on, with flags."""
+        import tempfile
+        from pathlib import Path
+        from django.core.management import call_command
+        run = self.assess()
+        for op in ('next_steps', 'explain'):
+            self.post(f'{self.base}/{run.pk}/second-layer/jobs', {'operation': op, 'options': {}}, key=op, expect=202)
+            self.run_queued()
+        with tempfile.TemporaryDirectory() as out:
+            call_command('capability_text_audit', str(run.pk), '--out', f'{out}/a.html', '--json', f'{out}/a.json',
+                         stdout=io.StringIO())
+            page = Path(out, 'a.html').read_text()
+            listed = json.loads(Path(out, 'a.json').read_text())
+        self.assertIn('Executive summary', page)
+        self.assertIn('<q>', page)   # the evidence is shown beside the text
+        self.assertIsInstance(listed, list)
 
     def test_the_writing_trial_compares_settings_and_saves_nothing(self):
         """capability_writing_trial (1 Dec 2026): each setting writes the run's steps and explanations; the run keeps
