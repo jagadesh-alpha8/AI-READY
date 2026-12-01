@@ -133,7 +133,7 @@ class ProductFlowTests(APITestCase):
                 full = r['result'] == 'shown in full'
                 gap = not full and not r['result'].startswith('not judged')
                 requirements.append({
-                    'condition_id': r['condition_id'], 'quote_ids': ['Q1'] if credited else [],
+                    'condition_id': r['condition_id'], 'quote_ids': [r['quotations'][0]['id']] if credited else [],
                     'found': (f'The {word} has this on record: "{r["quotations"][0]["text"][:40].strip()}".'
                               if credited else ''),
                     'text': 'This is evidenced.' if full else 'This is partly evidenced.' if credited else
