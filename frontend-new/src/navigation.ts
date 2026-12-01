@@ -106,7 +106,7 @@ export const PAGE_META: Record<PageKey, [eyebrow: string, title: string, text: s
   apistatus: ['Review', 'Backend status', 'Which screens are fully live, which show sample data waiting for an API, and which wait for a backend decision.'],
   institutions: ['Administration', 'Institutions', 'Manage colleges, their coordinators, departments, systems and leaders, and archive or delete them.'],
   assessmentsetup: ['Benchmark governance', 'Assessment setup', 'Plan templates, benchmark score weights and the college profiles that decide which benchmarks apply.'],
-  areas: ['Results', 'Readiness areas', 'The nine readiness areas: what is in place, what is missing, and the next step in each.'],
+  areas: ['Results', 'Pillars', 'The nine pillars: what is evidenced, what is not, and the recommended next step in each.'],
 };
 
 // Demo mode: plainer page headings for the screens the demo walks through.

@@ -292,9 +292,13 @@ class NextStepsFlowTests(APITestCase):
         run = self.assess()
         shown = self.detail(run)['next_steps']
         v = shown['presentation']
-        self.assertEqual([s['area'] for s in v['steps']], [a['area'] for a in shown['actions']])
+        # The v6 layout (1 Dec 2026): the steps and the pillars in rubric order, numbered 1 to 9, as the reports print them.
+        self.assertEqual(sorted(s['area'] for s in v['steps']), sorted(a['area'] for a in shown['actions']))
+        self.assertEqual([s['number'] for s in v['steps']], sorted(s['number'] for s in v['steps']))
         self.assertEqual(len(v['cards']), len({a['area_code'] for a in v['steps']} | {c['code'] for c in v['cards']}))
-        self.assertEqual(sorted(c['score'] for c in v['cards'])[::-1], [c['score'] for c in v['cards']])  # strongest first
+        self.assertEqual([c['number'] for c in v['cards']], list(range(1, len(v['cards']) + 1)))
+        self.assertTrue(all(c['in_place'] + c['partly'] + c['not_evidenced'] == c['requirements'] for c in v['cards']))
+        self.assertTrue(v['title'] and v['tier_spread'] and v['priorities_lead'] is not None)
         practices = [p for c in v['cards'] for t in c['topics'] for p in t['practices']]
         self.assertTrue(practices and all(p['label_short'] and p['looked_for'] for p in practices))
         self.assertEqual(len(v['start_here']), min(3, len(v['steps'])))

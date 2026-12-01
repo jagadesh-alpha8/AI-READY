@@ -293,7 +293,7 @@
   "foundations_line": "Putting the foundational practices in place in every pillar would bring the {word} to about {score} out of 100.",
   "recommended_step": "Recommended next step",
   "approach": "Approach and limitations",
-  "priorities_title": "Three priorities stand between the {word} and the next rating tier",
+  "priorities_title": "{count} between the {word} and the next rating tier",
   "other_steps": "Recommended next step in the other pillars",
   "next_stage": "Next stage of this assessment"
  }

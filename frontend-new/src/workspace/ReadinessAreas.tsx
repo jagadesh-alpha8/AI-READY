@@ -37,9 +37,9 @@ function Body({ sprint }: { sprint: Sprint }) {
   useEffect(() => {
     if (area && !topic) document.getElementById(area)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }, [area, topic, view]);
-  if (cap.loading) return <Loading label="Loading the areas…" />;
+  if (cap.loading) return <Loading label="Loading the pillars…" />;
   if (cap.error) return <ErrorState error={cap.error} onRetry={() => void cap.runs.refetch()} />;
-  if (!view) return <NoResult cap={cap}>Your nine areas appear here once your documents have been read.</NoResult>;
+  if (!view) return <NoResult cap={cap}>The nine pillars appear here once your documents have been read.</NoResult>;
   const v5 = view.run.next_steps?.presentation;
   if (v5) {
     return (
