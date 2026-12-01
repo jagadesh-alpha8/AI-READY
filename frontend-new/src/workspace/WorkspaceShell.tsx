@@ -153,7 +153,15 @@ export function WorkspaceShell({ page, children }: { page: PageKey; children: Re
                   <p>{tab?.text || section.text}</p>
                 </div>
               </div>
-              {staff && resultPage && (shown.preview || shown.newer) && (
+              {staff && resultPage && shown.chosen && (
+                <div className="callout ws-publication-note" role="status"><Icon name="help" />
+                  <p><strong>A chosen result.</strong> You are looking at the {shown.stage === 'final' ? 'final' : 'Stage 1'} result
+                    {' '}{shown.id.slice(0, 8)}, which you chose on the Run and publish page. {shown.published
+                      ? 'It is the one the college sees.' : 'The college does not see it.'}
+                    {' '}<NavLink to={`${location.pathname}?run=`}>Show the usual result</NavLink></p>
+                </div>
+              )}
+              {staff && resultPage && !shown.chosen && (shown.preview || shown.newer) && (
                 <div className="callout ws-publication-note" role="status"><Icon name="help" />
                   <p>{shown.preview
                     ? <><strong>Not published.</strong> You are seeing the newest result; the college sees nothing until a result is published{journey.autoPublish ? ' (it publishes itself once its reports are written and pass the checks)' : ''}.</>

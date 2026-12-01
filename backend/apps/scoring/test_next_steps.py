@@ -1,6 +1,7 @@
 """Next steps written for the college (issue 61): the code chooses, labels and points; the model only writes text for
 actions already chosen, from the run's saved passages, and every claim is checked; anything that fails is the plain
 checklist. Runs without written steps (test 13, today's live runs) render with the fallback."""
+import io
 import json
 import re
 from unittest.mock import patch
@@ -77,6 +78,24 @@ def good(credited=True):
             'owner': {'name': 'Internal Quality Assurance Cell', 'kind': 'named_in_documents', 'passage_id': 'P2'}}
 
 
+class WritingTrialLedgerTests(SimpleTestCase):
+    def test_claude_usage_is_priced_and_the_cap_stops_further_calls(self):
+        from types import SimpleNamespace
+        from apps.extraction.services.anthropic_client import AnthropicExtractionService
+        from apps.scoring.management.commands.capability_writing_trial import Ledger, TrialBudgetSpent
+        usage = SimpleNamespace(input_tokens=1_000_000, output_tokens=0, cache_read_input_tokens=0,
+                                cache_creation_input_tokens=0)
+        sdk = SimpleNamespace(messages=SimpleNamespace(create=lambda **kw: SimpleNamespace(usage=usage)))
+        service = AnthropicExtractionService(api_key='k', model='claude-sonnet-5-5', client=sdk)
+        ledger = Ledger(3)
+        counted = ledger.wrap(service, 'claude-sonnet-5-5')
+        service._client.messages.create()
+        self.assertEqual((counted['requests'], float(counted['cost_usd'])), (1, 2.0))   # $2 per million input tokens
+        service._client.messages.create()
+        with self.assertRaises(TrialBudgetSpent):
+            service._client.messages.create()
+
+
 class ValidationTests(SimpleTestCase):
     def check(self, output, packet=None):
         return ns.validate(packet or given(), output)
@@ -134,6 +153,13 @@ class ValidationTests(SimpleTestCase):
                 self.assert_rejected(change, words)
         # Nothing credited: "have" stays empty; what they can build on goes under related.
         self.assert_rejected(lambda o: None, 'have must be empty', given(credited=False))
+
+    def test_descriptions_and_generic_bodies_are_not_names(self):
+        """Run 4 (1 Dec 2026): "AI-based" and "the Department" were read as names the passages lacked."""
+        output = good()
+        output['first_step'] = 'Ask the Department to list each AI-based tool in use.'
+        text, problems = self.check(output)
+        self.assertEqual(problems, [])
 
     def test_the_three_kinds(self):
         text, problems = self.check(good())
@@ -269,6 +295,31 @@ class NextStepsFlowTests(APITestCase):
 
     def detail(self, run):
         return self.client.get(f'{self.base}/{run.pk}').data
+
+    def test_the_writing_trial_compares_settings_and_saves_nothing(self):
+        """capability_writing_trial (1 Dec 2026): each setting writes the run's steps and explanations; the run keeps
+        no new text, and the side-by-side page hides which model is which."""
+        import tempfile
+        from pathlib import Path
+        from django.core.management import call_command
+        from apps.scoring.models import CapabilityExplanation, CapabilityNextSteps
+        run = self.assess()
+        before = (CapabilityExplanation.objects.filter(run=run).count(), CapabilityNextSteps.objects.filter(run=run).count())
+        with tempfile.TemporaryDirectory() as out, override_settings(CAPABILITY_AI_API_KEY='sk-test',
+                                                                     CAPABILITY_AI_MODEL='test-model'), \
+                patch('apps.scoring.capability.model_choice.scoring_service', side_effect=lambda **kw: self.service()):
+            call_command('capability_writing_trial', str(run.pk), '--out-dir', out, '--setting', 'test-model',
+                         '--setting', 'test-model:low', '--seed', '1', stdout=io.StringIO())
+            summary = json.loads(Path(out, 'summary.json').read_text())
+            key = json.loads(Path(out, 'key.json').read_text())
+            page = Path(out, 'compare.html').read_text()
+        self.assertEqual([s['effort'] for s in summary], ['model default', 'low'])
+        self.assertTrue(all(s['requests'] > 0 and s['executive'] for s in summary), summary)
+        self.assertEqual(sorted(key), ['A', 'B'])
+        self.assertIn('Writer A', page)
+        self.assertNotIn('test-model', page)   # unlabelled
+        self.assertEqual(before, (CapabilityExplanation.objects.filter(run=run).count(),
+                                  CapabilityNextSteps.objects.filter(run=run).count()))
 
     def test_the_command_reads_a_report_export_without_the_database_run(self):
         import io, tempfile

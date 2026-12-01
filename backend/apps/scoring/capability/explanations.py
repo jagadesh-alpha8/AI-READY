@@ -30,7 +30,7 @@ import re
 
 from .house_style import add_notes, style_notes, vocabulary_problems
 
-VERSION = 'explanations-0.11'   # 1 Dec 2026: documents are named by the naming rule (Self-Study Report 2024, not the filed name)
+VERSION = 'explanations-0.12'   # 1 Dec 2026: the input gives results as the report's status words (evidenced, partly evidenced, not evidenced); dimension definitions in the management register
 #: 0.8 (30 Nov 2026): the executive summary (executive.py), written after the nine cards: page 1's argument.
 #: 0.7 (30 Nov 2026): the house style (house_style.py): third person, the practice's label and standard in the input,
 #: conclusion first, "evidenced" words; the pillar card written in its own call from the finished findings (it was one
@@ -255,15 +255,19 @@ def _part_result(part):
     if 'contradicted' in found and len(set(found)) == 1:
         return 'contradicted by the college\'s own document'
     if all(x == 'full' for x in found):
-        return 'shown'
+        return 'evidenced'
     if 'full' in found or 'related' in found:
-        return 'partly shown'
+        return 'partly evidenced'
     if 'digital_only' in found:
-        return 'shown only in a digital form that is not AI, which this part does not count'
-    return 'not shown'
+        return 'evidenced only in a digital form that is not AI, which this part does not count'
+    return 'not evidenced'
 
 
 NOT_JUDGED = 'not judged yet (a processing problem; it will be checked again)'
+#: A practice's result as the writers read it: the report's own status words (glossary-2), so the text the model
+#: writes uses them too. Until explanations-0.12 the input said "shown in full", "partly shown" and "not yet shown",
+#: and those words reached the reports (run 4's key findings, 1 Dec 2026).
+EVIDENCED, PARTLY, NOT_EVIDENCED = 'evidenced', 'partly evidenced', 'not evidenced'
 
 
 def _result(record):
@@ -274,7 +278,7 @@ def _result(record):
     if is_processing(record):
         return NOT_JUDGED
     credit = credit_of(record)
-    return 'shown in full' if credit >= 1 else 'partly shown' if credit > 0 else 'not yet shown'
+    return EVIDENCED if credit >= 1 else PARTLY if credit > 0 else NOT_EVIDENCED
 
 
 def _looked(trace, sources, names, groups=None):
@@ -356,9 +360,9 @@ def area_input(area, target):
         results = [r['result'] for r in requirements]
         indicators.append({'code': indicator['code'], 'name': titles.get(indicator['code'], indicator.get('name')),
                            'documents_read': looked, 'requirements': requirements,
-                           'counts': {'requirements': len(results), 'shown_in_full': results.count('shown in full'),
-                                      'partly_shown': results.count('partly shown'),
-                                      'not_yet_shown': results.count('not yet shown')}})
+                           'counts': {'requirements': len(results), 'evidenced': results.count(EVIDENCED),
+                                      'partly_evidenced': results.count(PARTLY),
+                                      'not_evidenced': results.count(NOT_EVIDENCED)}})
     labels = sorted({f'the {g} files' for g in groups.values() if g} |
                     {n for d, n in names.items() if not groups.get(d)})
     out = {'area': area, 'name': pillars.get(area, area), 'indicators': indicators,
@@ -449,7 +453,7 @@ def _scope(requirements, *, extra=''):
     pages = {m for label in labels for m in re.findall(r', page (\d+)$', label or '')}
     return {'numbers': {n.replace(',', '') for n in NUMBER.findall(text)}, 'text': _norm(' '.join([text] + labels)),
             'quotes': quotes, 'names': sorted((n for n in names if n), key=len, reverse=True), 'pages': pages,
-            'full': bool(requirements) and all(r['result'] == 'shown in full' for r in requirements)}
+            'full': bool(requirements) and all(r['result'] == EVIDENCED for r in requirements)}
 
 
 def _loose(text):
@@ -467,6 +471,11 @@ def _numbers_outside_names(value, scope):
     return [n for n in NUMBER.findall(value) if all(part in kept for part in re.split(r'[.,]', n))]
 
 
+#: The fields that state what the documents show. "looked" describes the standard and "next_step" recommends, so a
+#: wide scope ("each faculty member") or "fully" there is not a claim about the institution (run 4, 1 Dec 2026).
+CLAIM_FIELDS = ('found', 'text')
+
+
 def _check(where, entry, scope, errors):
     for field in FIELDS:
         value = entry[field]
@@ -482,7 +491,7 @@ def _check(where, entry, scope, errors):
         for word in NUMBER_WORDS.findall(value):
             if not re.search(rf'\b{word}s?\b', scope['text']):
                 errors.append(f'{where}: {field} writes the number "{word}", which is not in its input.')
-        for phrase in WIDENING.findall(value):
+        for phrase in WIDENING.findall(value) if field in CLAIM_FIELDS else ():
             if _norm(phrase) not in scope['text']:
                 errors.append(f'{where}: {field} says "{phrase}", wider than its quotations show.')
         for span in _spans(value):
@@ -491,8 +500,8 @@ def _check(where, entry, scope, errors):
             elif _cut_off(span):
                 errors.append(f'{where}: {field} quotes "{span}", which stops mid-phrase; quote a whole phrase or '
                               'say it in your own words.')
-        if not scope['full'] and OVERCLAIM.search(value):
-            errors.append(f'{where}: {field} says fully, completely or entirely, but not everything is shown in full.')
+        if field in CLAIM_FIELDS and not scope['full'] and OVERCLAIM.search(value):
+            errors.append(f'{where}: {field} says fully, completely or entirely, but not everything is evidenced.')
         errors += vocabulary_problems(f'{where}: {field}', value, allowed=' '.join(scope['quotes']))
     if not entry['text']:
         errors.append(f'{where}: text is empty.')
@@ -579,8 +588,8 @@ def validate_rows(area, output):
         item, entry, problems = seen[cid], _clean(seen[cid]), []
         ids = {q['id'] for q in requirement['quotations']}
         cited = [q for q in item.get('quote_ids') or [] if isinstance(q, str)]
-        full = requirement['result'] == 'shown in full'
-        credited = requirement['result'] in ('shown in full', 'partly shown')
+        full = requirement['result'] == EVIDENCED
+        credited = requirement['result'] in (EVIDENCED, PARTLY)
         lowered = 'contradicts' in requirement.get('changed_after_follow_up', '')
         if not credited and not lowered and (entry['found'] or cited):
             # 0.9: repaired, not rejected. found is never printed for a practice with no credit (run 4 on live,
@@ -721,7 +730,7 @@ def _check_card(raw, area, given, scope):
         if requirement is None or quote is None:
             problems.append(f'area: strength {n} must cite a quotation given (condition_id and quote_id).')
             continue
-        if requirement['result'] not in ('shown in full', 'partly shown'):
+        if requirement['result'] not in (EVIDENCED, PARTLY):
             problems.append(f'area: strength {n} cites a requirement with no credit.')
         shared = {w for w in re.findall(r'[a-z]{5,}', _norm(text)) if w not in _CARD_STOP} & \
             set(re.findall(r'[a-z]{5,}', _norm(quote['text'])))
@@ -733,9 +742,12 @@ def _check_card(raw, area, given, scope):
         _check(f'area strength {n}', {'found': '', 'text': text, 'looked': '', 'next_step': ''}, one, sub)
         problems += [p for p in sub if 'the institution' not in p]
         strengths.append({'text': text, 'condition_id': cid, 'quote_id': qid, 'source': quote['document']})
-    credited = any(r['result'] in ('shown in full', 'partly shown') and r['quotations'] for r in given.values())
+    # Strengths are required where a practice is shown in full. Where everything is only partly shown (run 4's
+    # Responsible and Safe AI, 1 Dec 2026), the model may fairly name none; the card then prints the plain
+    # strengths (presentation.card_view) rather than falling back whole.
+    credited = any(r['result'] == EVIDENCED and r['quotations'] for r in given.values())
     if credited and not strengths:
-        problems.append('area: give two or three strengths; something in this area has credit.')
+        problems.append('area: give two or three strengths; a practice in this area is evidenced.')
     gaps = []
     for n, item in enumerate((raw.get('gaps') or [])[:MAX_CARD_ITEMS + 1], 1):
         text = clean((item or {}).get('text'))
@@ -743,15 +755,15 @@ def _check_card(raw, area, given, scope):
         if n > MAX_CARD_ITEMS:
             problems.append(f'area: at most {MAX_CARD_ITEMS} gaps.')
             break
-        if not text or not ids or any(c not in given or given[c]['result'] == 'shown in full' for c in ids):
-            problems.append(f'area: gap {n} must name the requirements not shown in full that it is about.')
+        if not text or not ids or any(c not in given or given[c]['result'] == EVIDENCED for c in ids):
+            problems.append(f'area: gap {n} must name the practices not evidenced that it is about.')
             continue
         sub = []
         _check(f'area gap {n}', {'found': '', 'text': text, 'looked': '', 'next_step': ''}, scope, sub)
         problems += [p for p in sub if 'the institution' not in p]
         gaps.append({'text': text, 'condition_ids': ids})
-    if not gaps and any(r['result'] != 'shown in full' for r in given.values()):
-        problems.append('area: give two or three gaps; not everything in this area is shown in full.')
+    if not gaps and any(r['result'] != EVIDENCED for r in given.values()):
+        problems.append('area: give two or three gaps; not everything in this area is evidenced.')
     return {'verdict': verdict, 'headline': headline, 'strengths': strengths, 'gaps': gaps}, problems
 
 
@@ -770,12 +782,12 @@ def _lower_first(text):
 def fallback_requirement(requirement, indicator):
     result, quotes = requirement['result'], requirement['quotations']
     found = ''
-    if quotes and result in ('shown in full', 'partly shown'):
+    if quotes and result in (EVIDENCED, PARTLY):
         found = f"{quotes[0]['document']} records: \"{quotes[0]['text'][:200].strip()}\"."
-    shown = [p['asks'] for p in requirement['parts'] if p['result'] == 'shown']
-    if result == 'shown in full':
+    shown = [p['asks'] for p in requirement['parts'] if p['result'] == 'evidenced']
+    if result == EVIDENCED:
         text = 'This is evidenced in the documents reviewed.'
-    elif result == 'partly shown':
+    elif result == PARTLY:
         text = ('This is partly evidenced' + (f': {_lower_first(_list(shown))} is evidenced' if shown else '') + '.')
     elif result == NOT_JUDGED:
         return {'found': '', 'text': 'This could not be checked this time; it will be checked again.', 'looked': '',
@@ -784,7 +796,7 @@ def fallback_requirement(requirement, indicator):
         text = 'This is not evidenced in the documents reviewed.'
     if 'contradicts' in requirement.get('changed_after_follow_up', ''):
         text += ' A document submitted after the first assessment shows otherwise for part of it.'
-    full = result == 'shown in full'
+    full = result == EVIDENCED
     documents = [d['document'] for d in indicator['documents_read'][:MAX_LOOKED]]
     looked = '' if full else (f'Every document submitted was reviewed; the closest passages were in '
                               f'{_list(documents)}.' if documents else 'Every document submitted was reviewed.')
@@ -797,7 +809,7 @@ def fallback_requirement(requirement, indicator):
 
 def fallback_summary(requirements, name):
     results = [r['result'] for r in requirements]
-    full, part = results.count('shown in full'), results.count('partly shown')
+    full, part = results.count(EVIDENCED), results.count(PARTLY)
     rest = len(results) - full - part
     pieces = []
     if full:
@@ -856,7 +868,7 @@ def card_input(payload, rows):
             done = rows['requirements'].get(r['condition_id']) or {}
             practices.append({'condition_id': r['condition_id'], 'label': r['label'], 'standard': r['standard'],
                               'result': r['result'], 'found': done.get('found', ''),
-                              'quotations': r['quotations'] if r['result'] in ('shown in full', 'partly shown') else []})
+                              'quotations': r['quotations'] if r['result'] in (EVIDENCED, PARTLY) else []})
         dimensions.append({'name': indicator['name'], 'verdict': written.get('verdict', ''), 'practices': practices})
     out = {'pillar': payload['name'], 'definition': AREA_DEFINITIONS.get(payload['area'], ''),
            'institution_word': payload['institution_word'], 'dimensions': dimensions}
@@ -865,18 +877,20 @@ def card_input(payload, rows):
     return out
 
 
-def _ask(model, prompt, content, schema_, name, take_call, skip_error, check):
+def _ask(model, prompt, content, schema_, name, take_call, skip_error, check, retry=None):
     """Up to two calls: the answer, then once more with its problems listed. Returns (best, problems, calls), where
-    best is what check kept across both attempts. check(response, best) -> (best, problems)."""
+    best is what check kept across both attempts. check(response, best) -> (best, problems). retry(best, problems):
+    the second call's content, when it should ask only for what is still missing or wrong (the rows); by default
+    the whole input again."""
     best, problems, calls = None, [], 0
     message = content
     for attempt in range(2):
         if not take_call():
             break
         if attempt and problems:
-            message = json.dumps({**json.loads(content), 'your_previous_answer_had_these_problems': problems[:40],
-                                  'instruction': 'Write the whole answer again, fixing every problem.'},
-                                 ensure_ascii=False)
+            message = retry(best, problems) if retry else json.dumps(
+                {**json.loads(content), 'your_previous_answer_had_these_problems': problems[:40],
+                 'instruction': 'Write the whole answer again, fixing every problem.'}, ensure_ascii=False)
         calls += 1
         try:
             response = model(prompt, message, schema_, name)
@@ -925,10 +939,28 @@ def _explain_area(area, target, model, take_call, skip_error=None):
         best['indicators'].update({k: v for k, v in checked['indicators'].items() if k not in best['indicators']})
         best['area'] = best['area'] or checked['area']
         done = len(best['requirements']) == len(ids) and len(best['indicators']) == len(codes) and best['area']
-        return best, [] if done else errors
+        # Problems only for what is still not accepted: an entry that passed once is not asked for again.
+        accepted = set(best['requirements']) | set(best['indicators'])
+        return best, [] if done else [e for e in errors if e.split(':')[0] not in accepted]
+
+    def retry_rows(best, problems):
+        """The second call asks only for the entries still missing or wrong (run 4, 1 Dec 2026: asked for all 24
+        practices again, Haiku left out 27 entries of Student AI Skills and Careers twice)."""
+        best = best or {'area': None, 'indicators': {}, 'requirements': {}}
+        rest = []
+        for indicator in payload['indicators']:
+            left = [r for r in indicator['requirements'] if r['condition_id'] not in best['requirements']]
+            if left or indicator['code'] not in best['indicators']:
+                rest.append({**indicator, 'requirements': left,
+                             'already_accepted': len(indicator['requirements']) - len(left)})
+        return json.dumps({**payload, 'indicators': rest, 'your_previous_answer_had_these_problems': problems[:40],
+                           'instruction': 'Some entries were accepted already. Write the area entry and every '
+                                          'dimension and practice given here, one entry each, fixing every problem. '
+                                          'Do not leave any out.'}, ensure_ascii=False)
 
     passed, errors, calls = _ask(model, rows_prompt(word), json.dumps(payload, ensure_ascii=False),
-                                 schema(ids, codes), 'score_explanations', take_call, skip_error, check_rows)
+                                 schema(ids, codes), 'score_explanations', take_call, skip_error, check_rows,
+                                 retry=retry_rows)
     passed = passed or {'area': None, 'indicators': {}, 'requirements': {}}
     written_rows = bool(passed['requirements'] or passed['indicators'])   # before any fallback is filled in
     fallbacks = []

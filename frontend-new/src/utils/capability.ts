@@ -19,14 +19,43 @@ export interface ShownRun {
   preparing: boolean;
   /** A completed run newer than the shown one (staff can publish it). */
   newer: Job | null;
+  /** Staff only: a run they chose to look at (Run and publish › "Look at it on the screens"), not the default. */
+  chosen?: boolean;
+}
+
+const previewKey = (sprintId: string) => `ai-ready:preview-run:${sprintId}`;
+
+/**
+ * The run a staff member chose to look at on the screens (1 Dec 2026: run 4's text was written, but the screens showed
+ * a newer run without it). `?run=<id>` chooses one and `?run=` clears the choice; it is kept for the browser tab, so
+ * moving between the screens keeps it. Storage can be unavailable (a private window): the address alone still works.
+ */
+export function previewChoice(sprintId: string, search: string): string {
+  const key = previewKey(sprintId);
+  const params = new URLSearchParams(search);
+  if (params.has('run')) {
+    const chosen = params.get('run') || '';
+    try { if (chosen) sessionStorage.setItem(key, chosen); else sessionStorage.removeItem(key); } catch { /* none */ }
+    return chosen;
+  }
+  try { return sessionStorage.getItem(key) || ''; } catch { return ''; }
 }
 
 /**
  * The published run, wherever it sits in the list. With nothing published, staff see the newest completed run as a
  * preview and a college sees nothing. Never the newest completed run for a college (audit finding 5).
  */
-export function shownRun(list: Job[], published: Published | null | undefined, staff: boolean): ShownRun {
+export function shownRun(list: Job[], published: Published | null | undefined, staff: boolean, chosen = ''): ShownRun {
   const newest = list.find((r) => r.status === 'completed') || null;
+  const pick = staff && chosen ? list.find((r) => r.id === chosen && r.status === 'completed') : undefined;
+  if (pick) {
+    const isPublished = published?.run_id === pick.id;
+    return {
+      id: pick.id, stage: pick.stage || 'provisional',
+      provisionalId: (pick.stage === 'final' ? pick.provisional_run_id : pick.id) || '',
+      published: isPublished, preview: !isPublished, preparing: false, newer: null, chosen: true,
+    };
+  }
   if (published) {
     const newer = newest && newest.id !== published.run_id
       && list.findIndex((r) => r.id === newest.id) < list.findIndex((r) => r.id === published.run_id) ? newest : null;

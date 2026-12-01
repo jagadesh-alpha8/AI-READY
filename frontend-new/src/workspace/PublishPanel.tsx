@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { pathOf } from '../navigation';
 import { ActionDialog, Notice } from '../components/ui';
 import type { useCapability } from '../hooks/useCapability';
 import { useResource } from '../hooks/useResource';
@@ -110,6 +112,8 @@ function PublishRow({ sprintId, run, current, onPublish, onWrite }: {
       <div className="ws-row">
         {needsExplain && <button className="secondary-button" onClick={() => onWrite('explain')}>{JOB_TEXT.explain.label}</button>}
         {needsSteps && <button className="secondary-button" onClick={() => onWrite('next_steps')}>{JOB_TEXT.next_steps.label}</button>}
+        {/* Staff look at any completed result on the screens, published or not (1 Dec 2026). */}
+        <Link className="secondary-button" to={`${pathOf('overview')}?run=${run.id}`}>Look at it on the screens</Link>
         {!current && <button className="primary-action" onClick={onPublish}>Publish</button>}
       </div>
     </div>

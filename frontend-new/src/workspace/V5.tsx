@@ -129,9 +129,11 @@ export function NextLevelV5({ v }: { v: ScreenView }) {
   return (
     <section className="v5-road">
       <h2>{label('path_to_next', { tier: v.level.next })}</h2>
-      <p>Finishing the basics in every area would bring you to about <strong>{v.basics.whole} out of 100</strong>
-        {v.basics.reaches_next ? `, which is ${v.basics.level}.` : `. To reach ${v.level.next}, the next practices in each topic, the ones that show a thing in use, are needed too.`}
-        {' '}The basics are the first two practices in each topic: the ones that show a thing has been set up.</p>
+      {/* The v6 wording (1 Dec 2026), as the reports print it, for a result without the executive summary. */}
+      <p>{label('foundations_line', { word: v.word_title || v.institution_word, score: v.basics.whole })}
+        {v.basics.reaches_next ? ` That is ${v.basics.level}.`
+          : ` To reach ${v.level.next}, the practices that show them in use are needed as well.`}
+        {' '}The foundational practices are the first two in each dimension: those that show a thing has been set up.</p>
     </section>
   );
 }

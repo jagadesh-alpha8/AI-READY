@@ -67,10 +67,12 @@ Where the institution's own documents use a word in another sense ("credit cours
 feedback", "Best Practices"), use it as the documents do, as their name for their own thing.
 
 Results. Each practice comes with a result. Match your words to it:
-- Evidenced (the input says "shown in full"): you may say established, in place, operates, conducts.
-- Partly evidenced ("partly shown"): say what is evidenced and what is not; never established, systematic or fully.
-- Not evidenced ("not yet shown"): "not evidenced in the documents reviewed"; never "does not have", "lacks", "has \
+- Evidenced: you may say established, in place, operates, conducts.
+- Partly evidenced: say what is evidenced and what is not; never established, systematic or fully.
+- Not evidenced: "not evidenced in the documents reviewed"; never "does not have", "lacks", "has \
 no" or "fails to".
+Write "evidenced", "partly evidenced" and "not evidenced" for these results; never "shown in full", "partly \
+shown" or "not yet shown".
 
 Limits that are never crossed.
 1. Use only what is in the input. No fact, number, date, name, system or document that is not there.
