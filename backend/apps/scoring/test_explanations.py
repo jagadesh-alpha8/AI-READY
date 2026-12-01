@@ -250,8 +250,6 @@ class ExplanationTests(SimpleTestCase):
             'an unknown quote id': (self.full, lambda e: e.update(quote_ids=['Q9'])),
             'credit without a quotation': (self.full, lambda e: e.update(quote_ids=[])),
             'an overclaim on partial credit': (self.partial, lambda e: e.update(text='This is fully in place.')),
-            'no next step for a gap': (self.partial, lambda e: e.update(next_step='')),
-            'no "where we looked" for a gap': (self.partial, lambda e: e.update(looked='')),
             'machinery': (self.partial, lambda e: e.update(text='AIQIF-C1.1.F2 is partly met.')),
             # Found in the audit (19 Nov): each of these passed the first version of the checks.
             'a small number licensed only by a page number': (
@@ -293,6 +291,26 @@ class ExplanationTests(SimpleTestCase):
                          ('', []))
         self.assertEqual((passed['requirements'][self.full]['next_step'], passed['requirements'][self.full]['looked']),
                          ('', ''))
+
+    def test_an_empty_looked_or_next_step_is_filled_from_the_plain_text(self):
+        """0.10 (C9.3.F1, run 4): the model's finding stays; the missing fields come from the checked plain text."""
+        spoil = lambda e, r: e.update(looked='', next_step='') if e['condition_id'] == self.partial else None
+        passed, errors = explanations.validate(self.area, writer(self.area, spoil=spoil))
+        self.assertEqual(errors, [])
+        entry = passed['requirements'][self.partial]
+        self.assertTrue(entry['looked'] and entry['next_step'])
+        self.assertIn('has this on record', entry['found'])
+
+    def test_the_card_is_written_when_the_pillar_summary_fails(self):
+        """0.10 (C9, run 4): a pillar summary that names a number not in its input no longer costs the card."""
+        def model(system, content, schema_, name):
+            answer = stand_in(system, content, schema_, name)
+            if name == 'score_explanations':
+                answer['area']['looked'] = 'Two of 3 documents were reviewed.'
+            return answer
+        written = explanations.explain(self.target, model)
+        self.assertEqual(written['fallbacks'], [])
+        self.assertTrue(all(a.get('headline') for a in written['areas'].values()))
 
     def test_quotation_ids_are_unique_in_a_pillar_and_a_wrong_one_names_the_right_ones(self):
         ids = [q['id'] for i in self.area['indicators'] for r in i['requirements'] for q in r['quotations']]
