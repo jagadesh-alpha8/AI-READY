@@ -295,6 +295,8 @@ export interface NextStepAction {
 export interface ScreenStep {
   title: string; kind: string; builds_on: string; lead: string; done_when_text: string; start: boolean;
   written: boolean; first_step: string; area?: string; area_code?: string; area_score?: number;
+  /** The pillar's number, 1 to 9 (v6 layout, 1 Dec 2026). */
+  number?: number;
 }
 export interface ScreenPractice {
   id: string; label_short: string; looked_for: string; status: 'shown' | 'partly' | 'missing'; label: string;
@@ -305,13 +307,15 @@ export interface ScreenPractice {
 }
 export interface ScreenCard {
   code: string; name: string; definition: string; score: number; level: string; level_index: number; to_confirm: number;
+  /** Since the v6 layout (1 Dec 2026): the pillar's number and its practices by result. Absent from an older result. */
+  number?: number; in_place?: number; partly?: number; not_evidenced?: number; requirements?: number;
   /** lead: the pillar's conclusion, which leads the card (explanations-0.7); '' for older text. */
   card: { written: boolean; verdict: string; headline: string; lead?: string; strengths_title: string;
     strengths: { text: string; source: string }[]; gaps: string[] };
   step: ScreenStep | null;
   /** definition, verdict and line: since 27 Nov (merged website design); absent from an older result. */
   topics: { code: string; name: string; score: number | null; marks: string[]; practices: ScreenPractice[];
-    definition?: string; verdict?: string; line?: string }[];
+    definition?: string; verdict?: string; line?: string; number?: string }[];
 }
 export interface ScreenView {
   stage1: boolean; level: { name: string; stars: number; meaning: string; next: string | null; points_to_next: number };
@@ -326,10 +330,17 @@ export interface ScreenView {
   /** Page 1's argument, written once per run over the nine pillars (capability/executive.py, 30 Nov 2026); absent
    * from an older result, or where the summary failed its checks: the code-built lines are shown then. */
   executive?: ScreenExecutive | null;
+  /** Since the v6 layout (1 Dec 2026): the page title (the governing sentence, or a plain one), Exhibit 1's sentence,
+   * the institution word as fixed text prints it ("University"), and the assessment standard's version. */
+  title?: string; tier_spread?: string; word_title?: string; standard_version?: string;
+  /** "Three priorities stand": the opening of the priorities title. */
+  priorities_lead?: string;
 }
 export interface ScreenExecutive {
   governing: string; findings: string[]; next_tier: string | null; next_from: number | null; basics_whole: number;
-  priorities: { text: string; pillars: string[]; area: string; area_code: string; step: ScreenStep | null }[];
+  /** Each finding with the pillars it rests on ("Pillars 1, 2 and 6"); since 1 Dec 2026. */
+  finding_refs?: { text: string; pillars: string }[];
+  priorities: { text: string; pillars: string[]; area: string; area_code: string; step: ScreenStep | null; number?: number }[];
 }
 
 export interface NextSteps {

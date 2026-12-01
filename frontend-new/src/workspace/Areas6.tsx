@@ -9,6 +9,7 @@ import { pathOf } from '../navigation';
 import type { ScreenCard, ScreenView } from '../types/capability';
 import { Icon } from './Icon';
 import { BarV5, Practice, round } from './V5';
+import { inOrder, PillarBodyV6, PillarHeadV6 } from './V6';
 import { countsInWords } from '../utils/practices';
 import { status } from '../utils/glossary';
 
@@ -45,8 +46,10 @@ export function AreasV6({ v, area, topic, followUps, onArea, onTopic }: {
   useEffect(() => { if (area) setOpen((o) => new Set(o).add(area)); }, [area]);
   const q = query.trim().toLowerCase();
   const filtering = !!q || status !== 'all';
-  const shown = v.cards.map((a) => ({ a, topics: visibleTopics(a, q, status) })).filter((x) => !filtering || x.topics.length);
-  const topics = useMemo(() => v.cards.flatMap((a) => a.topics.map((t) => ({ a, t }))), [v.cards]);
+  // v6 (1 Dec 2026): the pillars in their order, 1 to 9, as the reports number them.
+  const v6 = v.cards.some((c) => c.number);
+  const shown = (v6 ? inOrder(v.cards) : v.cards).map((a) => ({ a, topics: visibleTopics(a, q, status) })).filter((x) => !filtering || x.topics.length);
+  const topics = useMemo(() => (v6 ? inOrder(v.cards) : v.cards).flatMap((a) => a.topics.map((t) => ({ a, t }))), [v.cards, v6]);
   const at = topics.findIndex((x) => x.t.code === topic);
   const isOpen = (code: string) => allOpen || filtering || open.has(code);
   const toggle = (code: string) => {
@@ -60,8 +63,8 @@ export function AreasV6({ v, area, topic, followUps, onArea, onTopic }: {
     <div className="v6-areas">
       <div className="v6-tools">
         <label className="search-box v6-search"><Icon name="search" />
-          <span className="ws-sr">Search topics and practices</span>
-          <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search topics and practices, for example “privacy”" />
+          <span className="ws-sr">Search dimensions and practices</span>
+          <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search dimensions and practices, for example “privacy”" />
         </label>
         <div className="v6-chips" role="group" aria-label="Show practices">
           {FILTERS.map((f) => (
@@ -76,12 +79,17 @@ export function AreasV6({ v, area, topic, followUps, onArea, onTopic }: {
       </div>
       {filtering && (
         <p className="muted v6-count" role="status">
-          {shown.reduce((n, x) => n + x.topics.length, 0)} of {topics.length} topics match.
+          {shown.reduce((n, x) => n + x.topics.length, 0)} of {topics.length} dimensions match.
           {' '}<button type="button" className="text-btn" onClick={() => { setQuery(''); setStatus('all'); }}>Show all</button>
         </p>
       )}
       {shown.map(({ a, topics: ts }) => (
         <section key={a.code} id={a.code} className={`v6-area${isOpen(a.code) ? ' open' : ''}`}>
+          {v6 ? (
+            <button type="button" className="v6-area-head v6-head" aria-expanded={isOpen(a.code)} onClick={() => toggle(a.code)}>
+              <PillarHeadV6 a={a} stage1={v.stage1} /><i aria-hidden="true">{isOpen(a.code) ? '−' : '+'}</i>
+            </button>
+          ) : (
           <button type="button" className="v6-area-head" aria-expanded={isOpen(a.code)} onClick={() => toggle(a.code)}>
             <span className="t"><strong>{a.name}</strong><span>{a.definition}</span></span>
             <span className="r">
@@ -90,24 +98,25 @@ export function AreasV6({ v, area, topic, followUps, onArea, onTopic }: {
               <span className="lvl">{a.level}</span><i aria-hidden="true">{isOpen(a.code) ? '−' : '+'}</i>
             </span>
           </button>
+          )}
           {isOpen(a.code) && (
             <div className="v6-area-body">
               {/* The pillar's conclusion leads its card (explanations-0.7); older text had a short fact here. */}
-              {a.card.lead
+              {v6 && !filtering ? <PillarBodyV6 a={a} /> : a.card.lead
                 ? <p className="v6-verdict"><strong>{a.card.lead}</strong>{a.card.verdict ? ` ${a.card.verdict}` : ''}</p>
                 : a.card.verdict && <p className="v6-verdict">{a.card.verdict}</p>}
-              <h3 className="v6-sub">{filtering ? 'Topics that match' : 'The four topics in this area'}</h3>
+              <h3 className="v6-sub">{filtering ? 'Dimensions that match' : 'The four dimensions in this pillar'}</h3>
               <ul className="v6-topics">
                 {ts.map((t) => (
                   <li key={t.code}>
-                    <span className="t"><strong>{t.name}</strong>{t.definition && <span>{t.definition}</span>}</span>
+                    <span className="t"><strong>{t.number ? `${t.number} ` : ''}{t.name}</strong>{t.definition && <span>{t.definition}</span>}</span>
                     <span className="c">{countsInWords(t.practices)}</span>
                     <button type="button" className="text-btn" onClick={() => onTopic(t.code)}
                       aria-label={`See the six practices in ${t.name}`}>See the six practices</button>
                   </li>
                 ))}
               </ul>
-              {a.step && !filtering && (
+              {a.step && !filtering && !v6 && (
                 <div className="v6-next">{a.step.kind && <span className="v5-kind dark">{a.step.kind}</span>}<strong>Next step: {a.step.title}</strong></div>
               )}
             </div>
@@ -169,9 +178,9 @@ function TopicDrawer({ a, t, n, total, stage1, followUps, onClose, onPrev, onNex
           ))}
         </div>
         <div className="drawer-bottom v6-dnav">
-          <button type="button" className="text-btn" disabled={!onPrev} onClick={onPrev}>Previous topic</button>
-          <span className="muted">Topic {n} of {total}</span>
-          <button type="button" className="text-btn" disabled={!onNext} onClick={onNext}>Next topic</button>
+          <button type="button" className="text-btn" disabled={!onPrev} onClick={onPrev}>Previous dimension</button>
+          <span className="muted">Dimension {n} of {total}</span>
+          <button type="button" className="text-btn" disabled={!onNext} onClick={onNext}>Next dimension</button>
         </div>
       </div>
     </>

@@ -397,7 +397,7 @@ class ExplanationTests(SimpleTestCase):
         cases = {
             'second person': (self.partial, {'text': 'You have partly shown this.'}),
             'credit that names nothing': (self.full, {'found': 'The Strategic Plan shows this.'}),
-            'more than three documents named': (self.partial, {'looked': 'We read Strategic Plan, SSR 2024, the '
+            'more than three documents named': (self.partial, {'looked': 'We read Strategic Plan, Self-Study Report 2024, the '
                                                                          'Criteria 3 files and the AICTE files.'}),
         }
         self.area['documents_searched']['names'] += ['the Criteria 3 files', 'the AICTE files']
@@ -412,14 +412,23 @@ class ExplanationTests(SimpleTestCase):
         passed, errors = explanations.validate(self.area, answer)
         self.assertEqual(len(passed['indicators']), 4, errors)   # third-person summaries pass since 0.7
         answer = writer(self.area, spoil=lambda e, r: e.update(looked='Every document submitted was reviewed; the '
-                                                                     'closest passages were in Strategic Plan and SSR 2024.')
+                                                                     'closest passages were in Strategic Plan and Self-Study Report 2024.')
                         if e['condition_id'] == self.partial else None)
         self.assertIn(self.partial, explanations.validate(self.area, answer)[0]['requirements'])   # three or fewer is fine
 
     def test_document_names_and_groups(self):
         self.assertEqual(explanations._readable('criteria 3 - 3.2.1 (1).pdf'), ('Criteria 3 (3.2.1)', 'Criteria 3'))
-        self.assertEqual(explanations._readable('NAAC SSR  Latest Self-Study Report.pdf'),
-                         ('NAAC SSR Latest Self-Study Report', None))
+        # The naming rule (1 Dec 2026): the standard accreditation documents by their proper names.
+        self.assertEqual(explanations._readable('NAAC SSR  Latest Self-Study Report.pdf'), ('Self-Study Report', None))
+        self.assertEqual(explanations._readable('AQAR 2022-23.pdf'), ('Annual Quality Assurance Report 2022-23', None))
+        self.assertEqual(explanations._readable('Syllabi & BOS Curriculum Minutes.pdf'),
+                         ('Syllabi and Board of Studies Curriculum Minutes', None))
+        self.assertEqual(explanations._readable('AICTE Approval - AICTE-Engineering-Approvals-Upto-2026.pdf'),
+                         ('AICTE Approval', 'AICTE Approval'))   # a raw file name inside a group is left out
+        self.assertEqual(explanations._readable('Copy of Strategic Plan.pdf'), ('Strategic Plan', None))
+        clash = explanations.document_names([{'document_id': 'a', 'filename': 'NAAC SSR Latest Self-Study Report.pdf'},
+                                             {'document_id': 'b', 'filename': 'SSR criterion 3 data.pdf'}])
+        self.assertEqual(clash, {'a': 'NAAC Self-Study Report', 'b': 'SSR criterion 3 data'})   # never one name twice
         self.assertEqual(explanations._readable(''), ('an uploaded document', None))
         manifest = [{'document_id': f'c{n}', 'filename': f'criteria 3 - 3.{n}.pdf'} for n in range(5)]
         manifest += [{'document_id': 'ssr', 'filename': 'SSR.pdf'}, {'document_id': 'aq', 'filename': 'AQAR.pdf'},
@@ -430,7 +439,7 @@ class ExplanationTests(SimpleTestCase):
                         't4': {'document_id': 'ssr'}})
         trace = {'source_ids': [f's{n}' for n in range(5)] + ['t1', 't4', 't2', 't3']}
         looked = [d['document'] for d in explanations._looked(trace, sources, names, groups)]
-        self.assertEqual(looked[:2], ['the Criteria 3 files', 'SSR'])   # five files read as one source, most first
+        self.assertEqual(looked[:2], ['the Criteria 3 files', 'Self-Study Report'])   # five files read as one source, most first
         self.assertEqual(len(looked), explanations.MAX_LOOKED)
 
     def test_quoting_exact_words_from_a_quotation_passes(self):

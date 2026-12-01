@@ -6,7 +6,7 @@ What the code decides, never the model:
 - each requirement's label: at Stage 1 "Partly in place" (some credit) or "Not found in your documents"; in the final
   result also "Not started" where the college answered "Not yet in place" (a supported answer has already moved the
   credit, so it shows as partly in place or done);
-- the "done when" line (done_when_v1.json: one plain rewrite per requirement, written and checked once, in code);
+- the "done when" line (done_when_v2.json: one rewrite per requirement in the reports' register, checked against it);
 - the points at stake.
 
 What the model writes, for actions already chosen (one call per action, through the scoring-model switch):
@@ -32,8 +32,8 @@ from .house_style import vocabulary_problems
 from .explanations import MACHINERY, NUMBER, NUMBER_WORDS, PERCENT, WIDENING, _norm, _spans
 
 logger = logging.getLogger(__name__)
-VERSION = 'next-steps-0.3'   # 0.3 (30 Nov 2026): the house style; third person; verb-first actions; "Confirm and document"
-DONE_WHEN_FILE = Path(__file__).with_name('done_when_v1.json')
+VERSION = 'next-steps-0.4'   # 0.4 (1 Dec 2026): the completion lines (done_when_v2) and document names in the writer's input
+DONE_WHEN_FILE = Path(__file__).with_name('done_when_v2.json')   # 1 Dec 2026: the management register (v1 kept)
 BUILDS_ON_FILE = Path(__file__).with_name('builds_on_v1.json')
 KINDS = ('extend', 'name', 'start')
 
@@ -808,7 +808,9 @@ def _target(run_id, event_id, inputs, payload, not_started_ids):
     from .presentation import build as present, doc_label
     from .part_judgment import _load as load_parts
     manifest = inputs.get('manifest') or []
-    pages = {str(p['page_id']): f"{doc_label(d['filename'])}, page {p.get('number', '?')}"
+    from .explanations import document_names
+    named = document_names(manifest)   # the naming rule, with clashes resolved per run (as presentation.build)
+    pages = {str(p['page_id']): f"{named.get(str(d.get('document_id')), doc_label(d['filename']))}, page {p.get('number', '?')}"
              for d in manifest for p in d.get('pages', [])}
     view = present({'assessment': {k: v for k, v in payload.items() if k != 'traces'}, 'source_manifest': manifest,
                     'profile': inputs.get('profile') or {}, 'scope': inputs.get('scope'),
