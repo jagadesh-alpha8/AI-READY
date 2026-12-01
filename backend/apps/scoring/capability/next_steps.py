@@ -32,7 +32,7 @@ from .house_style import vocabulary_problems
 from .explanations import MACHINERY, NUMBER, NUMBER_WORDS, PERCENT, WIDENING, _norm, _spans
 
 logger = logging.getLogger(__name__)
-VERSION = 'next-steps-0.5'   # 0.5 (1 Dec 2026): fail small (three attempts, failed parts left out), abbreviations paired in the names check, house style on hedging
+VERSION = 'next-steps-0.6'   # 0.6 (1 Dec 2026): the writer may spell out an abbreviation the documents leave short (initials must match). 0.5 (1 Dec 2026): fail small (three attempts, failed parts left out), abbreviations paired in the names check, house style on hedging
 DONE_WHEN_FILE = Path(__file__).with_name('done_when_v2.json')   # 1 Dec 2026: the management register (v1 kept)
 BUILDS_ON_FILE = Path(__file__).with_name('builds_on_v1.json')
 KINDS = ('extend', 'name', 'start')
@@ -617,7 +617,7 @@ def validate(given, output, lenient=False):
     passage_words = set(re.findall(r'[a-z]+', _norm(' '.join(p['text'] for p in given['passages']))))
     # For the names check: the same text with abbreviations and their full names paired (grounding.py, 1 Dec 2026),
     # so "Internal Quality Assurance Cell" passes where the passages say "IQAC".
-    from .grounding import extended
+    from .grounding import extended, own_expansions
     names_base = extended(' '.join([given['college'].get('name') or '', given['area'], given['topic']]
                                    + [p['text'] + ' ' + p['where'] for p in given['passages']]
                                    + [r['what_it_asks'] + ' ' + r['done_when'] for r in given['requirements']]))
@@ -736,6 +736,7 @@ def validate(given, output, lenient=False):
             if _norm(span) not in everything:
                 problems.append(f'{where}: quotes words that are not in the passages.')
         # Names (capitalised words inside a sentence) must come from the passages: no invented systems or partners.
+        own = own_expansions(value, names_base)   # "National Association of … (NASSCOM)" (grounding.py)
         for sentence in re.split(r'(?<=[.!?:;])\s+', value):
             words = re.findall(r'\b[A-Z][A-Za-z&\-]+', sentence)
             if words and sentence.lstrip('\u201c"(').startswith(words[0]):
@@ -749,7 +750,7 @@ def validate(given, output, lenient=False):
                     continue
                 if '-' in word and word.rsplit('-', 1)[1].islower() and not word.startswith('AI-'):
                     word = word.rsplit('-', 1)[0]   # "ICT-enabled": the name is "ICT" (grounding.py)
-                if word not in COMMON_CAPITALS and word.lower() not in names_base:
+                if word not in COMMON_CAPITALS and word.lower() not in names_base and word.lower() not in own:
                     problems.append(f'{where}: names "{word}", which is not in the passages.')
     if lenient:
         problems = [p for p in problems if not any(words in p for words in LENIENT)]
