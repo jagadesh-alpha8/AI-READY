@@ -23,7 +23,7 @@ def writer(area, *, spoil=None):
             entry = {'condition_id': requirement['condition_id'],
                      'found': (f'The {area["institution_word"]} has this on record: '
                                f'"{requirement["quotations"][0]["text"][:40].strip()}".' if credited else ''),
-                     'quote_ids': ['Q1'] if credited else [],
+                     'quote_ids': [requirement['quotations'][0]['id']] if credited else [],
                      'text': 'This is evidenced.' if full else 'This is partly evidenced.' if credited else
                      'This is not evidenced in the documents reviewed.',
                      'looked': '' if full else 'The documents listed for this pillar were reviewed; none evidences it.',
@@ -45,7 +45,8 @@ def card(area):
     return {'verdict': 'A start has been made in this pillar. Much of it is not yet in place.',
             'headline': f'The {word} has made a start in this pillar.',
             'strengths': [{'text': f'It has this on record: "{r["quotations"][0]["text"][:40].strip()}".',
-                           'condition_id': r['condition_id'], 'quote_id': 'Q1'} for r in credited[:2]],
+                           'condition_id': r['condition_id'], 'quote_id': r['quotations'][0]['id']}
+                          for r in credited[:2]],
             'gaps': [{'text': 'A practice here is not yet in place.', 'condition_ids': [r['condition_id']]}
                      for r in missing[:2]]}
 
@@ -58,7 +59,8 @@ def card_from_input(payload):
     return {'verdict': 'A start has been made in this pillar. Much of it is not yet in place.',
             'headline': f"The {payload['institution_word']} has made a start in this pillar.",
             'strengths': [{'text': f'It has this on record: "{p["quotations"][0]["text"][:40].strip()}".',
-                           'condition_id': p['condition_id'], 'quote_id': 'Q1'} for p in credited[:2]],
+                           'condition_id': p['condition_id'], 'quote_id': p['quotations'][0]['id']}
+                          for p in credited[:2]],
             'gaps': [{'text': 'A practice here is not yet in place.', 'condition_ids': [p['condition_id']]}
                      for p in missing[:2]]}
 
@@ -151,7 +153,8 @@ class ExplanationTests(SimpleTestCase):
         self.assertEqual((written['calls'], written['fallbacks'], written['errors']), (3, [], {}))   # findings, card, summary
         self.assertTrue(written['executive']['governing_sentence'].startswith('The '))
         self.assertEqual(len(written['requirements']), 24)
-        self.assertEqual(written['requirements'][self.full]['quote_ids'], ['Q1'])
+        full = next(r for i in self.area['indicators'] for r in i['requirements'] if r['condition_id'] == self.full)
+        self.assertEqual(written['requirements'][self.full]['quote_ids'], [full['quotations'][0]['id']])
         self.assertEqual(set(written['indicators']), {i['code'] for i in self.rubric['indicators']})
         self.assertIn('AIQIF-C1', written['areas'])
 
@@ -247,10 +250,8 @@ class ExplanationTests(SimpleTestCase):
             'an unknown quote id': (self.full, lambda e: e.update(quote_ids=['Q9'])),
             'credit without a quotation': (self.full, lambda e: e.update(quote_ids=[])),
             'an overclaim on partial credit': (self.partial, lambda e: e.update(text='This is fully in place.')),
-            'found where nothing is credited': (None, lambda e: e.update(found='You have this.')),
             'no next step for a gap': (self.partial, lambda e: e.update(next_step='')),
             'no "where we looked" for a gap': (self.partial, lambda e: e.update(looked='')),
-            'a next step where all is shown': (self.full, lambda e: e.update(next_step='Do more.')),
             'machinery': (self.partial, lambda e: e.update(text='AIQIF-C1.1.F2 is partly met.')),
             # Found in the audit (19 Nov): each of these passed the first version of the checks.
             'a small number licensed only by a page number': (
@@ -274,6 +275,45 @@ class ExplanationTests(SimpleTestCase):
                 passed, errors = explanations.validate(self.area, answer)
                 self.assertTrue(errors, name)
                 self.assertNotIn(cid or nothing, passed['requirements'])
+
+    def test_harmless_slips_are_repaired_not_rejected(self):
+        """0.9 (run 4 on live, 1 Dec 2026): found on a practice with no credit, and looked or next_step on one shown in
+        full, are never printed, so they are cleared instead of sending the whole pillar to the fallback."""
+        nothing = next(r['condition_id'] for r in self.area['indicators'][0]['requirements']
+                       if r['result'] == 'not yet shown')
+
+        def spoil(entry, requirement):
+            if entry['condition_id'] == nothing:
+                entry.update(found='The Strategic Plan mentions an AI-enabled campus.', quote_ids=['Q1'])
+            if entry['condition_id'] == self.full:
+                entry.update(next_step='Do more.', looked='The plan was read.')
+        passed, errors = explanations.validate(self.area, writer(self.area, spoil=spoil))
+        self.assertEqual(errors, [])
+        self.assertEqual((passed['requirements'][nothing]['found'], passed['requirements'][nothing]['quote_ids']),
+                         ('', []))
+        self.assertEqual((passed['requirements'][self.full]['next_step'], passed['requirements'][self.full]['looked']),
+                         ('', ''))
+
+    def test_quotation_ids_are_unique_in_a_pillar_and_a_wrong_one_names_the_right_ones(self):
+        ids = [q['id'] for i in self.area['indicators'] for r in i['requirements'] for q in r['quotations']]
+        self.assertEqual(len(ids), len(set(ids)))
+        full = next(r for i in self.area['indicators'] for r in i['requirements'] if r['condition_id'] == self.full)
+        other = next(q['id'] for i in self.area['indicators'] for r in i['requirements']
+                     if r['condition_id'] != self.full for q in r['quotations'])
+        answer = writer(self.area, spoil=lambda e, r: e.update(quote_ids=[other]) if e['condition_id'] == self.full
+                        else None)
+        _, errors = explanations.validate(self.area, answer)
+        own = ', '.join(q['id'] for q in full['quotations'])
+        self.assertIn(f"{self.full}: quote_ids ['{other}'] belong to other practices; its own quotations are {own}.",
+                      errors)
+
+    def test_a_long_verdict_is_told_its_length(self):
+        long = 'The plan names an AI-enabled campus and a strategy for it, ' * 6
+        problems = explanations._verdict_length('area', long.strip())
+        self.assertEqual(len(problems), 1)
+        self.assertIn('at most two sentences and 320 characters', problems[0])
+        self.assertIn(f'{len(long.strip())} characters', problems[0])
+        self.assertEqual(explanations._verdict_length('area', 'Short. Fine.'), [])
 
     def test_summaries_are_checked_too(self):
         code = self.area['indicators'][0]['code']

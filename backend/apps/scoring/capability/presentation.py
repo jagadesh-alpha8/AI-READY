@@ -460,8 +460,11 @@ def card_view(area, step, word):
     written = bool(exp.get('verdict')) and not exp.get('fallback')
     strengths = [{'text': x['text'], 'source': x.get('source') or ''} for x in exp.get('strengths') or []] \
         if written else []
-    if not written and area.get('quote'):
-        strengths = [{'text': f"\u201c{area['quote']['text']}\u201d", 'source': area['quote']['source']}]
+    if not written:
+        # A card that is not written yet names what the area has, as the gaps beside it name what it lacks, rather
+        # than printing a raw quotation (Siddharth, 1 Dec 2026). It is a draft either way (publication.readiness).
+        strengths = area.get('evidenced') or ([{'text': f"\u201c{area['quote']['text']}\u201d",
+                                                 'source': area['quote']['source']}] if area.get('quote') else [])
     gaps = [g['text'] for g in exp.get('gaps') or []] if written else \
         [practice_label(m['id'])[0] for m in (area.get('missing') or [])[:3]]
     title = glossary.label('strengths')
@@ -619,6 +622,12 @@ def build(payload, sentences=None):
                              not exp.get('fallback') else '',
                              'line': topic_line(rows),
                              'summary': clean_text(' '.join(x for x in (exp.get('found'), exp.get('text')) if x), names)})
+        # What the area has, by practice name with its document: the card's strengths when no written card passed its
+        # checks (1 Dec 2026, in place of a raw quotation).
+        evidenced = [{'text': r['label_short'], 'source': r['source']} for s in subareas for r in s['requirements']
+                     if r['status'] == 'shown' and r['label_short']]
+        evidenced += [{'text': r['label_short'], 'source': r['source']} for s in subareas for r in s['requirements']
+                      if r['status'] == 'partly' and r['label_short']]
         quote = None
         for _, _, c in sorted(candidates, key=lambda x: (-x[0], -x[1])):
             if c['quote'] not in used_quotes:
@@ -635,7 +644,7 @@ def build(payload, sentences=None):
                       'explanation': exp, 'score': pillar['score'], 'shown': shown,
                       'held': max(0.0, shown - pillar['score']), 'level': level(pillar['score']),
                       'requirements': sum(len(i['conditions']) for i in indicators), 'in_place': in_place,
-                      'partly': partly, 'quote': quote,
+                      'partly': partly, 'quote': quote, 'evidenced': evidenced,
                       # Requirements not yet done, foundations first: the code's label and the plain "done when" line.
                       'missing': checklist.get(code, []),
                       'summary_short': _first_sentences(clean_text(exp.get('found') or exp.get('text') or '', names)),
