@@ -158,8 +158,8 @@ class InitiativeView(APIView):
     permission_classes = [IsAuthenticated]
 
     def _ini(self, request, pk):
-        ini = get_object_or_404(Initiative.objects.select_related('cycle'), pk=pk)
-        require_institution_access(request.user, ini.cycle)
+        ini = get_object_or_404(Initiative.objects.select_related('cycle', 'readiness_plan__sprint'), pk=pk)
+        require_institution_access(request.user, ini.owner_scope)
         return ini
 
     def patch(self, request, pk):
@@ -190,8 +190,9 @@ class TaskView(APIView):
     def patch(self, request, pk):
         if not _can_edit_plan(request.user):
             return Response({'detail': 'Viewers cannot change the plan.'}, status=status.HTTP_403_FORBIDDEN)
-        task = get_object_or_404(Task.objects.select_related('initiative__cycle'), pk=pk)
-        require_institution_access(request.user, task.initiative.cycle)
+        task = get_object_or_404(Task.objects.select_related('initiative__cycle', 'initiative__readiness_plan__sprint'),
+                                 pk=pk)
+        require_institution_access(request.user, task.initiative.owner_scope)
         try:
             plan.update_task(task, request.user, request.data)
         except plan.PlanError as exc:
@@ -252,3 +253,52 @@ class SprintDocumentsView(APIView):
                           'filename': d.original_filename, 'document_type': d.document_type,
                           'sprint': d.sprint.name or d.sprint.sprint_code, 'uploaded_at': d.uploaded_at or d.created_at}
                          for d in docs])
+
+
+class ReadinessPlanView(APIView):
+    """The college's working plan from its published AI readiness result (readiness_plan.py).
+
+    GET   /assessments/sprints/<sprint>/readiness-plan          the plan, made on first opening once a result is published
+    PATCH /assessments/sprints/<sprint>/readiness-plan {pace}   choose a pace (staff and the college's coordinator)
+    POST  /assessments/sprints/<sprint>/readiness-plan/refresh  staff: add what the newest published result asks for
+    Goals and tasks are changed through /initiatives/<id> and /tasks/<id>, like a benchmark plan's."""
+    permission_classes = [IsAuthenticated]
+
+    def _sprint(self, request, sprint_id):
+        from apps.sprints.access import get_authorized_sprint
+        return get_authorized_sprint(request.user, sprint_id)
+
+    def get(self, request, sprint_id):
+        from . import readiness_plan
+        return Response(readiness_plan.payload(self._sprint(request, sprint_id), request.user))
+
+    def patch(self, request, sprint_id):
+        from . import readiness_plan
+        if not readiness_plan.can_edit(request.user):
+            return Response({'detail': 'Viewers cannot change the plan.'}, status=status.HTTP_403_FORBIDDEN)
+        sprint = self._sprint(request, sprint_id)
+        plan_row = readiness_plan.ensure_plan(sprint, request.user)
+        if plan_row is None:
+            return _err('The plan is made from the published result; nothing is published yet.')
+        try:
+            readiness_plan.set_pace(plan_row, request.user, request.data.get('pace'))
+        except readiness_plan.ReadinessPlanError as exc:
+            return _err(exc)
+        return Response(readiness_plan.payload(sprint, request.user))
+
+
+class ReadinessPlanRefreshView(APIView):
+    permission_classes = [IsInGageStaff]
+
+    def post(self, request, sprint_id):
+        from apps.sprints.access import get_authorized_sprint
+        from . import readiness_plan
+        sprint = get_authorized_sprint(request.user, sprint_id)
+        plan_row = readiness_plan.ensure_plan(sprint, request.user)
+        if plan_row is None:
+            return _err('The plan is made from the published result; nothing is published yet.')
+        try:
+            added = readiness_plan.refresh(plan_row, request.user)
+        except readiness_plan.ReadinessPlanError as exc:
+            return _err(exc)
+        return Response({**readiness_plan.payload(sprint, request.user), 'added': added})

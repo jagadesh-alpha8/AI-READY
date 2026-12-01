@@ -179,6 +179,8 @@ def _apply(obj, data, fields, user, action):
                 raise PlanError(f'{f} must be a date like 2026-12-31.')
         if f in ('title',) and not str(v).strip():
             raise PlanError('Title cannot be empty.')
+        if f in ('target_date', 'due_date') and v != getattr(obj, f):
+            obj.dated_by_pace = False   # a readiness goal's date set by hand stays when the pace changes
         setattr(obj, f, v.strip() if isinstance(v, str) else v)
         changed[f] = str(v)[:200]
     obj.save()

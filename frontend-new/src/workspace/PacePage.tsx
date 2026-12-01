@@ -1,15 +1,20 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { RequireSprint } from '../components/RequireSprint';
-import { Empty, ErrorState, Loading } from '../components/ui';
+import { Empty, ErrorState, Loading, Notice } from '../components/ui';
+import { useResource } from '../hooks/useResource';
 import { pathOf } from '../navigation';
-import type { Sprint } from '../types/api';
+import { getReadinessPlan, setReadinessPace } from '../services/assessments';
+import type { PaceName, ReadinessPlan, Sprint } from '../types/api';
+import { errorMessage } from '../utils/errors';
 import { Icon } from './Icon';
 import { NoResult } from './NoResult';
 import { useResultView } from './useResult';
 
 /**
  * Transformation › Choose a pace for a college (23 Nov): the same foundation goals on three timescales, phase by
- * phase, with who could lead each goal and what it asks the college to show.
+ * phase, with who could lead each goal and what it asks the college to show. Since 2 Dec the chosen pace dates the
+ * goals in Goals and tasks (apps/assessments/readiness_plan.py); the college's coordinator and staff can change it.
  */
 export function PacePage() {
   return <RequireSprint>{(sprint) => <Body sprint={sprint} />}</RequireSprint>;
@@ -23,6 +28,16 @@ const PACE_TEXT: Record<string, string> = {
 
 function Body({ sprint }: { sprint: Sprint }) {
   const { cap, view } = useResultView(sprint.id);
+  const working = useResource<ReadinessPlan>(() => getReadinessPlan(sprint.id), `readiness-plan:${sprint.id}`);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const chosen = working.data?.has_plan ? working.data.pace : null;
+  const canChoose = !!working.data?.has_plan && working.data.editable;
+  const choose = async (pace: PaceName) => {
+    setError(null);
+    setBusy(true);
+    try { working.setData((await setReadinessPace(sprint.id, pace)).data); } catch (e) { setError(errorMessage(e)); } finally { setBusy(false); }
+  };
   if (cap.loading) return <Loading label="Loading the paces…" />;
   if (cap.error) return <ErrorState error={cap.error} onRetry={() => void cap.runs.refetch()} />;
   const plan = cap.foundation;
@@ -35,10 +50,12 @@ function Body({ sprint }: { sprint: Sprint }) {
 
   return (
     <>
+      {error && <Notice tone="error" onClose={() => setError(null)}>{error}</Notice>}
       <div className="route-grid">
         {plan.routes.map((r) => (
-          <article className={`route ${r.name === 'Progressive' ? 'recommended' : ''}`} key={r.name}>
-            {r.name === 'Progressive' && <div className="route-band">Suits most colleges</div>}
+          <article className={`route ${(chosen ? r.name === chosen : r.name === 'Progressive') ? 'recommended' : ''}`} key={r.name}>
+            {chosen === r.name ? <div className="route-band">Your pace</div>
+              : !chosen && r.name === 'Progressive' && <div className="route-band">Suits most colleges</div>}
             <div className="route-content">
               <h3>{r.name}</h3>
               <p>{PACE_TEXT[r.name] || ''}</p>
@@ -49,11 +66,16 @@ function Body({ sprint }: { sprint: Sprint }) {
                   <li key={i}><strong>Phase {i + 1}:</strong> {b.map((id) => goal[id]?.title || id).join('; ')}</li>
                 ))}
               </ol>
+              {canChoose && chosen !== r.name && (
+                <button className="secondary-button" style={{ marginTop: 12 }} disabled={busy}
+                  onClick={() => void choose(r.name as PaceName)}>Use this pace</button>
+              )}
             </div>
           </article>
         ))}
       </div>
-      <p className="muted" style={{ fontSize: 13, margin: '14px 0 0' }}>The same goals at every pace; only the timing changes. The timings are indicative: confirm staff time, budget and purchasing before you commit.</p>
+      <p className="muted" style={{ fontSize: 13, margin: '14px 0 0' }}>The same goals at every pace; only the timing changes. The timings are indicative: confirm staff time, budget and purchasing before you commit.
+        {chosen && <> Your pace sets the due dates in <Link to={pathOf('goals')}>Goals and tasks</Link>; dates you set yourself are kept.</>}</p>
       <div className="spacer" />
       <div className="section-head"><div><h2>The foundation goals</h2><p>What each goal asks you to show, and who could lead it</p></div></div>
       <div className="ws-cards">
@@ -72,7 +94,8 @@ function Body({ sprint }: { sprint: Sprint }) {
       </div>
       <div className="spacer" />
       <div className="callout"><Icon name="route" />
-        <p>Have your own plan already? Check it against these goals.</p>
+        <p>Assign these goals and track the work in Goals and tasks. Have your own plan already? Check it against these goals.</p>
+        <Link className="text-btn" to={pathOf('goals')}>Goals and tasks <Icon name="chevron" size={14} /></Link>
         <Link className="text-btn" to={pathOf('plancompare')}>Check your own plan <Icon name="chevron" size={14} /></Link>
       </div>
     </>

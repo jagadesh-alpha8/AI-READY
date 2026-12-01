@@ -602,6 +602,81 @@ export interface ImprovementPlan {
   summary: { gaps: number; open: number; critical_open: number; tasks: number; tasks_done: number };
 }
 
+// --- the working plan from the published AI readiness result (apps/assessments/readiness_plan.py) ------------
+
+/** A practice's standing in the newest published result: shown in full, partly, not yet, or no result to read. */
+export type PracticeStatus = 'shown' | 'partly' | 'not_shown' | 'unknown';
+
+export interface ReadinessPractice {
+  id: string;
+  label: string;
+  looked_for: string;
+  /** Finishes "Complete when …". */
+  done_when: string;
+  status: PracticeStatus;
+  status_at_start: PracticeStatus;
+}
+
+export interface ReadinessTask {
+  id: string;
+  title: string;
+  owner: string;
+  due_date: string | null;
+  status: PlanStatus;
+  status_label: string;
+  evidence_due: string;
+  practice_id: string | null;
+  dated_by_pace: boolean;
+  overdue: boolean;
+}
+
+export interface ReadinessGoal {
+  id: string;
+  number: number;
+  goal_key: string;
+  title: string;
+  suggested_lead: string;
+  owner: string;
+  status: PlanStatus;
+  status_label: string;
+  target_date: string | null;
+  phase: number | null;
+  dated_by_pace: boolean;
+  depends_on: string[];
+  expected_evidence: string;
+  practices: ReadinessPractice[];
+  practices_shown: number;
+  overdue: boolean;
+  tasks: ReadinessTask[];
+}
+
+export type PaceName = 'Immediate' | 'Progressive' | 'Gradual';
+
+interface ReadinessPlanBase {
+  sprint: string;
+  editable: boolean;
+  staff: boolean;
+  paces: { name: PaceName; duration: string }[];
+}
+
+export type ReadinessPlan = ReadinessPlanBase & ({
+  has_plan: false;
+  reason: 'not_published' | 'unreadable';
+} | {
+  has_plan: true;
+  id: string;
+  pace: PaceName;
+  starts_on: string;
+  made_automatically: boolean;
+  source: { run_id: string; stage: string };
+  measured_against: { run_id: string; stage: string; published_at: string } | null;
+  newer_result: boolean;
+  goals: ReadinessGoal[];
+  summary: { goals: number; goals_open: number; tasks: number; tasks_done: number; tasks_overdue: number;
+    practices: number; practices_shown: number; practices_partly: number };
+  added?: { goals: number; practices: number };
+});
+
 // --- benchmark library (apps/benchmarks, InGage staff only) --------------------------------------------
 
 export interface SourceDocument {

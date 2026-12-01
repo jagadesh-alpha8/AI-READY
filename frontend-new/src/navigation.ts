@@ -86,7 +86,7 @@ export const PAGE_META: Record<PageKey, [eyebrow: string, title: string, text: s
   cri: ['Report', 'CRI and maturity standing', 'Explain the score, the readiness level and its stars, and how each area scored.'],
   pathway: ['Report', 'Pathway to the next level', 'See the five levels, what the next one takes, and the pace that suits you.'],
   plan: ['Recommendations', 'Choose a transformation pace', 'Select an immediate, progressive or gradual route based on ambition, capacity and investment.'],
-  goals: ['Recommendations', 'Goals and tasks', 'Turn the approved transformation plan into owned, time-bound work with closure evidence.'],
+  goals: ['Recommendations', 'Goals and tasks', 'Your foundation goals as work you can assign and track. A practice counts as evidenced once a published result finds its record.'],
   reports: ['Report', 'Reports and exports', 'Present the audit, score, evidence, gaps and transformation roadmap in customer-ready formats.'],
   copilot: ['Initial evidence', 'Evidence search', "Search this institution's own documents; every passage cites its document and page."],
   compliance: ['Report', 'Compliance mapping', 'Trace each benchmark to NAAC, UGC, AICTE, NBA, DGT and other relevant sources.'],
