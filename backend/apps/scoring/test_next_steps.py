@@ -135,6 +135,13 @@ class ValidationTests(SimpleTestCase):
         # Nothing credited: "have" stays empty; what they can build on goes under related.
         self.assert_rejected(lambda o: None, 'have must be empty', given(credited=False))
 
+    def test_descriptions_and_generic_bodies_are_not_names(self):
+        """Run 4 (1 Dec 2026): "AI-based" and "the Department" were read as names the passages lacked."""
+        output = good()
+        output['first_step'] = 'Ask the Department to list each AI-based tool in use.'
+        text, problems = self.check(output)
+        self.assertEqual(problems, [])
+
     def test_the_three_kinds(self):
         text, problems = self.check(good())
         self.assertEqual((problems, text['kind']), ([], 'extend'))

@@ -187,6 +187,22 @@ class ExplanationTests(SimpleTestCase):
             with self.subTest(words=words):
                 self.assertTrue(any(words in e for e in broken(change)), broken(change))
 
+    def test_a_recommendation_may_be_wider_than_the_quotations(self):
+        """Run 4 (1 Dec 2026): "each faculty member" in a next step, or "fully" in the standard looked for, is not a
+        claim about the institution; in what was found it still is."""
+        req = next(r for i in self.area['indicators'] for r in i['requirements'] if r['condition_id'] == self.partial)
+        scope = explanations._scope([req])
+        explanations._with_documents(scope, self.area)
+        entry = {'found': '', 'text': 'A start has been made.',
+                 'looked': 'A plan that is fully reviewed by each faculty member.',
+                 'next_step': 'Record that each faculty member has read the plan.'}
+        errors = []
+        explanations._check('row', entry, scope, errors)
+        self.assertFalse([e for e in errors if 'wider' in e or 'fully' in e], errors)
+        errors = []
+        explanations._check('row', dict(entry, found='Each faculty member has read the plan.'), scope, errors)
+        self.assertTrue(any('wider' in e for e in errors), errors)
+
     def test_cards_written_without_the_model_go_through_the_same_checks(self):
         """capability_explain --import: hand-written cards on a stored payload, checked against the run."""
         base = explanations.explain(self.target, self.model(writer))

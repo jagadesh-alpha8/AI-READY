@@ -467,6 +467,11 @@ def _numbers_outside_names(value, scope):
     return [n for n in NUMBER.findall(value) if all(part in kept for part in re.split(r'[.,]', n))]
 
 
+#: The fields that state what the documents show. "looked" describes the standard and "next_step" recommends, so a
+#: wide scope ("each faculty member") or "fully" there is not a claim about the institution (run 4, 1 Dec 2026).
+CLAIM_FIELDS = ('found', 'text')
+
+
 def _check(where, entry, scope, errors):
     for field in FIELDS:
         value = entry[field]
@@ -482,7 +487,7 @@ def _check(where, entry, scope, errors):
         for word in NUMBER_WORDS.findall(value):
             if not re.search(rf'\b{word}s?\b', scope['text']):
                 errors.append(f'{where}: {field} writes the number "{word}", which is not in its input.')
-        for phrase in WIDENING.findall(value):
+        for phrase in WIDENING.findall(value) if field in CLAIM_FIELDS else ():
             if _norm(phrase) not in scope['text']:
                 errors.append(f'{where}: {field} says "{phrase}", wider than its quotations show.')
         for span in _spans(value):
@@ -491,7 +496,7 @@ def _check(where, entry, scope, errors):
             elif _cut_off(span):
                 errors.append(f'{where}: {field} quotes "{span}", which stops mid-phrase; quote a whole phrase or '
                               'say it in your own words.')
-        if not scope['full'] and OVERCLAIM.search(value):
+        if field in CLAIM_FIELDS and not scope['full'] and OVERCLAIM.search(value):
             errors.append(f'{where}: {field} says fully, completely or entirely, but not everything is shown in full.')
         errors += vocabulary_problems(f'{where}: {field}', value, allowed=' '.join(scope['quotes']))
     if not entry['text']:
@@ -733,9 +738,12 @@ def _check_card(raw, area, given, scope):
         _check(f'area strength {n}', {'found': '', 'text': text, 'looked': '', 'next_step': ''}, one, sub)
         problems += [p for p in sub if 'the institution' not in p]
         strengths.append({'text': text, 'condition_id': cid, 'quote_id': qid, 'source': quote['document']})
-    credited = any(r['result'] in ('shown in full', 'partly shown') and r['quotations'] for r in given.values())
+    # Strengths are required where a practice is shown in full. Where everything is only partly shown (run 4's
+    # Responsible and Safe AI, 1 Dec 2026), the model may fairly name none; the card then prints the plain
+    # strengths (presentation.card_view) rather than falling back whole.
+    credited = any(r['result'] == 'shown in full' and r['quotations'] for r in given.values())
     if credited and not strengths:
-        problems.append('area: give two or three strengths; something in this area has credit.')
+        problems.append('area: give two or three strengths; a practice in this area is shown in full.')
     gaps = []
     for n, item in enumerate((raw.get('gaps') or [])[:MAX_CARD_ITEMS + 1], 1):
         text = clean((item or {}).get('text'))

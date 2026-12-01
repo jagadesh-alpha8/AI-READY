@@ -516,7 +516,7 @@ def card_view(area, step, word):
     written = bool(exp.get('verdict')) and not exp.get('fallback')
     strengths = [{'text': x['text'], 'source': short_source(x.get('source'))} for x in exp.get('strengths') or []] \
         if written else []
-    if not written:
+    if not written or not strengths:
         # A card that is not written yet names what the area has, as the gaps beside it name what it lacks, rather
         # than printing a raw quotation (Siddharth, 1 Dec 2026). It is a draft either way (publication.readiness).
         strengths = area.get('evidenced') or ([{'text': f"\u201c{area['quote']['text']}\u201d",
