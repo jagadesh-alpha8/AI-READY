@@ -877,18 +877,20 @@ def card_input(payload, rows):
     return out
 
 
-def _ask(model, prompt, content, schema_, name, take_call, skip_error, check):
+def _ask(model, prompt, content, schema_, name, take_call, skip_error, check, retry=None):
     """Up to two calls: the answer, then once more with its problems listed. Returns (best, problems, calls), where
-    best is what check kept across both attempts. check(response, best) -> (best, problems)."""
+    best is what check kept across both attempts. check(response, best) -> (best, problems). retry(best, problems):
+    the second call's content, when it should ask only for what is still missing or wrong (the rows); by default
+    the whole input again."""
     best, problems, calls = None, [], 0
     message = content
     for attempt in range(2):
         if not take_call():
             break
         if attempt and problems:
-            message = json.dumps({**json.loads(content), 'your_previous_answer_had_these_problems': problems[:40],
-                                  'instruction': 'Write the whole answer again, fixing every problem.'},
-                                 ensure_ascii=False)
+            message = retry(best, problems) if retry else json.dumps(
+                {**json.loads(content), 'your_previous_answer_had_these_problems': problems[:40],
+                 'instruction': 'Write the whole answer again, fixing every problem.'}, ensure_ascii=False)
         calls += 1
         try:
             response = model(prompt, message, schema_, name)
@@ -937,10 +939,28 @@ def _explain_area(area, target, model, take_call, skip_error=None):
         best['indicators'].update({k: v for k, v in checked['indicators'].items() if k not in best['indicators']})
         best['area'] = best['area'] or checked['area']
         done = len(best['requirements']) == len(ids) and len(best['indicators']) == len(codes) and best['area']
-        return best, [] if done else errors
+        # Problems only for what is still not accepted: an entry that passed once is not asked for again.
+        accepted = set(best['requirements']) | set(best['indicators'])
+        return best, [] if done else [e for e in errors if e.split(':')[0] not in accepted]
+
+    def retry_rows(best, problems):
+        """The second call asks only for the entries still missing or wrong (run 4, 1 Dec 2026: asked for all 24
+        practices again, Haiku left out 27 entries of Student AI Skills and Careers twice)."""
+        best = best or {'area': None, 'indicators': {}, 'requirements': {}}
+        rest = []
+        for indicator in payload['indicators']:
+            left = [r for r in indicator['requirements'] if r['condition_id'] not in best['requirements']]
+            if left or indicator['code'] not in best['indicators']:
+                rest.append({**indicator, 'requirements': left,
+                             'already_accepted': len(indicator['requirements']) - len(left)})
+        return json.dumps({**payload, 'indicators': rest, 'your_previous_answer_had_these_problems': problems[:40],
+                           'instruction': 'Some entries were accepted already. Write the area entry and every '
+                                          'dimension and practice given here, one entry each, fixing every problem. '
+                                          'Do not leave any out.'}, ensure_ascii=False)
 
     passed, errors, calls = _ask(model, rows_prompt(word), json.dumps(payload, ensure_ascii=False),
-                                 schema(ids, codes), 'score_explanations', take_call, skip_error, check_rows)
+                                 schema(ids, codes), 'score_explanations', take_call, skip_error, check_rows,
+                                 retry=retry_rows)
     passed = passed or {'area': None, 'indicators': {}, 'requirements': {}}
     written_rows = bool(passed['requirements'] or passed['indicators'])   # before any fallback is filled in
     fallbacks = []

@@ -1,7 +1,8 @@
 import { useMemo } from 'react';
+import { useLocation } from 'react-router-dom';
 import { getAdvice, getRun, listAdvice, listRuns } from '../services/capability';
 import type { CapabilityPage, CapabilityRecommendation, Job, Run } from '../types/capability';
-import { isActive, shownRun } from '../utils/capability';
+import { isActive, previewChoice, shownRun } from '../utils/capability';
 import { useAccess } from './useAccess';
 import { usePolling, useResource } from './useResource';
 
@@ -15,7 +16,9 @@ export function useCapability(sprintId: string) {
   const runs = useResource<CapabilityPage<Job>>(() => listRuns(sprintId), `cap-runs:${sprintId}`);
   const list = useMemo(() => runs.data?.results || [], [runs.data]);
   const newest = list[0] || null;
-  const shown = useMemo(() => shownRun(list, runs.data?.published, staff), [list, runs.data?.published, staff]);
+  const { search } = useLocation();
+  const chosen = staff ? previewChoice(sprintId, search) : '';
+  const shown = useMemo(() => shownRun(list, runs.data?.published, staff, chosen), [list, runs.data?.published, staff, chosen]);
   const runId = shown.id;
   // Questions, responses and second-layer jobs always belong to the provisional run; a final run names it.
   const provisionalId = shown.provisionalId;

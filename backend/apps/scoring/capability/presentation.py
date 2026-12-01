@@ -189,6 +189,47 @@ def _why(text):
     return t[:1].upper() + t[1:] if len(t.split()) >= 4 else ''
 
 
+#: The record kinds as a reader sees them (1 Dec 2026): the depth spec's phrases are the assessors' shorthand
+#: ("AQAR outcome section", "access-control SOP"), also used by the follow-up questions, so the report spells them out
+#: here and says "responsible" for "owner". Run 4's detailed report printed "AQAR" in a "Records" cell.
+READER_RECORDS = {
+    'AICTE-approved programme in AI and ML':
+        'programme in AI and machine learning approved by the All India Council for Technical Education (AICTE)',
+    'AQAR or NAAC self-study report narrative': 'Annual Quality Assurance Report or Self-Study Report narrative',
+    'AQAR outcome section': 'outcome section of the Annual Quality Assurance Report',
+    'administrative staff training list in the AQAR':
+        'administrative staff training list in the Annual Quality Assurance Report',
+    'NPTEL or ATAL FDP course page': 'course page of an online faculty development programme (such as NPTEL or ATAL)',
+    'course exit survey or CO-PO attainment review': 'course exit survey or review of course and programme outcomes',
+    'marked assessments or CO attainment sheet': 'marked assessments or course outcome attainment sheet',
+    'course outcomes (COs) in the syllabus': 'course outcomes in the syllabus',
+    'ERP module list': 'module list of the enterprise resource planning (ERP) system',
+    'ERP or portal module description': 'module description of the enterprise resource planning (ERP) system or portal',
+    'FDP or workshop brochure with session topics':
+        'faculty development programme or workshop brochure with session topics',
+    'lab or HPC facility description': 'description of a laboratory or high-performance computing facility',
+    'seed fund or IPR cell policy': 'seed fund or intellectual property cell policy',
+    'IQAC agenda item on regulatory updates': 'Internal Quality Assurance Cell (IQAC) agenda item on regulatory updates',
+    'IQAC annual review': 'annual review by the Internal Quality Assurance Cell (IQAC)',
+    'IQAC composition or order assigning the review':
+        'Internal Quality Assurance Cell (IQAC) composition, or an order assigning the review',
+    'IQAC or governing-body minutes': 'Internal Quality Assurance Cell (IQAC) or governing body minutes',
+    'IQAC review framework with indicators': 'Internal Quality Assurance Cell (IQAC) review framework with indicators',
+    'LMS activity records': 'learning management system activity records',
+    'LMS or platform usage report': 'learning management system or platform usage report',
+    'SOP for introducing a tool or service': 'standard operating procedure for introducing a tool or service',
+    'SOP naming a human review step for an AI use':
+        'standard operating procedure naming a human review step for an AI use',
+    'access-control SOP': 'access-control procedure',
+    'backup and recovery SOP': 'backup and recovery procedure',
+    'custodian named in an order or SOP': 'custodian named in an order or standard operating procedure',
+    'service owner named in an order or SOP':
+        'officer responsible for the service, named in an order or standard operating procedure',
+    'inventory with owner column': 'inventory naming who is responsible for each item',
+    'action register with owners': 'action register naming who is responsible for each action',
+}
+
+
 def _records_that_show(cid):
     """The kinds of record that would show a practice (the depth spec's "for example" list, also used in the
     follow-up questions), as one phrase: "a continuity or recovery exercise record"."""
@@ -197,7 +238,7 @@ def _records_that_show(cid):
         forms = spec()['indicators'][cid.rsplit('.', 1)[0]]['conditions'][cid]['evidence_forms']
     except (KeyError, ValueError):
         return ''
-    forms = [f.strip() for f in forms if f and f.strip()]
+    forms = [READER_RECORDS.get(f.strip(), f.strip()) for f in forms if f and f.strip()]
     if not forms:
         return ''
     text = forms[0] if len(forms) == 1 else f"{', '.join(forms[:-1])} or {forms[-1]}"

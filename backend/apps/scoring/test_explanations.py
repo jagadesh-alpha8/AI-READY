@@ -1,6 +1,7 @@
 """Score explanations (capability/explanations.py): the input is the run's own record, every claim is checked against
 it, a rejected area is asked again once, and anything still failing gets a plain factual fallback."""
 import copy
+import json
 
 from django.test import SimpleTestCase
 
@@ -186,6 +187,23 @@ class ExplanationTests(SimpleTestCase):
         for words, change in cases.items():
             with self.subTest(words=words):
                 self.assertTrue(any(words in e for e in broken(change)), broken(change))
+
+    def test_the_retry_asks_only_for_what_is_still_missing(self):
+        """Run 4 (1 Dec 2026): asked for every practice again, Haiku left out the same 27 rows twice. The second call
+        now carries only the entries not yet accepted, and what the first call got right is kept."""
+        def half(area):
+            answer = writer(area)
+            answer['requirements'] = answer['requirements'][:3]
+            return answer
+        model = self.model(half, writer)
+        out = explanations.explain(self.target, model)
+        self.assertEqual(len(model.calls), 2)
+        second = json.loads(model.calls[1])
+        asked = [r['condition_id'] for i in second['indicators'] for r in i['requirements']]
+        everything = [r['condition_id'] for i in self.area['indicators'] for r in i['requirements']]
+        self.assertEqual(len(asked), len(everything) - 3)
+        self.assertNotIn(everything[0], asked)
+        self.assertEqual(out['fallbacks'], [])
 
     def test_a_recommendation_may_be_wider_than_the_quotations(self):
         """Run 4 (1 Dec 2026): "each faculty member" in a next step, or "fully" in the standard looked for, is not a
