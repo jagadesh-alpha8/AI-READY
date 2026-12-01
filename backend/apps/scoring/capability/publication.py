@@ -191,8 +191,10 @@ def _readiness(execution, view):
             n = exp['others_on_plain_wording']
             warnings.append(f"{n} practice or topic explanation{'s are' if n != 1 else ' is'} on plain wording.")
         if not written.get('executive') and not exp['areas_on_plain_wording']:
-            warnings.append('The executive summary is missing; page 1 shows the plain summary lines. Write the '
-                            'explanations again.')
+            # A reason, not a warning (1 Dec 2026): in the v6 layout the summary is page 1's key findings and page 2's
+            # priorities; without it the leadership report has neither.
+            reasons.append('The executive summary is missing, so the leadership report has no key findings or '
+                           'priorities; write the explanations again.')
         topics = [e for e in (written.get('indicators') or {}).values() if e and not e.get('fallback')]
         unwritten = sum(1 for e in topics if not e.get('verdict'))
         if unwritten:

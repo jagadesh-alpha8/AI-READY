@@ -146,7 +146,7 @@ class ExplanationTests(SimpleTestCase):
         self.assertTrue(partial['still_missing'])
         self.assertTrue(partial['in_priority_plan'])
         self.assertEqual(self.area['indicators'][0]['documents_read'][0]['document'], 'Strategic Plan')
-        self.assertEqual(self.area['name'], 'Leadership and investment')
+        self.assertEqual(self.area['name'], 'AI Leadership and Investment')
 
     def test_a_valid_answer_is_kept_whole(self):
         written = explanations.explain(self.target, self.model(writer))

@@ -1,46 +1,46 @@
 {% load report_tags %}<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{{ v.institution }}: AI readiness result, the detailed report</title>{% include "scoring/report_v5_detailed_css.html" %}</head><body>
-{# The detailed report (v5 mock, approved 26 Nov 2026): the whole picture, the work list, then every area in full. #}
-<section class="page p1">
-{% if draft %}<div class="draftbar">Draft. The text of this report has not yet been written and checked. It is for InGage review and can't be downloaded by the college.</div>{% endif %}
-<header class="top"><div class="brand">AI-READY</div><div class="meta">{% if v.stage1 %}Stage 1 result{% else %}Final result{% endif %}, {{ exported|date:"F Y" }}</div></header>
-<h1>{{ v.institution }}</h1><p class="sub">AI readiness result: the detailed report</p>
-<section class="howto slim"><h2>{% term "how_to_read" %}</h2>
-<p>We read the {{ v.documents|thousands }} documents you sent against {{ v.requirements }} practices in nine areas of AI readiness. Every score is out of 100 and counts only what those documents show: something you do but have not written down appears as missing.{% if v.stage1 and v.held_whole %} Part of the credit is to be confirmed by your follow-up answers and the documents that support them.{% endif %}</p>
-<p style="margin-top:1mm"><i class="mk shown"></i> {% status "shown" as s1 %}{{ s1|lower }} &nbsp;&nbsp; <i class="mk partly"></i> {% status "partly" as s2 %}{{ s2|lower }} &nbsp;&nbsp; <i class="mk missing"></i> {% status "missing_long" as s3 %}{{ s3|lower }}. Each topic has six practices, listed from the basics to checking results.</p></section>
-<div class="strip"><div class="lname">{{ v.level.name }}</div><div>{{ v.level.stars|starsvg:4 }}</div><div class="outof"><b>{{ v.confirmed_whole }}</b> out of 100{% if v.stage1 and v.held_whole %}, confirmed{% endif %}</div>{% if v.level.next %}<div class="tonext">{% if v.level.points_to_next <= 2 %}{% term "close_to_next" tier=v.level.next %}{% else %}{% term "points_to_next" points=v.level.points_to_next tier=v.level.next %}{% endif %}</div>{% endif %}</div>
-<div class="h2row"><h2>The whole picture</h2><div class="legend">Nine areas, four topics in each. The number is the topic's score out of 100.</div></div>
-{# One line under each area and topic saying what it covers (Siddharth, 26 Nov). #}
-<div class="map">{% for a in v.cards %}<div class="mrow"><div class="mlab"><strong>{{ a.name }}</strong><em>{{ a.definition }}</em><span>{{ a.score|whole }} out of 100</span></div>{% for t in a.subareas %}<div class="tile" style="background:{{ t.score|tilecolour }};color:{% if t.level_index == 4 %}#FFFFFF{% else %}#26332C{% endif %}"><span>{{ t.name }}</span>{% if t.definition %}<em>{{ t.definition }}</em>{% endif %}<b>{{ t.score|whole }}</b></div>{% endfor %}</div>{% endfor %}</div>
-<div class="mapkey"><span class="kb"><i style="background:#fff;border:.2mm solid #DCE3DC"></i>Nothing found</span>{% for l in v.levels %}<span class="kb"><i style="background:{{ l.from|add:1|tilecolour }}"></i>{{ l.name }}</span>{% endfor %}</div>
+<title>{{ v.institution }}: AI Readiness Assessment, detailed report</title>{% include "scoring/report_v6_css.html" %}</head><body>
+{% comment %} The detailed report (mock v6, approved 1 Dec 2026): the rating by dimension; the nine recommended steps; then each
+   pillar in order, every dimension with what was evidenced and, in a compact table, what was not. No detail of the
+   v5 report is removed. One template for the Stage 1 and the final result. {% endcomment %}
+{% with stage=v.stage1|yesno:"Stage 1 result,Final result" %}
+<section class="x"><div class="run" data-doc="{{ v.institution }}  ·  Detailed report  ·  {{ stage }}" data-foot="{{ exported|date:'F Y' }}{% if v.standard_version %}  ·  Assessment standard, version {{ v.standard_version }}{% endif %}"></div>
+{% if draft %}<div class="draftbar">Draft. The text of this report has not yet been written and checked. It is for InGage review and can't be downloaded by the {{ v.institution_word }}.</div>{% endif %}
+<div class="kicker">Detailed report  ·  {{ stage }}</div><h1 class="title s">{{ v.title }}</h1>
+<div class="dstrip"><div class="big" style="flex:0 0 38mm">{{ v.confirmed_whole }}<small>out of 100</small></div>
+<div style="flex:0 0 62mm"><div class="t" style="display:flex;gap:2.4mm;align-items:center">{{ v.level.name }}<span class="steps5">{% for on in v.tier_marks %}<i class="{% if on %}on{% endif %}"></i>{% endfor %}</span></div>
+{% if v.stage1 and v.held_whole %}<div class="small" style="margin-top:.8mm">Up to {{ v.held_whole }} further point{{ v.held_whole|pluralize }} can be added if documents support the follow-up answers.</div>{% elif not v.stage1 %}<div class="small" style="margin-top:.8mm">Final result, after the follow-up questions.</div>{% endif %}</div>
+<div class="small" style="flex:1;border-left:.5pt solid #C5CCC6;padding-left:6mm">This report gives every practice assessed: what was found, the document and page behind it, and what to do next. The leadership report summarises it.</div></div>
+<div class="sec"><div class="ex-h"><span class="no">Exhibit 1</span><span class="t">Rating by dimension: nine pillars, four dimensions in each</span></div>
+<div class="map">{% for a in v.pillars %}<div class="mrow"><div class="pl"><div class="no">{{ a.number }}</div><div><div class="nm">{{ a.name }}</div><div class="sc">{{ a.score|whole }} out of 100  ·  {{ a.level.name }}</div></div></div>
+{% for t in a.subareas %}<div class="dm"><div class="top"><div class="nm"><b>{{ t.number }}</b> {{ t.name }}</div><div class="v{% if not t.score|whole %} z{% endif %}">{{ t.score|whole }}</div></div><div class="bar"><i style="width:{{ t.score|pct }}%"></i></div></div>{% endfor %}</div>{% endfor %}</div>
+<div class="src">Each dimension has six practices and is scored out of 100.{% if v.dims_note %} {{ v.dims_note }}{% endif %}</div></div>
+<div class="basis"><div class="kicker">{% term "how_to_read" %}</div><p>This assessment is based on {{ v.documents|thousands }} document{{ v.documents|pluralize }} submitted by {{ v.institution }}, reviewed against {{ v.requirements }} practices in nine pillars of AI readiness. Scores reflect documented evidence only: a practice in operation but not documented is not credited. Approach and limitations are on <a class="pref" href="#approach"></a>.</p></div>
 </section>
 
-<section class="page"><header class="top"><div class="brand">AI-READY</div><div class="meta">{% if v.stage1 %}Stage 1 result{% else %}Final result{% endif %}, {{ exported|date:"F Y" }}</div></header>
-<h1 class="h1s">The work list</h1><p class="sub">One step for each area, the weakest areas first.</p>
-<table class="work"><thead><tr><th></th><th>Step</th><th>Area</th><th>Builds on</th><th>Lead</th><th>Done when</th></tr></thead><tbody>
-{% for a in v.actions %}<tr><td class="n">{{ forloop.counter }}</td><td><strong>{{ a.view.title }}</strong>{% if a.view.kind %}<span class="kind">{{ a.view.kind }}</span>{% endif %}</td><td>{{ a.area }}<small>{{ a.area_score|whole }} out of 100</small></td><td>{{ a.view.builds_on|default:"—"|capfirst }}</td><td>{{ a.view.lead|default:"—"|capfirst }}</td><td>{{ a.view.done_when_text|capfirst }}</td></tr>
-{% endfor %}</tbody></table>
-<p class="foot">A step changes the score when a new assessment reads the document that shows it is done.</p>
-</section>
+<section class="pb"><div class="kicker">Recommended next steps</div><h1 class="title s">One step for each pillar{% if v.executive and v.executive.steps %}; {{ v.priority_count_word }} of them are the {{ v.word_title }}’s priorities{% endif %}</h1>
+<div class="sec" style="margin-top:5mm"><div class="ex-h"><span class="no">Exhibit 2</span><span class="t">The recommended next steps</span></div>
+<table class="t"><tr><th></th><th>Pillar</th><th>Recommended next step</th><th>Builds on</th><th>Lead</th><th>Complete when</th></tr>
+{% for a in v.pillars %}{% if a.step %}<tr><td class="no" style="width:7mm">{{ a.number }}</td><td style="width:31mm"><b>{{ a.name }}</b>{% for p in v.executive.priorities %}{% if p.area_code == a.code and p.step %}<span class="tag">Priority {{ forloop.counter }}</span>{% endif %}{% endfor %}</td>
+<td style="width:44mm"><b>{{ a.step.title|capfirst }}</b></td><td style="width:33mm">{% if a.step.builds_on and not a.step.start %}{{ a.step.builds_on|capfirst }}{% else %}{{ nothing_yet }}{% endif %}</td>
+<td style="width:29mm">{{ a.step.lead|default:"—"|capfirst }}</td><td>{{ a.step.done_when_text|capfirst }}</td></tr>{% endif %}{% endfor %}</table>
+<div class="src">A step changes the score when a new assessment reads the document that shows it is complete.</div></div></section>
 
-{% for a in v.cards %}<section class="page detail"><header class="top"><div class="brand">AI-READY</div><div class="meta">{% if v.stage1 %}Stage 1 result{% else %}Final result{% endif %}, {{ exported|date:"F Y" }}</div></header>
-{% if forloop.first %}<h1 class="h1s">Area by area</h1><p class="sub">Every practice, what was found, where, and what to do next. Strongest area first.</p>{% endif %}
-<div class="chead dh"><div class="ctitle"><h3>{{ a.name }}</h3><p>{{ a.definition }}</p></div>
-<div class="cright"><div class="cbar"><div class="bar wide">{{ a.score|bar }}</div></div><div class="cscore"><div class="num">{{ a.score|whole }}</div><div class="lvl">{{ a.level.name }}</div></div></div></div>
-{# The area's card, as in the leadership report (Harsha, 26 Nov): the verdict, what is there, what is missing. #}
-<div class="acard">{% if a.card.lead %}<p class="verdict"><strong>{{ a.card.lead }}</strong>{% if a.card.verdict %} {{ a.card.verdict }}{% endif %}</p>{% elif a.card.verdict %}<p class="verdict">{{ a.card.verdict }}</p>{% endif %}
-<div class="cols"><div><h4>{{ a.card.strengths_title }}</h4>{% if a.card.strengths %}<ul class="well">{% for x in a.card.strengths %}<li>{{ x.text }}{% if x.source %} <small>{{ x.source }}</small>{% endif %}</li>{% endfor %}</ul>{% else %}<p class="none">Nothing in this area was found in the documents yet.</p>{% endif %}</div>
-<div><h4>{% term "gaps" %}</h4><ul class="miss">{% for g in a.card.gaps %}<li>{{ g }}</li>{% endfor %}</ul></div></div></div>
-{% for t in a.subareas %}<div class="topic"><div class="thead"><h4>{{ t.name }}</h4><b>{{ t.score|whole }}</b></div>
-<p class="tverdict">{{ t.verdict|default:t.line }}</p>
-{% for r in t.requirements %}<div class="prow"><div class="pm"><i class="mk {{ r.status }}"></i></div><div class="pb"><div class="ps"><strong>{{ r.label_short }}</strong><span class="st {{ r.status }}">{% if r.status == 'shown' %}{% status 'shown' %}{% elif r.status == 'partly' %}{% status 'partly' %}{% elif r.label == 'Not started' %}{% status 'not_started' %}{% else %}{% status 'missing' %}{% endif %}</span></div>
-<p class="lf"><em>We looked for</em> {{ r.looked_for }}</p>
-{% if r.found %}<p class="found"><em>We found</em> {{ r.found }}{% if r.why %} {{ r.why }}{% endif %}</p>{% elif r.why %}<p class="found"><em>We found</em> {{ r.why }}</p>{% endif %}
-{% if r.evidence_in %}<p class="ev"><em>Evidence found in</em> {{ r.evidence_in|join:"; " }}</p>{% endif %}
-{% if r.records %}<p class="lf"><em>Records that would show it</em> {{ r.records }}</p>{% endif %}
-{% if r.follow_up and v.stage1 %}<p class="nx"><em>To be confirmed</em> {{ r.follow_up }}</p>{% endif %}
-{% if r.status != 'shown' and r.next_step or r.status != 'shown' and r.done_when %}<p class="nx"><em>Next</em> {% if r.next_step %}{{ r.next_step }}{% else %}Done when {{ r.done_when }}{% endif %}</p>{% endif %}
-</div></div>{% endfor %}</div>{% endfor %}
-{% if forloop.last %}<div class="aboutin">{% include "scoring/report_about.html" %}</div>{% endif %}
+{% for a in v.pillars %}<section class="{% if forloop.first %}sec{% else %}pb{% endif %}">{% if forloop.first %}<div class="kicker" style="margin:9mm 0 3.5mm">Pillar by pillar</div>{% endif %}
+{% include "scoring/report_v6_pillar.html" with first=True detailed=True %}
+<div class="legend"><span><i class="mk e"></i>Evidenced</span><span><i class="mk p"></i>Partly evidenced</span><span><i class="mk n"></i>Not evidenced in the documents reviewed</span>{% if v.stage1 and v.held_whole %}<span>At Stage 1, part of the credit for each evidenced practice is held until follow-up answers confirm it.</span>{% endif %}</div>
+{% for t in a.subareas %}<div class="dim"><div class="dh keep"><div class="nm"><span>{{ t.number }}</span>{{ t.name }}{% if t.definition %}<span class="df" style="font-family:'DM Sans';color:#5B665F">{{ t.definition }}</span>{% endif %}</div>
+<div class="sc">{{ t.score|whole }} <span class="small">out of 100</span></div></div><p class="dv">{{ t.verdict|default:t.line }}</p>
+{% if t.evidenced %}<table class="t pr"><tr><th>{% status "shown" %} ({{ t.shown_count }}){% if t.partly_count %} and {% status "partly" as pl %}{{ pl|lower }} ({{ t.partly_count }}){% endif %}</th><th>Finding</th><th>Source</th></tr>
+{% for r in t.evidenced %}<tr><td class="pn"><span class="mk {% if r.status == 'shown' %}e{% else %}p{% endif %}"></span><b>{{ r.label_short }}</b><span class="std">{{ r.looked_for }}</span></td>
+<td>{% if r.found %}{{ r.found }}{% elif r.status == 'shown' %}Evidenced in the source cited.{% else %}Partly evidenced in the source cited.{% endif %}{% if r.status == 'partly' %}{% if r.why %} {{ r.why }}{% endif %}{% if r.next_step or r.done_when %}<span class="ny"><em>Recommended:</em> {% if r.next_step %}{{ r.next_step }}{% else %}Complete when {{ r.done_when|lowerfirst }}{% endif %}</span>{% endif %}{% endif %}</td>
+<td class="sr">{{ r.evidence_short|join:"; " }}</td></tr>{% endfor %}</table>{% endif %}
+{% if t.not_evidenced %}<div class="sub">{% status "missing_long" %} ({{ t.not_evidenced|length }})</div>
+<table class="t ne"><tr><th>Practice</th><th>Standard</th><th>Records that would evidence it</th><th>Recommended action</th></tr>
+{% for r in t.not_evidenced %}<tr><td style="width:40mm"><span class="mk n"></span><b>{{ r.label_short }}</b>{% if r.label == 'Not started' %}<span class="std">{% status "not_started" %}, as the {{ v.institution_word }} answered</span>{% endif %}</td><td style="width:47mm">{{ r.looked_for }}</td>
+<td style="width:31mm">{{ r.records|default:"—" }}</td><td>{% if r.next_step %}{{ r.next_step }}{% elif r.done_when %}Complete when {{ r.done_when|lowerfirst }}{% else %}—{% endif %}</td></tr>{% endfor %}</table>{% endif %}
+</div>{% endfor %}
 </section>{% endfor %}
+<section>{% include "scoring/report_about.html" with detailed=True %}</section>
+{% endwith %}
 </body></html>
