@@ -80,12 +80,14 @@ class ValidationTests(SimpleTestCase):
     def answer(self, **change):
         out = {'aims': [{'phase': 'foundations', 'text': 'The responsible use of AI is governed by an approved policy.'},
                         {'phase': 'practice', 'text': 'The policy is applied and its use is recorded.'}],
-               'tasks': [{'practice_ids': ['R1', 'R2'], 'action': 'Extend the Plagiarism Policy to cover the use of AI.',
+               'tasks': [{'practice_ids': ['R1', 'R2'], 'kind': 'extend', 'scope': '',
+                          'action': 'Extend the Plagiarism Policy to cover the use of AI.',
                           'how': 'Add a section on AI use and name who keeps it up to date.',
                           'builds_on': 'the Plagiarism Policy',
                           'owner': {'name': 'Internal Quality Assurance Cell', 'kind': 'named_in_documents',
                                     'passage_id': 'P1'}},
-                         {'practice_ids': ['R3'], 'action': 'Record each review under the extended policy.',
+                         {'practice_ids': ['R3'], 'kind': 'extend', 'scope': 'two departments, in the next semester',
+                          'action': 'Record each review under the extended policy.',
                           'how': 'Keep a short log of each review and its outcome.', 'builds_on': '',
                           'owner': {'name': 'the office responsible for quality assurance', 'kind': 'suggested_role',
                                     'passage_id': ''}}]}
@@ -123,6 +125,30 @@ class ValidationTests(SimpleTestCase):
         self.assertTrue(any('one phase only' in p for p in problems), problems)
         self.assertTrue(any('more than one task' in p for p in problems), problems)
         self.assertEqual(tasks, [])
+
+    def test_kinds_and_scope(self):
+        """Harsha, 2 Dec: check first where it may already be done; a proposed scope with small numbers only."""
+        given, back = self.given()
+        answer = self.answer()
+        answer['tasks'][0].update(kind='check_first', action='Confirm whether an approved policy covers the use of AI.',
+                                  how='Ask the Internal Quality Assurance Cell whether the Plagiarism Policy covers AI.')
+        _, tasks, problems = tp.validate(given, back, answer)
+        self.assertEqual(problems, [])
+        self.assertEqual((tasks[0]['kind'], tasks[1]['scope']), ('check_first', 'two departments, in the next semester'))
+        for change, expect in [
+                ({'kind': 'check_first'}, 'opens with Confirm, Check or Verify'),   # "Extend ..." is not a check
+                ({'kind': 'start'}, 'builds_on must be empty for a start'),
+                ({'kind': 'later'}, 'kind must be one of'),
+                ({'scope': '25 departments'}, 'the number 25'),
+                ({'action': 'Extend the Plagiarism Policy to two departments.'}, 'the number "two"')]:
+            answer = self.answer()
+            answer['tasks'][0].update(change)
+            _, _, problems = tp.validate(given, back, answer)
+            self.assertTrue(any(expect in p for p in problems), (change, problems))
+        answer = self.answer()
+        answer['tasks'][1].update(kind='check_first', action='Check the review log.')
+        _, _, problems = tp.validate(given, back, answer)
+        self.assertTrue(any('a partly evidenced one is extend' in p for p in problems), problems)
 
     def test_a_pillar_whose_answers_keep_failing_gets_plain_tasks(self):
         pillar = {'code': 'AIQIF-C2', 'number': 2, 'name': 'AI Governance and Ethics', 'step': None, 'practices': [
@@ -177,14 +203,18 @@ class StepsTests(SimpleTestCase):
                                           'done_when': 'Done when records show the policy applied.'}]}]}
 
     def good(self):
+        s = lambda step, submit: {'step': step, 'submit': submit}
         return {'tasks': [
-            {'task_id': 'T1', 'steps': [
-                'Ask the Internal Quality Assurance Cell to add an AI section to the Plagiarism Policy draft.',
-                'Circulate the draft to heads of department for comment at their next meeting.',
-                'File the approved policy with the Internal Quality Assurance Cell records.']},
-            {'task_id': 'T2', 'steps': [
-                'Use the approved AI use policy as the checklist for each departmental review.',
-                'Record each review outcome in a shared log kept by the office responsible for quality assurance.']}]}
+            {'task_id': 'T1', 'first_step_submit': '', 'steps': [
+                s('Ask the Internal Quality Assurance Cell to add an AI section to the Plagiarism Policy draft.',
+                  'the draft AI section'),
+                s('Circulate the draft to heads of department for comment at their next meeting.',
+                  'the comments received'),
+                s('File the approved policy with the Internal Quality Assurance Cell records.', 'the approved policy')]},
+            {'task_id': 'T2', 'first_step_submit': '', 'steps': [
+                s('Use the approved AI use policy as the checklist for each departmental review.', 'the checklist'),
+                s('Record each review outcome in a shared log kept by the office responsible for quality assurance.',
+                  'the review log')]}]}
 
     def test_good_steps_pass(self):
         passed, problems = tp.validate_steps(self.given(), self.good(), ['T1', 'T2'])
@@ -193,18 +223,20 @@ class StepsTests(SimpleTestCase):
 
     def test_guardrails(self):
         bad = self.good()
-        bad['tasks'][0]['steps'][0] = 'Buy a Turnitin AI licence for 25 departments.'
-        bad['tasks'][1]['steps'] = ['The office will check it.']
+        bad['tasks'][0]['steps'][0] = {'step': 'Buy a Turnitin AI licence for 25 departments.', 'submit': 'the licence'}
+        bad['tasks'][1]['steps'] = [{'step': 'The office will check it.', 'submit': ''}]
         passed, problems = tp.validate_steps(self.given(), bad, ['T1', 'T2'])
         self.assertEqual(passed, {})
         self.assertTrue(any('Turnitin' in p for p in problems), problems)
         self.assertTrue(any('25' in p for p in problems), problems)
         self.assertTrue(any('open with what to do' in p for p in problems), problems)
         self.assertTrue(any('2 to 6 steps' in p for p in problems), problems)
+        self.assertTrue(any('give what it leaves on record' in p for p in problems), problems)
 
     def test_a_step_repeated_across_tasks_is_sent_back(self):
         bad = self.good()
-        bad['tasks'][1]['steps'] = [bad['tasks'][0]['steps'][1], 'Record each review outcome in a shared log.']
+        bad['tasks'][1]['steps'] = [bad['tasks'][0]['steps'][1],
+                                    {'step': 'Record each review outcome in a shared log.', 'submit': 'the log'}]
         passed, problems = tp.validate_steps(self.given(), bad, ['T1', 'T2'])
         self.assertEqual(set(passed), {'T1'})
         self.assertTrue(any('repeats a step of T1' in p for p in problems), problems)
@@ -219,7 +251,8 @@ class StepsTests(SimpleTestCase):
 
         def model(system, content, schema, name):
             calls.append(name)
-            return {'tasks': [{'task_id': 'T1', 'steps': ['The policy exists.']}]}
+            return {'tasks': [{'task_id': 'T1', 'first_step_submit': '',
+                               'steps': [{'step': 'The policy exists.', 'submit': 'it'}]}]}
         tasks = [{'action': 'Extend the policy.', 'how': '', 'builds_on': '', 'owner': {'name': 'x'}, 'practice_ids': []}]
         n, problems = tp.write_steps({'college': {}, 'pillar': 'Pillar 2', 'passages': []}, tasks, {}, model, lambda: True)
         self.assertEqual((n, calls), (3, ['transformation_steps'] * 3))
@@ -253,32 +286,38 @@ class OneLayerOfHowToTests(SimpleTestCase):
 
         def model(system, content, schema, name):
             seen.update(json.loads(content))
-            return {'tasks': [{'task_id': 'T1', 'steps': [
-                'Present the draft route to the Board of Management for approval at its next meeting.',
-                'File the approved route with the Internal Quality Assurance Cell records.']}]}
+            return {'tasks': [{'task_id': 'T1', 'first_step_submit': 'the draft escalation route', 'steps': [
+                {'step': 'Present the draft route to the Board of Management for approval at its next meeting.',
+                 'submit': 'the minutes recording the approval'},
+                {'step': 'File the approved route with the Internal Quality Assurance Cell records.',
+                 'submit': 'the approved escalation route'}]}]}
         task = self.pinned()
         calls, problems = tp.write_steps(self.base(), [task], self.practices(), model, lambda: True)
         self.assertEqual(problems, [])
         self.assertEqual(seen['tasks'][0]['first_step'], task['how'])
         self.assertEqual(seen['tasks'][0]['approach'], '')
-        self.assertEqual(task['steps'][0], task['how'])
+        self.assertEqual(task['steps'][0], {'step': task['how'], 'submit': 'the draft escalation route'})
         self.assertEqual(len(task['steps']), 3)
 
     def test_a_step_saying_the_first_step_again_is_sent_back(self):
         def model(system, content, schema, name):
-            return {'tasks': [{'task_id': 'T1', 'steps': [
-                'Document the escalation route for digital and AI decisions, naming who refers to whom.',
-                'File the approved route with the Internal Quality Assurance Cell records.']}]}
+            return {'tasks': [{'task_id': 'T1', 'first_step_submit': 'the draft route', 'steps': [
+                {'step': 'Document the escalation route for digital and AI decisions, naming who refers to whom.',
+                 'submit': 'the route'},
+                {'step': 'File the approved route with the Internal Quality Assurance Cell records.',
+                 'submit': 'the approved route'}]}]}
         task = self.pinned()
         _, problems = tp.write_steps(self.base(), [task], self.practices(), model, lambda: True)
         self.assertTrue(any('says again what the task already says' in p for p in problems), problems)
-        self.assertEqual(task['steps'], [task['how']])   # the first step stays; the failed rest is left out
+        # The first step stays; the failed rest is left out.
+        self.assertEqual(task['steps'], [{'step': task['how'], 'submit': ''}])
 
     def test_a_framework_placeholder_is_sent_back(self):
         def model(system, content, schema, name):
-            return {'tasks': [{'task_id': 'T1', 'steps': [
-                'Send each unresolved case to the higher body for a decision.',
-                'File the approved route with the Internal Quality Assurance Cell records.']}]}
+            return {'tasks': [{'task_id': 'T1', 'first_step_submit': 'the draft route', 'steps': [
+                {'step': 'Send each unresolved case to the higher body for a decision.', 'submit': 'the decisions'},
+                {'step': 'File the approved route with the Internal Quality Assurance Cell records.',
+                 'submit': 'the approved route'}]}]}
         task = self.pinned()
         _, problems = tp.write_steps(self.base(), [task], self.practices(), model, lambda: True)
         self.assertTrue(any('the higher body' in p for p in problems), problems)
@@ -303,3 +342,46 @@ class RepetitionTests(SimpleTestCase):
         _, tasks, problems = tp.validate(given, back, answer)
         self.assertEqual(len(tasks), 1)
         self.assertTrue(any('repeats the advice' in p for p in problems), problems)
+
+
+class StandingTests(SimpleTestCase):
+    """Where each dimension stands (Harsha, 2 Dec): the stage reached, strictly in order."""
+
+    def test_a_stage_is_reached_only_on_top_of_the_ones_before(self):
+        rubric = release()
+        c12 = [c['id'] for i in rubric['indicators'] if i['code'] == 'AIQIF-C1.2' for c in i['conditions']]
+        f = [c for c in c12 if c.rsplit('.', 1)[1].startswith('F')]
+        a = [c for c in c12 if c.rsplit('.', 1)[1].startswith('A')]
+        dims = {d['code']: d for d in tp.standing(rubric, {**{c: 1.0 for c in f}, a[0]: 0.5})['AIQIF-C1']}
+        row = dims['AIQIF-C1.2']
+        self.assertEqual((row['reached'], row['next']), ('F', 'A'))
+        self.assertEqual((row['evidenced'], row['partly'], row['not_evidenced'], row['practices']), (2, 1, 3, 6))
+        self.assertEqual(row['stages'], {'F': 'evidenced', 'A': 'partly', 'O': 'not_evidenced'})
+        # Results evidenced over an unfinished foundation: the score counts them, the stage does not.
+        o = [c for c in c12 if c.rsplit('.', 1)[1].startswith('O')]
+        row = {d['code']: d for d in tp.standing(rubric, {c: 1.0 for c in o})['AIQIF-C1']}['AIQIF-C1.2']
+        self.assertEqual((row['reached'], row['next']), (None, 'F'))
+        self.assertEqual(len(tp.standing(rubric, {})), 9)
+
+    def test_a_task_comes_after_the_earlier_stage_of_its_dimension(self):
+        tasks = [{'stage': 'F', 'practice_ids': ['AIQIF-C2.1.F1'], 'action': 'Adopt a policy.'},
+                 {'stage': 'F', 'practice_ids': ['AIQIF-C2.2.F1'], 'action': 'Name a data officer.'},
+                 {'stage': 'A', 'practice_ids': ['AIQIF-C2.1.A1'], 'action': 'Apply the policy.'},
+                 {'stage': 'O', 'practice_ids': ['AIQIF-C2.1.O1'], 'action': 'Review the policy.'}]
+        tp.add_order(tasks)
+        self.assertEqual([t['after'] for t in tasks],
+                         [[], [], ['Adopt a policy.'], ['Adopt a policy.', 'Apply the policy.']])
+
+    def test_a_partly_evidenced_practice_carries_what_is_missing(self):
+        rubric = release()
+        cid = 'AIQIF-C1.2.F2'
+        record = {'condition_id': cid, 'credit': 0.5, 'parts': [
+            {'id': p, 'credited_as': 'full' if n == 0 else 'none'}
+            for n, p in enumerate(['p1', 'p2'])]}
+        pillars = tp.selection(rubric, {cid: record})
+        row = next(p for pl in pillars for p in pl['practices'] if p['id'] == cid)
+        self.assertEqual(row['status'], 'partly')
+        self.assertEqual(len(row['still_missing']), 1)
+        self.assertIn('escalation or referral route', row['still_missing'][0])
+        untouched = next(p for pl in pillars for p in pl['practices'] if p['id'] == 'AIQIF-C1.2.F1')
+        self.assertEqual(untouched['still_missing'], [])

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { monthsLabel, orderedTasks, practicesLine, practiceTone, stageName, tasksByPhase, whoLeads, PRACTICE_WORDS } from './readinessPlan.ts';
+import { afterLine, monthsLabel, orderedTasks, practicesLine, practiceTone, stageName, standingLine, stageStatus, stepParts, tasksByPhase, whoLeads, PRACTICE_WORDS } from './readinessPlan.ts';
 
 const task = (id: string, status: 'planned' | 'active' | 'blocked' | 'complete', phase: string | null = 'Foundations', later = false) => ({
   id, title: id, detail: '', builds_on: '', suggested_lead: '', lead_is_suggested: false, recommended: false,
@@ -52,4 +52,26 @@ test('tasks are grouped by phase in the pace, then the work beyond it last', () 
   assert.deepEqual(groups.map((g) => g.title), ['Foundations', 'Putting them into practice', 'Your own tasks', 'Later: beyond your pace']);
   assert.deepEqual(groups[0].tasks.map((t) => t.id), ['b', 'c']);
   assert.ok(groups[3].later);
+});
+
+test('a step reads the same whether written before or after steps carried what to submit', () => {
+  assert.deepEqual(stepParts('Draft the route.'), { step: 'Draft the route.', submit: '' });
+  assert.deepEqual(stepParts({ step: 'Draft the route.', submit: 'the draft route' }), { step: 'Draft the route.', submit: 'the draft route' });
+});
+
+test('where a dimension stands, in words', () => {
+  const d = (reached: 'F' | 'A' | 'O' | null, next: 'F' | 'A' | 'O' | null) => ({
+    reached, next, reached_name: { F: 'Foundations', A: 'Putting them into practice', O: 'Measuring results' }[reached ?? 'F'],
+    next_name: { F: 'Foundations', A: 'Putting them into practice', O: 'Measuring results' }[next ?? 'F'] });
+  assert.equal(standingLine(d(null, 'F')), 'Not yet at foundations');
+  assert.equal(standingLine(d('F', 'A')), 'Foundations reached; next: putting them into practice');
+  assert.equal(standingLine(d('O', null)), 'All three stages evidenced');
+  assert.equal(stageStatus('partly'), 'partly');
+  assert.equal(stageStatus('not_evidenced'), 'not_shown');
+});
+
+test('what a task comes after', () => {
+  assert.equal(afterLine([]), '');
+  assert.equal(afterLine(['Adopt a policy.']), 'After: Adopt a policy');
+  assert.equal(afterLine(['Adopt a policy.', 'Apply it.', 'Name a lead.']), 'After: Adopt a policy, and 2 more');
 });
