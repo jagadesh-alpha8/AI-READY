@@ -132,6 +132,8 @@ class TransformationPlanFlowTests(APITestCase):
         self.assertTrue(all(isinstance(s, dict) and s['step'] and 'submit' in s for t in tasks for s in t['steps']))
         self.assertTrue(all('kind' in t and 'scope' in t and isinstance(t['after'], list) for t in tasks))
         self.assertTrue(any(t['after'] for t in tasks if t['stage'] == 'A'))
+        # A Stage 1 result: practices where nothing was found are checked first (Harsha, 2 Dec).
+        self.assertTrue(any(t['kind'] == 'check_first' and t['written'] for t in tasks), [t['kind'] for t in tasks])
         self.assertTrue(all(len(p['dimensions']) == 4 for p in plan['pillars']))
         for t in tasks:
             self.assertEqual(t['months'], [1, 4] if t['stage'] == 'F' else [5, 12])
