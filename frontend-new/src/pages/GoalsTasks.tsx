@@ -171,7 +171,7 @@ function GoalsBody({ sprint }: { sprint: Sprint }) {
                                   {t.overdue && ' · overdue'}
                                   {t.builds_on && <> · builds on {t.builds_on}</>}
                                   {t.completes.length > 0
-                                    ? t.completes.map((c) => <span key={c.id}><br /><b>{c.label}:</b> complete when {c.done_when}</span>)
+                                    ? t.completes.map((c) => <span key={c.id}><br />Complete when {c.done_when}</span>)
                                     : t.evidence_due && <><br />{t.evidence_due}</>}
                                 </small>
                                 {t.steps.length > 0 && <SuggestedSteps steps={t.steps} spending={t.spending} />}
