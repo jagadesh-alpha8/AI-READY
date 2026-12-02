@@ -229,3 +229,13 @@
 .ws .plan-steps { margin-top: 8px; font-size: 13px; }
 .ws .plan-steps > summary { cursor: pointer; color: var(--green); font-weight: 600; }
 .ws .plan-steps ol { margin: 6px 0 0; padding-left: 20px; display: grid; gap: 4px; }
+
+/* Where each dimension stands, and the plan task's scope and steps' deliverables (2 Dec 2026). */
+.ws .plan-standing { margin: 12px 0 8px; padding: 12px 14px; border: 1px solid var(--line, #e3e7e3); border-radius: 10px; }
+.ws .plan-standing h4 { margin: 0 0 8px; font-size: 13px; }
+.ws .plan-standing ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.ws .plan-standing li { display: flex; justify-content: space-between; gap: 12px; align-items: center; font-size: 13px; }
+.ws .plan-standing li > span:first-child { display: grid; gap: 2px; }
+.ws .plan-standing-stages { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
+.ws .plan-task-scope { font-size: 13px; margin: 4px 0; }
+.ws .plan-step-submit { display: block; color: var(--muted); font-size: 12px; }

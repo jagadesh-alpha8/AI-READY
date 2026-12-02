@@ -1,4 +1,4 @@
-import type { PlanStatus, PracticeStatus, ReadinessGoal, ReadinessTask } from '../types/api';
+import type { DimensionStanding, PlanStatus, PlanStep, PracticeStatus, ReadinessGoal, ReadinessTask } from '../types/api';
 import type { Tone } from './format';
 
 /** The words the Goals and tasks screen uses; kept here so the screen and its tests agree. */
@@ -58,4 +58,27 @@ export function tasksByPhase(tasks: ReadinessTask[]): { key: string; title: stri
     group.tasks.push(task);
   }
   return groups.sort((a, b) => Number(a.later) - Number(b.later));
+}
+
+/** A step as {step, submit}: plans written before 2 Dec 2026 hold plain strings. */
+export function stepParts(step: PlanStep): { step: string; submit: string } {
+  return typeof step === 'string' ? { step, submit: '' } : { step: step.step, submit: step.submit || '' };
+}
+
+/** "Foundations reached; next: putting them into practice", "Not yet at foundations", "All three stages evidenced". */
+export function standingLine(d: Pick<DimensionStanding, 'reached' | 'reached_name' | 'next' | 'next_name'>): string {
+  if (!d.reached) return `Not yet at ${d.next_name.toLowerCase()}`;
+  if (!d.next) return 'All three stages evidenced';
+  return `${d.reached_name} reached; next: ${d.next_name.toLowerCase()}`;
+}
+
+/** A stage's standing in the practice words: evidenced, partly evidenced, not evidenced. */
+export const stageStatus = (s: 'evidenced' | 'partly' | 'not_evidenced'): PracticeStatus =>
+  s === 'evidenced' ? 'shown' : s === 'partly' ? 'partly' : 'not_shown';
+
+/** "After: Adopt a policy" or "After: Adopt a policy, and 2 more". */
+export function afterLine(after: string[] | undefined): string {
+  if (!after?.length) return '';
+  const first = after[0].replace(/\.$/, '');
+  return after.length === 1 ? `After: ${first}` : `After: ${first}, and ${after.length - 1} more`;
 }

@@ -152,7 +152,9 @@ class Command(BaseCommand):
                 for p in given['passages']:
                     by_where.setdefault(p['where'], []).append(p)
                 every = ' '.join(p['text'] + ' ' + p['where'] for p in given['passages'])
-                asks = ' '.join(r.get('what_it_asks', '') + ' ' + r.get('done_when', '') for r in given.get('requirements') or [])
+                asks = ' '.join(' '.join([r.get('label') or '', r.get('standard') or '', r.get('requirement') or '',
+                                          r.get('what_it_asks') or '', r.get('done_when') or ''])
+                                for r in given.get('requirements') or [])
                 out = [f'<div class="step"><b>Step {esc(key)}</b> ({esc(s.get("kind"))})']
                 for field in ('action', 'builds_on', 'not_found', 'first_step'):
                     claim = field in ('builds_on', 'not_found')

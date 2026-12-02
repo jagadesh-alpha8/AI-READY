@@ -412,6 +412,10 @@ class Task(models.Model):
     # them spends money or takes on people (the task may need spending approval).
     steps = models.JSONField(default=list, blank=True)
     spending = models.BooleanField(default=False)
+    # How the work starts (2 Dec 2026, Harsha): 'check_first' (not evidenced, but the institution may already do it),
+    # 'extend', 'start', or '' for a plain task; and the proposed size of a first version, for the college to confirm.
+    kind = models.CharField(max_length=20, blank=True)
+    scope = models.CharField(max_length=300, blank=True)
     dated_by_pace = models.BooleanField(default=False, help_text='Its date follows the chosen pace until set by hand.')
     order = models.PositiveSmallIntegerField(default=0)
 

@@ -31,6 +31,25 @@ class DoneWhenTests(SimpleTestCase):
             self.assertTrue(line.endswith('.') and line[0].islower() or line.startswith('AI'), c['id'])
             self.assertIsNone(re.search(r'AIQIF|\bC\d\.\d|\b[FAO]\d\b', line), c['id'])
 
+    def test_every_line_stands_alone(self):
+        """Each line is printed on its own (the plan, Goals and tasks, the writers' inputs): none points at another
+        practice's object ("those decisions", "that priority"), as the rubric's second practices do (2 Dec 2026)."""
+        sequel = re.compile(r'\b(?:those|these|such)\b|\bthat (?!is\b|are\b|was\b|were\b|has\b|have\b|role\b)'
+                            r'(?:[a-z\-]+ ){0,2}(?:priority|decisions?|service|tool|guidance|inventory|use|activity|work|'
+                            r'learning|offer|environment|project|function|support|outcome|review|content|portfolio)\b')
+        for cid, entry in ns._done_when_file().items():
+            self.assertIsNone(sequel.search(entry['done_when']), (cid, entry['done_when']))
+
+    def test_no_reader_line_uses_a_framework_placeholder(self):
+        """The writers are told to write from these lines and never to use the framework's placeholders ("the higher
+        body"), so the lines themselves use none (2 Dec 2026)."""
+        from .capability.house_style import abstractions
+        from .capability.presentation import _labels
+        for cid, entry in ns._done_when_file().items():
+            self.assertEqual(abstractions(entry['done_when']), [], cid)
+        for cid, row in _labels().items():
+            self.assertEqual(abstractions(row['looked_for']) + abstractions(row['label']), [], cid)
+
     def test_a_changed_sentence_shows_the_sentence_not_an_old_line(self):
         condition = {'id': 'AIQIF-C1.1.F1', 'text': 'An approved plan names an AI priority and a budget.'}
         self.assertEqual(ns.done_when(condition), 'an approved plan names an AI priority and a budget.')
@@ -60,9 +79,11 @@ def given(credited=True):
     ]
     return {'college': {'name': 'Vels Institute', 'type': 'university', 'size': {}}, 'area': 'Data and infrastructure',
             'topic': 'Data readiness', 'stage': 'Set up',
-            'requirements': [{'what_it_asks': 'A register identifies relevant institutional datasets or systems.',
+            'requirements': [{'label': 'List of data systems',
+                              'standard': 'A register lists the institution’s main datasets or data systems.',
+                              'requirement': 'A register identifies relevant institutional datasets or systems.',
                               'done_when': 'Done when: a register lists the relevant datasets or systems your institution holds.',
-                              'label': ns.PARTLY if credited else ns.NOT_FOUND, 'what_counts': [],
+                              'status': ns.PARTLY if credited else ns.NOT_FOUND, 'parts': [],
                               'counts_only_as_related': []}],
             'passages': passages}
 

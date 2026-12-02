@@ -498,11 +498,6 @@ def _and(lines):
     return (', and '.join(parts) + '.') if parts else ''
 
 
-#: A "done when" line that points back at the practice before it ("those decisions", "that guidance"): 40 of 216
-#: do, and most second practices of a stage read as a sequel; that reads well after the first, not alone.
-POINTS_BACK = re.compile(r'\b(?:those|these|such|that|it|its)\b(?! is| was| are| has)', re.I)
-
-
 def _unless_same(line, other):
     """line, or '' when it says the same as other (four in five of its words of four letters or more are in other)."""
     words = lambda t: set(re.findall(r'[a-z]{4,}', (t or '').lower()))
@@ -510,19 +505,14 @@ def _unless_same(line, other):
     return '' if mine and len(mine & theirs) >= 0.8 * len(mine) else line
 
 
-def _standalone(requirements):
-    """The step's "done when" lines; a first line that points back at a practice the step doesn't include is
-    replaced by that practice's own stand-alone "we looked for" sentence (practice_labels_v1.json)."""
-    lines = []
-    for n, r in enumerate(requirements):
-        line = r['done_when']
-        # The second practice of a stage (F2, A2, O2) is written as a sequel to the first ("the pathway includes...").
-        if n == 0 and (r['id'].endswith('2') or POINTS_BACK.search(line)):
-            looked = practice_label(r['id'])[1]
-            if looked:
-                line = looked[:1].lower() + looked[1:].rstrip('.') + '.' if not looked[1:2].isupper() else looked
-        lines.append(line)
-    return lines
+def instruction(standards):
+    """A plain task's title from its practices' standards (practice_labels_v1.json "looked_for", sentences that
+    stand alone): "Make sure an approved policy addresses the use of AI." Never the
+    short labels, which are table headings and can read as fragments in a title ("Put in place who the resources serve",
+    2 Dec 2026). Shared by the reports' plain checklist and the transformation plan's plain tasks."""
+    parts = [s.strip().rstrip('.') for s in standards if s and s.strip()]
+    lower = lambda s: s if s[1:2].isupper() else s[:1].lower() + s[1:]   # "AI ..." keeps its capitals
+    return ('Make sure ' + ', and '.join(lower(s) for s in parts) + '.') if parts else ''
 
 
 def step_view(action):
@@ -532,20 +522,19 @@ def step_view(action):
     if lead:
         # House style (30 Nov 2026): no "(suggested)"; a generic role is offered as the natural home for the step.
         lead += ' (where no other office is designated)' if owner.get('suggested') else ''
-    labels = [practice_label(r['id'])[0] for r in action.get('requirements') or []]
+    standards = [practice_label(r['id'])[1] for r in sorted(action.get('requirements') or [], key=lambda r: r['id'])]
     written = bool(action.get('generated'))
-    lower = lambda l: l if l[1:2].isupper() else l[:1].lower() + l[1:]   # "AI ..." keeps its capitals
-    title = action.get('action') if written else ('Put in place ' + ' and '.join(lower(l) for l in labels)
-                                                   if labels else action.get('title', ''))
+    title = action.get('action') if written else (instruction(standards) or action.get('title', ''))
     if written and action.get('kind') == 'start':
         builds = NOTHING_YET
     else:
         builds = action.get('builds_on') or ''
     return {'title': title, 'kind': KIND_LABELS.get(action.get('kind') or '', ''), 'builds_on': builds, 'lead': lead,
             'done_when': [r['done_when'] for r in action.get('requirements') or [] if r.get('done_when')],
-            # In rubric order (F1 before F2), whatever order the step was chosen in: the second line refers to the first.
-            'done_when_text': _and(_standalone(sorted((r for r in action.get('requirements') or [] if r.get('done_when')),
-                                                      key=lambda r: r['id']))),
+            # In rubric order (F1 before F2), whatever order the step was chosen in. Every line stands alone
+            # (done-when-3, 2 Dec 2026), so none is swapped for another sentence here.
+            'done_when_text': _and([r['done_when'] for r in sorted(
+                (r for r in action.get('requirements') or [] if r.get('done_when')), key=lambda r: r['id'])]),
             'start': action.get('kind') == 'start', 'written': written, 'first_step': action.get('first_step') or '',
             'have': action.get('have') or [], 'related': action.get('related') or []}
 
@@ -737,11 +726,9 @@ def build(payload, sentences=None):
                 rows.append({'id': condition['id'], 'label_short': label, 'looked_for': looked_for,
                              'text': _sentence(condition['text']), 'status': status,
                              'label': next_steps.label(condition['id'], cr, not_started),
-                             # Printed alone ("Next: Done when ..."), so it stands alone (_standalone); left out where
-                             # it would only repeat the "We looked for" line above it.
-                             'done_when': _unless_same(
-                                 _standalone([{'id': condition['id'], 'done_when': next_steps.done_when(condition)}])[0],
-                                 looked_for) if cr < 1 else '',
+                             # Printed alone ("Next: Done when ..."); every line stands alone (done-when-3). Left
+                             # out where it would only repeat the "We looked for" line above it.
+                             'done_when': _unless_same(next_steps.done_when(condition), looked_for) if cr < 1 else '',
                              'stage': STAGE_WORDS.get(condition['id'].rsplit('.', 1)[-1][:1], ''),
                              'quote': _quote(cite['quote'], 260) if cite and cr > 0 else '',
                              # The detailed report cites the documents instead of quoting them (Harsha, 26 Nov).

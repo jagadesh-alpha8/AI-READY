@@ -28,11 +28,11 @@ from functools import lru_cache
 from pathlib import Path
 
 from . import glossary
-from .house_style import vocabulary_problems
+from .house_style import abstraction_problems, vocabulary_problems
 from .explanations import MACHINERY, NUMBER, NUMBER_WORDS, PERCENT, WIDENING, _norm, _spans
 
 logger = logging.getLogger(__name__)
-VERSION = 'next-steps-0.6'   # 0.6 (1 Dec 2026): the writer may spell out an abbreviation the documents leave short (initials must match). 0.5 (1 Dec 2026): fail small (three attempts, failed parts left out), abbreviations paired in the names check, house style on hedging
+VERSION = 'next-steps-0.7'   # 0.7 (2 Dec 2026): written from each practice's label and standard (the house style's reader-facing wording), the rubric's sentence and parts marked as the assessors' language; the assessors' abstractions ("the higher body") rejected in what the step recommends. 0.6 (1 Dec 2026): the writer may spell out an abbreviation the documents leave short (initials must match). 0.5 (1 Dec 2026): fail small (three attempts, failed parts left out), abbreviations paired in the names check, house style on hedging
 DONE_WHEN_FILE = Path(__file__).with_name('done_when_v2.json')   # 1 Dec 2026: the management register (v1 kept)
 BUILDS_ON_FILE = Path(__file__).with_name('builds_on_v1.json')
 KINDS = ('extend', 'name', 'start')
@@ -292,8 +292,11 @@ def stored(run_id, event_id):
 
 TASK = """Your task: one recommended next step for the institution, built only from the passages you are given.
 
-You are given ONE action that has already been chosen, the practice(s) it is about (what each asks, and when it \
-counts as done), and passages from the institution's own documents. Each passage has an id (P1, P2, ...), the document \
+You are given ONE action that has already been chosen, the practice(s) it is about, and passages from the \
+institution's own documents. Each practice has its "label" and "standard" (what it asks, in the words the reader \
+sees), when it counts as done, and its status; and, in the assessors' working language, its "requirement" and \
+"parts". Write from the label, the standard and the done-when line; the requirement and parts say exactly what was \
+assessed and are never copied. Each passage has an id (P1, P2, ...), the document \
 and page it comes from, and a role:
 - "credited": the assessment found this passage evidences part of this practice.
 - "seen": read for this dimension; it may or may not bear on the practice.
@@ -536,6 +539,7 @@ def packet(action, target):
                 return excerpt.get('text')
         return quote
 
+    from .presentation import practice_label
     asks = []
     requirements = []
     for c in action['conditions']:
@@ -543,9 +547,15 @@ def packet(action, target):
         credit = credit_of(record)
         parts = (target['parts'].get(c['id']) or {}).get('parts') or []
         asks += [c['text'], done_when(c)] + [p.get('full') or '' for p in parts]
-        requirements.append({'what_it_asks': c['text'], 'done_when': 'Done when: ' + done_when(c),
-                             'label': label(c['id'], credit, target['not_started']),
-                             'what_counts': [p.get('full') for p in parts if p.get('full')],
+        # The house style's contract (house_style.PREAMBLE): "label" and "standard" are the reader-facing wording
+        # the step is written from; "requirement" and "parts" are the assessors' working language, given so the
+        # writer knows exactly what was assessed, never to be copied ("the higher body", "those decisions": run 4,
+        # 2 Dec 2026, when the rubric's sentence was given as "what it asks").
+        practice, standard = practice_label(c['id'], c.get('text', ''))
+        requirements.append({'label': practice, 'standard': standard, 'done_when': 'Done when: ' + done_when(c),
+                             'status': label(c['id'], credit, target['not_started']),
+                             'requirement': c['text'],
+                             'parts': [p.get('full') for p in parts if p.get('full')],
                              'counts_only_as_related': [p.get('related') for p in parts if p.get('related')]})
         cites = record.get('citations') or [x for p in record.get('parts') or [] for x in p.get('citations') or []]
         if credit > 0:
@@ -614,6 +624,9 @@ def check_context(college, headings, passages, given_lines):
                       + [p['text'] + ' ' + p['where'] for p in passages] + list(given_lines))
     return {'everything': _norm(joined),
             'passage_words': set(re.findall(r'[a-z]+', _norm(' '.join(p['text'] for p in passages)))),
+            # The institution's own words only (not the lines it was given): a framework placeholder ("the higher
+            # body") passes only where the college's documents use it.
+            'passage_text': _norm(' '.join(p['text'] for p in passages)),
             # For the names check: the same text with abbreviations and their full names paired (grounding.py,
             # 1 Dec 2026), so "Internal Quality Assurance Cell" passes where the passages say "IQAC".
             'names_base': extended(joined),
@@ -639,6 +652,7 @@ def field_problems(where, value, ctx, recommending=False):
     if ABSENCE.search(value) and not ABSENCE.search(everything):
         problems.append(f'{where}: claims something is absent; say what is not evidenced in the documents reviewed.')
     problems += vocabulary_problems(where, value, allowed=everything)
+    problems += abstraction_problems(where, value, allowed=ctx.get('passage_text', ''))
     if PERSON.search(value):
         problems.append(f'{where}: names a person; name an office or role.')
     for number in NUMBER.findall(value):
@@ -680,7 +694,8 @@ def validate(given, output, lenient=False):
     passages = {p['id']: p for p in given['passages']}
     credited = {p['id'] for p in given['passages'] if p['role'] == 'credited'}
     ctx = check_context(given['college'], [given['area'], given['topic']], given['passages'],
-                        [r['what_it_asks'] + ' ' + r['done_when'] for r in given['requirements']])
+                        [' '.join([r.get('label') or '', r.get('standard') or '', r.get('requirement') or '',
+                                   r['done_when']]) for r in given['requirements']])
     everything = ctx['everything']
     out = output or {}
     text = {'action': _clean(out.get('action')), 'builds_on': _clean(out.get('builds_on')),

@@ -125,12 +125,17 @@ def _add_task(goal, task, conditions, dates, order):
     stage = task['stage']
     _, due = dates.get(stage, (None, None))
     owner = task.get('owner') or {}
+    steps = list(task.get('steps') or [])
     return Task.objects.create(
-        initiative=goal, title=(task.get('action') or '')[:300], detail=task.get('how') or '',
+        # One layer of how-to (2 Dec 2026): a task with suggested steps keeps them as its how-to; the plan's "how" is
+        # their brief (a recommended step's first step is their step 1), so it becomes the detail only where there
+        # are no steps. The detail stays free for the college's own notes.
+        initiative=goal, title=(task.get('action') or '')[:300], detail='' if steps else task.get('how') or '',
         builds_on=(task.get('builds_on') or '')[:200], suggested_lead=(owner.get('name') or '')[:200],
         lead_is_suggested=bool(owner.get('suggested')), recommended=bool(task.get('recommended')),
         written=bool(task.get('written')), stage=stage, practice_ids=list(task['practice_ids']),
-        steps=list(task.get('steps') or []), spending=bool(task.get('spending')),
+        steps=steps, spending=bool(task.get('spending')),
+        kind=(task.get('kind') or '')[:20], scope=(task.get('scope') or '')[:300],
         practice_id=task['practice_ids'][0] if task['practice_ids'] else '',
         evidence_due=_evidence_line(task['practice_ids'], conditions), order=order, due_date=due,
         dated_by_pace=True)
@@ -264,12 +269,16 @@ def refresh(plan, user):
 def _spell_tasks(aims, tasks):
     """Abbreviations spelled out where first used in a pillar's goal, as on the plan page (spell_out_pillar)."""
     from apps.scoring.capability.transformation_plan import spell_out_pillar
-    shaped = [{'action': t['title'], 'how': t['detail'], 'builds_on': t['builds_on'],
-               'owner': {'name': t['suggested_lead']}, 'steps': t['steps']} for t in tasks]
+    from apps.scoring.capability.transformation_plan import add_order
+    shaped = [{'action': t['title'], 'how': t['detail'], 'builds_on': t['builds_on'], 'scope': t.get('scope') or '',
+               'owner': {'name': t['suggested_lead']}, 'steps': t['steps'], 'stage': t.get('stage'),
+               'practice_ids': t.get('practice_ids') or []} for t in tasks]
     spell_out_pillar(aims, shaped)
+    add_order(shaped)
     for t, out in zip(tasks, shaped):
         t['title'], t['detail'], t['builds_on'] = out['action'], out['how'], out['builds_on']
-        t['suggested_lead'], t['steps'] = out['owner']['name'], out['steps']
+        t['suggested_lead'], t['steps'], t['scope'] = out['owner']['name'], out['steps'], out['scope']
+        t['after'] = out['after']
 
 
 def _credits(found):
@@ -291,7 +300,7 @@ def _task(t, today, in_pace):
     return {'id': str(t.id), 'title': t.title, 'detail': t.detail, 'builds_on': t.builds_on,
             'suggested_lead': t.suggested_lead, 'lead_is_suggested': t.lead_is_suggested,
             'recommended': t.recommended, 'written': t.written, 'stage': t.stage or None,
-            'steps': list(t.steps or []), 'spending': t.spending,
+            'steps': list(t.steps or []), 'spending': t.spending, 'kind': t.kind, 'scope': t.scope,
             'phase': PHASE_NAMES.get(t.stage) if t.stage else None,
             'later': bool(t.stage) and t.stage not in in_pace and t.due_date is None,
             'owner': t.owner, 'due_date': t.due_date, 'status': t.status,
@@ -336,6 +345,9 @@ def payload(sprint, user):
     in_pace = set(stage_dates(plan.pace, plan.starts_on))
 
     goals = list(plan.goals.prefetch_related('tasks').order_by('phase', 'goal_key'))
+    # Where each dimension stands, measured against the newest published result (the plan's own when none newer).
+    from apps.scoring.capability.transformation_plan import standing
+    stands = standing(source[0], credits if credits is not None else start_credits) if source else {}
     rows = []
     for g in goals:
         practices = []
@@ -362,6 +374,7 @@ def payload(sprint, user):
             'owner': g.owner, 'status': g.status, 'status_label': STATUS_LABELS.get(g.status, g.status),
             'target_date': g.target_date, 'dated_by_pace': g.dated_by_pace,
             'practices': practices, 'practices_shown': sum(p['status'] == 'shown' for p in practices),
+            'dimensions': stands.get(g.goal_key, []),
             'overdue': g.status != Initiative.Status.COMPLETE and g.target_date is not None and g.target_date < today,
             'tasks': tasks})
     now = [t for r in rows for t in r['tasks'] if not t['later']]

@@ -6,9 +6,9 @@ import { useResource } from '../hooks/useResource';
 import { pathOf } from '../navigation';
 import { getReadinessPlan, setReadinessPace } from '../services/assessments';
 import { getTransformationPlan, writeTransformationPlan } from '../services/capability';
-import type { PaceName, PlanPillarView, PlanTaskView, ReadinessPlan, Sprint, TransformationPlanResponse } from '../types/api';
+import type { DimensionStanding, DurationOption, PaceName, PlanPillarView, PlanStep, PlanTaskView, ReadinessPlan, Sprint, TransformationPlanResponse } from '../types/api';
 import { errorMessage } from '../utils/errors';
-import { monthsLabel, PRACTICE_WORDS, practiceTone } from '../utils/readinessPlan';
+import { afterLine, monthsLabel, PRACTICE_WORDS, practiceTone, stageStatus, standingLine, stepParts } from '../utils/readinessPlan';
 import { Icon } from './Icon';
 import { NoResult } from './NoResult';
 import { useResultView } from './useResult';
@@ -94,7 +94,7 @@ function Body({ sprint }: { sprint: Sprint }) {
                 <div className="duration">{d.label}</div>
                 <p>{d.scope}.</p>
                 <small>{d.practices} practice{d.practices === 1 ? '' : 's'} to work on</small>
-                <p className="route-projection">If completed: <strong>{d.projection.tier}</strong>, about {d.projection.score} out of 100</p>
+                <p className="route-projection">If completed: <ProjectionText projection={d.projection} /></p>
               </div>
             </button>
           );
@@ -194,6 +194,7 @@ function PillarPlan({ pillar, open }: { pillar: PlanPillarView; open: boolean })
           <p className="muted">{pillar.open === 0 ? 'Every practice in this pillar is already evidenced.'
             : `The ${pillar.beyond} practice${pillar.beyond === 1 ? '' : 's'} still open here come${pillar.beyond === 1 ? 's' : ''} in a longer time scale.`}</p>
         )}
+        {pillar.dimensions && pillar.dimensions.length > 0 && <DimensionStandings dimensions={pillar.dimensions} />}
         {pillar.aims.length > 0 && (
           <ul className="plan-aims">
             {pillar.aims.map((a) => <li key={a.stage}><span className="muted">{a.phase}:</span> {a.text}</li>)}
@@ -221,17 +222,22 @@ function PlanTask({ task }: { task: PlanTaskView }) {
       <div className="plan-task-head">
         <strong>{task.action}</strong>
         {task.recommended && <Pill tone="good" label="Recommended next step" />}
+        {task.kind === 'check_first' && <Pill tone="neutral" label="Check first" />}
       </div>
-      {task.how && <p>{task.how}</p>}
+      {/* One layer of how-to: the steps carry out the task's brief (a recommended step's first step is their step 1),
+          so the brief shows only where a task has no steps. */}
+      {task.how && task.steps.length === 0 && <p>{task.how}</p>}
+      {task.scope && <p className="plan-task-scope"><span className="muted">Suggested scope, to confirm:</span> {task.scope}</p>}
       <p className="plan-task-meta">
         {task.builds_on && <>Builds on {task.builds_on}. </>}
         Led by {task.owner.name}{task.owner.suggested ? ' (suggested)' : ''}.
+        {task.after && task.after.length > 0 && <> {afterLine(task.after)}.</>}
       </p>
       {task.steps.length > 0 && <SuggestedSteps steps={task.steps} spending={task.spending} />}
       <ul className="plan-practices">
         {task.practices.map((p) => (
           <li key={p.id}>
-            <span><b>{p.label}</b> <span className="muted">Complete when {p.done_when}</span></span>
+            <span className="muted">Complete when {p.done_when}</span>
             <Pill tone={practiceTone(p.status)} label={PRACTICE_WORDS[p.status]} />
           </li>
         ))}
@@ -240,16 +246,56 @@ function PlanTask({ task }: { task: PlanTaskView }) {
   );
 }
 
+/** "If completed: ..." for a time scale. The longest takes in every practice, which any college would turn into 100
+ * out of 100, so it is said in words rather than as a number (2 Dec 2026). */
+export function ProjectionText({ projection }: { projection: DurationOption['projection'] }) {
+  if (projection.every_practice || projection.score === null) {
+    return <>every practice in the assessment evidenced, the <strong>{projection.tier}</strong> tier</>;
+  }
+  return <><strong>{projection.tier}</strong>, about {projection.score} out of 100</>;
+}
+
 /** A task's suggested implementation (2 Dec 2026): the steps an administrator could follow, offered as a starting
  * point. Folded by default so the plan stays readable; a mark where a step spends money or takes on people. */
-export function SuggestedSteps({ steps, spending }: { steps: string[]; spending: boolean }) {
+export function SuggestedSteps({ steps, spending }: { steps: PlanStep[]; spending: boolean }) {
   return (
     <details className="plan-steps">
       <summary>
         Suggested implementation ({steps.length} step{steps.length === 1 ? '' : 's'})
         {spending && <> <Pill tone="warn" label="May need spending approval" /></>}
       </summary>
-      <ol>{steps.map((step, i) => <li key={i}>{step}</li>)}</ol>
+      <ol>
+        {steps.map((s, i) => {
+          const { step, submit } = stepParts(s);
+          return <li key={i}>{step}{submit && <small className="plan-step-submit">To submit: {submit}</small>}</li>;
+        })}
+      </ol>
     </details>
+  );
+}
+
+/** Where each of a pillar's dimensions stands (Harsha, 2 Dec 2026): the stage reached, strictly in order, and each
+ * stage's standing. The stages are the framework's own: two practices each. */
+export function DimensionStandings({ dimensions }: { dimensions: DimensionStanding[] }) {
+  return (
+    <div className="plan-standing">
+      <h4>Where each dimension stands</h4>
+      <ul>
+        {dimensions.map((d) => (
+          <li key={d.code}>
+            <span><strong>{d.name}</strong><small className="muted">{standingLine(d)} · {d.evidenced} of {d.practices} practices evidenced</small></span>
+            <span className="plan-standing-stages">
+              {(['F', 'A', 'O'] as const).map((s) => (
+                <Pill key={s} tone={practiceTone(stageStatus(d.stages[s]))}
+                  label={{ F: 'Foundations', A: 'In practice', O: 'Results' }[s]} />
+              ))}
+            </span>
+          </li>
+        ))}
+      </ul>
+      <p className="muted" style={{ fontSize: 12, margin: '6px 0 0' }}>
+        A stage counts as reached once its practices, and those of every stage before it, are evidenced in full.
+      </p>
+    </div>
   );
 }

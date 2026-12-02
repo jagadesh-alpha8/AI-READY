@@ -102,8 +102,11 @@ class TransformationPlanFlowTests(APITestCase):
         self.assertEqual(before['status'], 'not_started')
         self.assertFalse(before['plan']['written'])
         self.assertEqual([d['label'] for d in before['durations']], ['3–6 months', '6–12 months', '12–18 months'])
-        scores = [d['projection']['score'] for d in before['durations']]
+        scores = [d['projection']['score'] for d in before['durations'][:2]]
         self.assertEqual(scores, sorted(scores))
+        # 12–18 months takes in every practice: 100 for any college, so it is said in words, never as a number.
+        self.assertEqual([d['projection']['every_practice'] for d in before['durations']], [False, False, True])
+        self.assertIsNone(before['durations'][2]['projection']['score'])
         # After: written, every pillar in order, only this duration's stages, each task with its months.
         self.assertEqual(after['status'], 'written')
         plan = after['plan']
@@ -124,6 +127,12 @@ class TransformationPlanFlowTests(APITestCase):
             pillar = next(p for p in plan['pillars'] if t in p['tasks'])
             self.assertTrue(any('repeats a step' in e for e in payload['errors'].get(pillar['code'], [])))
         self.assertIn('transformation_steps', self.schemas)
+        # Harsha, 2 Dec: each step says what to submit; each task says how it starts and what it comes after;
+        # each pillar says where its four dimensions stand.
+        self.assertTrue(all(isinstance(s, dict) and s['step'] and 'submit' in s for t in tasks for s in t['steps']))
+        self.assertTrue(all('kind' in t and 'scope' in t and isinstance(t['after'], list) for t in tasks))
+        self.assertTrue(any(t['after'] for t in tasks if t['stage'] == 'A'))
+        self.assertTrue(all(len(p['dimensions']) == 4 for p in plan['pillars']))
         for t in tasks:
             self.assertEqual(t['months'], [1, 4] if t['stage'] == 'F' else [5, 12])
             self.assertTrue(t['practices'])
@@ -217,9 +226,12 @@ class TransformationPlanFlowTests(APITestCase):
                 self.assertTrue(t['evidence_due'].startswith('Complete when '))
                 self.assertEqual([c['id'] for c in t['completes']], source_task['practice_ids'])
                 self.assertEqual(t['steps'], source_task['steps'])
+                self.assertEqual((t['kind'], t['scope']), (source_task.get('kind', ''), source_task.get('scope', '')))
+                self.assertIsInstance(t['after'], list)
                 self.assertIn('spending', t)
                 self.assertTrue(all(c['label'] and c['done_when'] for c in t['completes']))
                 self.assertFalse(t['later'])   # Gradual takes in every stage
+            self.assertEqual(len(goal['dimensions']), 4)
             self.assertEqual(sorted(p['id'] for p in goal['practices']),
                              sorted(c for t in source['tasks'] for c in t['practice_ids']))
         start = date.fromisoformat(str(data['starts_on']))

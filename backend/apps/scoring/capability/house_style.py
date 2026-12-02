@@ -43,7 +43,10 @@ board paper describes the institution; it does not address it. Never write "you"
 - It states its conclusion first. The first sentence says what is true of the institution on this point; the \
 evidence follows.
 - It is specific. Name the programme, policy, office, system or partner as the documents name it. A sentence that \
-could be written about any institution without reading its documents does not belong in the report.
+could be written about any institution without reading its documents does not belong in the report. The framework \
+speaks of "a higher body", "the relevant authority", "a named function" and "institutional bodies" because it must \
+fit every institution; the report never does. Name the body as the documents name it ("the Board of Management"), or, \
+where they name none, say plainly what it is ("the committee that approves the budget").
 - It draws a measured judgment: say what the facts amount to ("an established annual audit cycle"), not only that \
 they exist, and never more than the results allow (see "Results" below).
 - It uses the reader's professional vocabulary: governance, policy, accountability, oversight, protocol, review \
@@ -142,6 +145,31 @@ def vocabulary_problems(where, text, register=REPORT, allowed=''):
     return problems
 
 
+#: The framework's placeholders for whatever body, level or function an institution has (2 Dec 2026: "escalation of
+#: digital, data and AI decisions to the higher body", run 4's first step, copied from the rubric's parts). Allowed
+#: where the institution's own documents use the phrase.
+_QUALIFIER = (r'(?:higher|relevant|appropriate|concerned|competent|designated|identified|specified|institutional|'
+              r'named)')
+ABSTRACTION = re.compile(r'\b(?:the|a|an|each|any|every)\s+' + _QUALIFIER + r'(?:\s+' + _QUALIFIER + r')?'
+                         r'\s+(?:body|bodies|authority|authorities|level|levels|function|functions|forum|forums|unit|'
+                         r'units|structures?|mechanisms?|decision-makers?|stakeholders?|committees?)\b', re.I)
+
+
+def abstractions(text, allowed=''):
+    """The framework's placeholders in text ("the higher body"), less any the institution's own words use."""
+    own = re.sub(r'\s+', ' ', (allowed or '').lower())
+    return sorted({m.group(0).lower() for m in ABSTRACTION.finditer(text or '')
+                   if re.sub(r'\s+', ' ', m.group(0).lower()).split(' ', 1)[1] not in own})
+
+
+def abstraction_problems(where, text, allowed=''):
+    """The check for text that recommends work (next steps, the transformation plan and its steps): retry, then
+    fallback. Other writers only count them (style_notes)."""
+    return [f'{where}: says "{p}", the framework\'s placeholder; name the body, office or function as the documents '
+            f'name it, or say plainly what it is ("the committee that approves the budget").'
+            for p in abstractions(text, allowed)]
+
+
 # ------------------------------------------------------------------ style tier (counted only)
 
 FILLER = re.compile(r'\b(?:leverag\w*|holistic\w*|robust|ecosystems?|journey|going forward|seamless\w*|cutting-edge|'
@@ -167,7 +195,7 @@ HEDGES = re.compile(r"\b(?:appears? to|appear|seems? to|seem|may|might|possibly|
 
 def style_notes(text, allowed=''):
     """Counts of style slips in a piece of text: {'long_sentences', 'filler', 'american', 'hedges',
-    'unexpanded_abbreviations'}. Never a reason to reject. allowed: the institution's own words (a programme named
+    'unexpanded_abbreviations', 'abstractions'}. Never a reason to reject. allowed: the institution's own words (a programme named
     "AI Program" keeps its spelling)."""
     from .grounding import unexpanded
     own = (allowed or '').lower()
@@ -177,7 +205,8 @@ def style_notes(text, allowed=''):
             'american': len(american),
             'hedges': len(HEDGES.findall(text)),
             # Abbreviations the reports cannot spell out (grounding.spell_out knows the common ones).
-            'unexpanded_abbreviations': len(unexpanded(text))}
+            'unexpanded_abbreviations': len(unexpanded(text)),
+            'abstractions': len(abstractions(text, allowed))}
 
 
 def add_notes(total, notes):
