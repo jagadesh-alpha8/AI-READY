@@ -48,3 +48,29 @@ class HyphenTests(SimpleTestCase):
         self.assertEqual(names_not_in('The college runs ICT-enabled classrooms.', 'ICT facilities in every room'), [])
         self.assertEqual(names_not_in('The college has an AI-based checker.', 'a plagiarism checker'), ['AI-based'])
         self.assertEqual(names_not_in('The college has an AI-based checker.', 'an AI based checker'), [])
+
+
+class OwnExpansionTests(SimpleTestCase):
+    """The writer may spell out an abbreviation the documents use only in its short form (1 Dec 2026)."""
+
+    SUPPORT = 'The institution has an MoU with NASSCOM for training. CIIC runs events.'
+
+    def test_initials(self):
+        from apps.scoring.capability.grounding import initials_match
+        self.assertTrue(initials_match('National Association of Software and Service Companies', 'NASSCOM'))
+        self.assertTrue(initials_match('Memorandum of Understanding', 'MoU'))
+        self.assertTrue(initials_match("Institution's Innovation Council", 'IIC'))
+        self.assertFalse(initials_match('Centre for Innovation and Incubation', 'CIIC'))
+        self.assertFalse(initials_match('The Board', 'TBX'))
+
+    def test_spelled_out_name_passes_when_short_form_is_in_the_evidence(self):
+        text = 'Training runs with the National Association of Software and Service Companies (NASSCOM).'
+        self.assertEqual(names_not_in(text, self.SUPPORT), [])
+
+    def test_wrong_initials_still_fail(self):
+        text = 'The Centre for Innovation and Incubation (CIIC) runs events.'
+        self.assertEqual(names_not_in(text, self.SUPPORT), ['Centre', 'Innovation', 'Incubation'])
+
+    def test_short_form_not_in_the_evidence_still_fails(self):
+        text = 'Training with the Software Technology Parks of India (STPI).'
+        self.assertIn('STPI', names_not_in(text, self.SUPPORT))

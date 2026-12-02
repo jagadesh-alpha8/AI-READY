@@ -50,7 +50,7 @@ def tier(schema_name):
 
 
 #: Second-layer jobs that only write text a reader sees: they use the writing model when one is set.
-WRITING_JOBS = frozenset({'explain', 'next_steps', 'questions'})
+WRITING_JOBS = frozenset({'explain', 'next_steps', 'questions', 'plan'})
 
 
 def writing_model():

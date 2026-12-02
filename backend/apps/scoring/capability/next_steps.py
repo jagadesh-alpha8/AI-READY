@@ -32,7 +32,7 @@ from .house_style import vocabulary_problems
 from .explanations import MACHINERY, NUMBER, NUMBER_WORDS, PERCENT, WIDENING, _norm, _spans
 
 logger = logging.getLogger(__name__)
-VERSION = 'next-steps-0.5'   # 0.5 (1 Dec 2026): fail small (three attempts, failed parts left out), abbreviations paired in the names check, house style on hedging
+VERSION = 'next-steps-0.6'   # 0.6 (1 Dec 2026): the writer may spell out an abbreviation the documents leave short (initials must match). 0.5 (1 Dec 2026): fail small (three attempts, failed parts left out), abbreviations paired in the names check, house style on hedging
 DONE_WHEN_FILE = Path(__file__).with_name('done_when_v2.json')   # 1 Dec 2026: the management register (v1 kept)
 BUILDS_ON_FILE = Path(__file__).with_name('builds_on_v1.json')
 KINDS = ('extend', 'name', 'start')
@@ -605,24 +605,83 @@ def _clean(value):
     return re.sub(r'\s+', ' ', str(value or '')).strip()
 
 
+def check_context(college, headings, passages, given_lines):
+    """What every written field is checked against (field_problems): the college's name, the headings it writes
+    under, the passages it was given (with where each comes from) and the lines it was given (what is asked, when it
+    is done). Shared by the next steps and the transformation plan (transformation_plan.py)."""
+    from .grounding import extended
+    joined = ' '.join([college.get('name') or ''] + list(headings)
+                      + [p['text'] + ' ' + p['where'] for p in passages] + list(given_lines))
+    return {'everything': _norm(joined),
+            'passage_words': set(re.findall(r'[a-z]+', _norm(' '.join(p['text'] for p in passages)))),
+            # For the names check: the same text with abbreviations and their full names paired (grounding.py,
+            # 1 Dec 2026), so "Internal Quality Assurance Cell" passes where the passages say "IQAC".
+            'names_base': extended(joined),
+            'allowed_numbers': set(NUMBER.findall(' '.join([p['text'] + ' ' + p['where'] for p in passages]
+                                                           + [json.dumps(college)])))}
+
+
+def field_problems(where, value, ctx, recommending=False):
+    """The checks every written field passes: length, plain words, no percentages or unshown absence, the house
+    style, no person, numbers and names only from what was given. recommending: a field that says what to do (a
+    generic body or "AI-based" may be named there), not what exists."""
+    from .grounding import own_expansions
+    everything, passage_words = ctx['everything'], ctx['passage_words']
+    names_base, allowed_numbers = ctx['names_base'], ctx['allowed_numbers']
+    problems = []
+    if len(value) > MAX_FIELD_CHARS:
+        problems.append(f'{where}: too long.')
+    internal = [m.group(0).lower() for m in INTERNAL.finditer(value)]
+    if MACHINERY.search(value) or any(w not in COLLEGE_WORDS or w not in passage_words for w in internal):
+        problems.append(f'{where}: uses codes or internal words; write plain English.')
+    if PERCENT.search(value):
+        problems.append(f'{where}: gives a percentage.')
+    if ABSENCE.search(value) and not ABSENCE.search(everything):
+        problems.append(f'{where}: claims something is absent; say what is not evidenced in the documents reviewed.')
+    problems += vocabulary_problems(where, value, allowed=everything)
+    if PERSON.search(value):
+        problems.append(f'{where}: names a person; name an office or role.')
+    for number in NUMBER.findall(value):
+        if number not in allowed_numbers:
+            problems.append(f'{where}: has the number {number}, which is not in the passages.')
+    for word in NUMBER_WORDS.findall(value):
+        if not re.search(rf'\b{word}s?\b', everything):
+            problems.append(f'{where}: writes the number "{word}", which is not in the passages.')
+    for phrase in WIDENING.findall(value):
+        if _norm(phrase) not in everything:
+            problems.append(f'{where}: says "{phrase}", wider than the passages show.')
+    for span in _spans(value):
+        if _norm(span) not in everything:
+            problems.append(f'{where}: quotes words that are not in the passages.')
+    # Names (capitalised words inside a sentence) must come from the passages: no invented systems or partners.
+    own = own_expansions(value, names_base)   # "National Association of … (NASSCOM)" (grounding.py)
+    for sentence in re.split(r'(?<=[.!?:;])\s+', value):
+        words = re.findall(r'\b[A-Z][A-Za-z&\-]+', sentence)
+        if words and sentence.lstrip('\u201c"(').startswith(words[0]):
+            words = words[1:]   # the sentence's own first word
+        for word in words:
+            # "AI-based", "the Department": a description or a generic body, not a name, in what the step
+            # recommends (action, first_step). In what it says exists (builds_on, not_found, have, related) the
+            # word must still come from the passages: "builds on the AI-based checker" or "the Department's
+            # register" there would claim something the documents do not show (audit, 1 Dec 2026).
+            if recommending and (re.match(r'AI-[a-z]', word) or word in GENERIC_CAPITALS):
+                continue
+            if '-' in word and word.rsplit('-', 1)[1].islower() and not word.startswith('AI-'):
+                word = word.rsplit('-', 1)[0]   # "ICT-enabled": the name is "ICT" (grounding.py)
+            if word not in COMMON_CAPITALS and word.lower() not in names_base and word.lower() not in own:
+                problems.append(f'{where}: names "{word}", which is not in the passages.')
+    return problems
+
+
 def validate(given, output, lenient=False):
     """(text, problems). text: the cleaned step when it passed every check, else None. problems: one line each, for
     the retry and the job's record."""
     problems = []
     passages = {p['id']: p for p in given['passages']}
     credited = {p['id'] for p in given['passages'] if p['role'] == 'credited'}
-    everything = _norm(' '.join([given['college'].get('name') or '', given['area'], given['topic']]
-                                + [p['text'] + ' ' + p['where'] for p in given['passages']]
-                                + [r['what_it_asks'] + ' ' + r['done_when'] for r in given['requirements']]))
-    passage_words = set(re.findall(r'[a-z]+', _norm(' '.join(p['text'] for p in given['passages']))))
-    # For the names check: the same text with abbreviations and their full names paired (grounding.py, 1 Dec 2026),
-    # so "Internal Quality Assurance Cell" passes where the passages say "IQAC".
-    from .grounding import extended
-    names_base = extended(' '.join([given['college'].get('name') or '', given['area'], given['topic']]
-                                   + [p['text'] + ' ' + p['where'] for p in given['passages']]
-                                   + [r['what_it_asks'] + ' ' + r['done_when'] for r in given['requirements']]))
-    allowed_numbers = set(NUMBER.findall(' '.join([p['text'] + ' ' + p['where'] for p in given['passages']]
-                                                  + [json.dumps(given['college'])])))
+    ctx = check_context(given['college'], [given['area'], given['topic']], given['passages'],
+                        [r['what_it_asks'] + ' ' + r['done_when'] for r in given['requirements']])
+    everything = ctx['everything']
     out = output or {}
     text = {'action': _clean(out.get('action')), 'builds_on': _clean(out.get('builds_on')),
             'not_found': _clean(out.get('not_found')),
@@ -711,46 +770,7 @@ def validate(given, output, lenient=False):
 
     fields = dict(text, **{f'{f} {n}': i['text'] for f, items in lists.items() for n, i in enumerate(items, 1)})
     for where, value in fields.items():
-        if len(value) > MAX_FIELD_CHARS:
-            problems.append(f'{where}: too long.')
-        internal = [m.group(0).lower() for m in INTERNAL.finditer(value)]
-        if MACHINERY.search(value) or any(w not in COLLEGE_WORDS or w not in passage_words for w in internal):
-            problems.append(f'{where}: uses codes or internal words; write plain English.')
-        if PERCENT.search(value):
-            problems.append(f'{where}: gives a percentage.')
-        if ABSENCE.search(value) and not ABSENCE.search(everything):
-            problems.append(f'{where}: claims something is absent; say what is not evidenced in the documents reviewed.')
-        problems += vocabulary_problems(where, value, allowed=everything)
-        if PERSON.search(value):
-            problems.append(f'{where}: names a person; name an office or role.')
-        for number in NUMBER.findall(value):
-            if number not in allowed_numbers:
-                problems.append(f'{where}: has the number {number}, which is not in the passages.')
-        for word in NUMBER_WORDS.findall(value):
-            if not re.search(rf'\b{word}s?\b', everything):
-                problems.append(f'{where}: writes the number "{word}", which is not in the passages.')
-        for phrase in WIDENING.findall(value):
-            if _norm(phrase) not in everything:
-                problems.append(f'{where}: says "{phrase}", wider than the passages show.')
-        for span in _spans(value):
-            if _norm(span) not in everything:
-                problems.append(f'{where}: quotes words that are not in the passages.')
-        # Names (capitalised words inside a sentence) must come from the passages: no invented systems or partners.
-        for sentence in re.split(r'(?<=[.!?:;])\s+', value):
-            words = re.findall(r'\b[A-Z][A-Za-z&\-]+', sentence)
-            if words and sentence.lstrip('\u201c"(').startswith(words[0]):
-                words = words[1:]   # the sentence's own first word
-            for word in words:
-                # "AI-based", "the Department": a description or a generic body, not a name, in what the step
-                # recommends (action, first_step). In what it says exists (builds_on, not_found, have, related) the
-                # word must still come from the passages: "builds on the AI-based checker" or "the Department's
-                # register" there would claim something the documents do not show (audit, 1 Dec 2026).
-                if where in RECOMMENDING and (re.match(r'AI-[a-z]', word) or word in GENERIC_CAPITALS):
-                    continue
-                if '-' in word and word.rsplit('-', 1)[1].islower() and not word.startswith('AI-'):
-                    word = word.rsplit('-', 1)[0]   # "ICT-enabled": the name is "ICT" (grounding.py)
-                if word not in COMMON_CAPITALS and word.lower() not in names_base:
-                    problems.append(f'{where}: names "{word}", which is not in the passages.')
+        problems += field_problems(where, value, ctx, recommending=where in RECOMMENDING)
     if lenient:
         problems = [p for p in problems if not any(words in p for words in LENIENT)]
     if problems:

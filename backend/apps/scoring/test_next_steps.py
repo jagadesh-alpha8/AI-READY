@@ -163,6 +163,20 @@ class ValidationTests(SimpleTestCase):
         # In what the step says exists, the same words must come from the passages.
         self.assert_rejected(lambda o: o.update(builds_on='the AI-based records of the Department'), 'names "AI-based"')
 
+    def test_the_writer_may_spell_out_a_short_form_from_the_passages(self):
+        """1 Dec 2026: a full name for an abbreviation the passages use only short passes when its initials match."""
+        packet = given()
+        packet['passages'][2]['text'] += ' A training partnership with NASSCOM is recorded.'
+        output = good()
+        output['first_step'] = ('Ask the Internal Quality Assurance Cell to list the training run with the '
+                                'National Association of Software and Service Companies (NASSCOM).')
+        text, problems = self.check(output, packet)
+        self.assertEqual(problems, [])
+        output['first_step'] = ('Ask the Internal Quality Assurance Cell to list the training run with the '
+                                'National Skills Council (NASSCOM).')
+        text, problems = self.check(output, packet)
+        self.assertTrue(any('names "National"' in p for p in problems), problems)
+
     def test_the_three_kinds(self):
         text, problems = self.check(good())
         self.assertEqual((problems, text['kind']), ([], 'extend'))

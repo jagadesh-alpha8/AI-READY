@@ -36,6 +36,21 @@ GOALS = (
 )
 
 
+# The three paces: the same goals in every pace, in phases; neither timing nor completion is promised. A college's
+# working plan (apps/assessments/readiness_plan.py) dates its goals from these phases.
+ORDERS = (
+    ('Immediate', '3–6 months', [['governance', 'resources'], ['faculty', 'students'], ['operations'], ['review']]),
+    ('Progressive', '6–12 months', [['governance'], ['resources'], ['faculty', 'students'], ['operations'], ['review']]),
+    ('Gradual', '12–18 months', [[key] for key, *_ in GOALS]),
+)
+
+
+def pace_batches(name, active_ids):
+    """The pace's phases, each a list of goal keys, keeping only the goals in `active_ids` and no empty phase."""
+    batches = next(b for n, _, b in ORDERS if n == name)
+    return [[key for key in batch if key in active_ids] for batch in batches if any(key in active_ids for key in batch)]
+
+
 def baseline_review(records, result):
     decided = sum(r['state'] in ('met', 'not_met') for r in records)
     informative = sum(i['lower'] > 0 or i['upper'] < 100 for i in result['indicators'])
@@ -87,17 +102,11 @@ def build_foundation_plan(rubric, records, result):
     active_ids = {g['id'] for g in goals}
     for goal in goals:
         goal['depends_on'] = [d for d in goal['depends_on'] if d in active_ids]
-    # Same goals in every pace; neither timing nor completion is promised.
-    orders = (
-        ('Immediate', '3–6 months', [['governance', 'resources'], ['faculty', 'students'], ['operations'], ['review']]),
-        ('Progressive', '6–12 months', [['governance'], ['resources'], ['faculty', 'students'], ['operations'], ['review']]),
-        ('Gradual', '12–18 months', [[key] for key, *_ in GOALS]),
-    )
     routes = [{'name': name, 'indicative_duration': duration,
-               'batches': [[key for key in batch if key in active_ids] for batch in batches if any(key in active_ids for key in batch)],
+               'batches': pace_batches(name, active_ids),
                'assumptions': ['Illustrative foundation timing only; confirm capacity, safeguards, programme mix and procurement.',
                                'Unresolved prerequisites must be established before dependent implementation.'],
-               'cost': None, 'outcomes': [g['id'] for g in goals]} for name, duration, batches in orders]
+               'cost': None, 'outcomes': [g['id'] for g in goals]} for name, duration, _ in ORDERS]
     covered = {cid for q in questions for cid in q['condition_ids']}
     return {'version': VERSION, 'status': 'pilot_proposal_not_achievement_standard',
         'destination': 'Proposed foundation goals', 'current_level': 'not_verified',

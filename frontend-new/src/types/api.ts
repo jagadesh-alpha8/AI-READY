@@ -602,6 +602,164 @@ export interface ImprovementPlan {
   summary: { gaps: number; open: number; critical_open: number; tasks: number; tasks_done: number };
 }
 
+// --- the transformation plan (apps/scoring/capability/transformation_plan.py) -------------------------------------
+
+export type PaceName = 'Immediate' | 'Progressive' | 'Gradual';
+/** F: foundations; A: putting them into practice; O: measuring results. */
+export type PlanStage = 'F' | 'A' | 'O';
+
+/** A practice's standing: evidenced in full, partly, not yet, or no published result to read. */
+export type PracticeStatus = 'shown' | 'partly' | 'not_shown' | 'unknown';
+
+export interface PlanPractice {
+  id: string;
+  label: string;
+  looked_for: string;
+  /** Finishes "Complete when …". */
+  done_when: string;
+  status: PracticeStatus;
+  topic?: string;
+}
+
+export interface PlanTaskView {
+  stage: PlanStage;
+  phase: string;
+  /** First and last month of the task's phase in this duration. */
+  months: [number, number];
+  practice_ids: string[];
+  action: string;
+  how: string;
+  builds_on: string;
+  owner: { name: string; suggested: boolean; source: string | null };
+  /** False: the practice's own plain form (the writer's text did not pass its checks, or is not written yet). */
+  written: boolean;
+  /** The pillar's recommended next step, as the reports print it. */
+  recommended?: boolean;
+  practices: PlanPractice[];
+}
+
+export interface PlanPillarView {
+  code: string;
+  number: number;
+  name: string;
+  aims: { stage: PlanStage; phase: string; text: string }[];
+  tasks: PlanTaskView[];
+  /** Practices not yet evidenced in this pillar, at every time scale. */
+  open: number;
+  /** Of those, the ones a longer time scale takes in. */
+  beyond: number;
+}
+
+export interface PlanPhase { stage: PlanStage; name: string; from: number; to: number }
+
+export interface DurationPlan {
+  pace: PaceName;
+  label: string;
+  months: number;
+  scope: string;
+  phases: PlanPhase[];
+  projection: { score: number; tier: string };
+  written: boolean;
+  pillars: PlanPillarView[];
+  counts: { tasks: number; practices: number };
+}
+
+export interface DurationOption {
+  pace: PaceName;
+  label: string;
+  months: number;
+  scope: string;
+  practices: number;
+  projection: { score: number; tier: string };
+}
+
+export type PlanWritingStatus = 'written' | 'writing' | 'waiting' | 'failed' | 'not_started' | 'unavailable';
+
+export interface TransformationPlanResponse {
+  run_id: string;
+  status: PlanWritingStatus;
+  durations: DurationOption[];
+  job: { id: string; status: string; error_code: string; detail: string } | null;
+  plan?: DurationPlan | null;
+}
+
+// --- Goals and tasks: the working plan from the published result's transformation plan ---------------------------
+// (apps/assessments/readiness_plan.py)
+
+export interface ReadinessPractice extends PlanPractice {
+  status_at_start: PracticeStatus;
+}
+
+export interface ReadinessTask {
+  id: string;
+  title: string;
+  detail: string;
+  builds_on: string;
+  suggested_lead: string;
+  lead_is_suggested: boolean;
+  recommended: boolean;
+  written: boolean;
+  stage: PlanStage | null;
+  phase: string | null;
+  /** Its stage lies beyond the chosen pace: no due date until the pace takes it in. */
+  later: boolean;
+  owner: string;
+  due_date: string | null;
+  status: PlanStatus;
+  status_label: string;
+  evidence_due: string;
+  practice_ids: string[];
+  /** The practices it completes and when each counts as done (a task the plan made; empty for one added by hand). */
+  completes: { id: string; label: string; done_when: string }[];
+  dated_by_pace: boolean;
+  overdue: boolean;
+}
+
+export interface ReadinessGoal {
+  id: string;
+  /** The pillar's number. */
+  number: number;
+  goal_key: string;
+  title: string;
+  aims: { stage: PlanStage; phase: string; text: string }[];
+  owner: string;
+  status: PlanStatus;
+  status_label: string;
+  target_date: string | null;
+  dated_by_pace: boolean;
+  practices: ReadinessPractice[];
+  practices_shown: number;
+  overdue: boolean;
+  tasks: ReadinessTask[];
+}
+
+interface ReadinessPlanBase {
+  sprint: string;
+  editable: boolean;
+  staff: boolean;
+  paces: { name: PaceName; duration: string; phases: PlanPhase[] }[];
+}
+
+export type ReadinessPlan = ReadinessPlanBase & ({
+  has_plan: false;
+  /** not_chosen: the plan is written, but no one has chosen a time scale on "Choose a pace" yet. */
+  reason: 'not_published' | 'not_written' | 'not_chosen' | 'unreadable';
+  published_run_id: string | null;
+} | {
+  has_plan: true;
+  id: string;
+  pace: PaceName;
+  starts_on: string;
+  made_automatically: boolean;
+  source: { run_id: string; stage: string };
+  measured_against: { run_id: string; stage: string; published_at: string } | null;
+  newer_result: boolean;
+  goals: ReadinessGoal[];
+  summary: { goals: number; goals_open: number; tasks: number; tasks_done: number; tasks_overdue: number;
+    tasks_later: number; practices: number; practices_shown: number; practices_partly: number };
+  added?: { goals: number; tasks: number };
+});
+
 // --- benchmark library (apps/benchmarks, InGage staff only) --------------------------------------------
 
 export interface SourceDocument {

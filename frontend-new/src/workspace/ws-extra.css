@@ -201,3 +201,26 @@
 @media (max-width: 1000px) { .ws .fu-grid { grid-template-columns: 1fr; } .ws .fu-list { position: static; max-height: 360px; } }
 .ws .fu-card .upload-zone { padding: 16px; min-height: 0; }
 .ws .fu-card .upload-zone .upload-icon { display: none; }
+
+/* Choose a pace (2 Dec 2026): the three time scales as buttons, and the selected one's plan for every pillar. */
+.ws .route.route-button { text-align: left; padding: 0; cursor: pointer; font: inherit; color: inherit; display: block; width: 100%; }
+.ws .route.route-button:hover { border-color: var(--green); }
+.ws .route.route-button .duration { margin-top: 0; }
+.ws .route-projection { margin-top: 14px; color: var(--ink) !important; }
+.ws .plan-pillars { display: grid; gap: 12px; }
+.ws .plan-pillar > summary { list-style: none; display: flex; gap: 14px; align-items: center; padding: 16px 20px; cursor: pointer; }
+.ws .plan-pillar > summary::-webkit-details-marker { display: none; }
+.ws .plan-pillar-number { width: 30px; height: 30px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 5px; color: var(--green); font-weight: 650; flex-shrink: 0; }
+.ws .plan-pillar-title { display: grid; gap: 3px; }
+.ws .plan-pillar-body { padding: 0 20px 20px 64px; border-top: 1px solid var(--line); }
+.ws .plan-aims { margin: 16px 0 4px; padding-left: 0; list-style: none; font-size: 14px; display: grid; gap: 6px; }
+.ws .plan-phase h4 { font-size: 13px; color: var(--green); margin: 18px 0 8px; font-weight: 650; }
+.ws .plan-tasks { margin: 0; padding-left: 18px; display: grid; gap: 14px; }
+.ws .plan-task { font-size: 14px; }
+.ws .plan-task p { font-size: 13px; margin-top: 4px; }
+.ws .plan-task-head { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.ws .plan-task-meta { color: var(--muted); }
+.ws .plan-practices { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 6px; font-size: 12px; }
+.ws .plan-practices li { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
+.ws .goal-aims { margin: 4px 0 8px; padding: 0; list-style: none; font-size: 13px; display: grid; gap: 4px; }
+@media (max-width: 760px) { .ws .plan-pillar-body { padding-left: 20px; } }

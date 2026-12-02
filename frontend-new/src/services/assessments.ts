@@ -1,6 +1,7 @@
 import { http, saveBlob } from './http';
 import type {
-  CollegeProfile, Cycle, CycleDetail, ImprovementPlan, PlanGap, PlanInitiative, PlanStatus, PlanTask,
+  CollegeProfile, Cycle, CycleDetail, ImprovementPlan, PaceName, PlanGap, PlanInitiative, PlanStatus, PlanTask,
+  ReadinessPlan,
 } from '../types/api';
 import type {
   AssessmentReference, CycleBenchmarkDetail, CycleEvidenceItem, CycleScorecard, ScoreRules, SprintDocumentOption,
@@ -77,6 +78,16 @@ export const addTask = (initiativeId: string, body: { title: string; owner?: str
   http.post<PlanInitiative>(`${base}/initiatives/${initiativeId}/tasks`, body);
 export const updateTask = (id: string, body: { title?: string; owner?: string; status?: PlanStatus; due_date?: string | null }) =>
   http.patch<PlanTask>(`${base}/tasks/${id}`, body);
+
+// --- the working plan from the published AI readiness result ---
+/** Made on first opening once a result is published; `has_plan: false` with the reason before then. */
+export const getReadinessPlan = (sprintId: string) => http.get<ReadinessPlan>(`${base}/sprints/${sprintId}/readiness-plan`);
+/** Staff and the college's coordinator: goals still dated by the pace move; dates set by hand stay. */
+export const setReadinessPace = (sprintId: string, pace: PaceName, runId?: string) =>
+  http.patch<ReadinessPlan>(`${base}/sprints/${sprintId}/readiness-plan`, runId ? { pace, run_id: runId } : { pace });
+/** Staff: add what the newest published result asks for and the plan lacks. */
+export const refreshReadinessPlan = (sprintId: string) =>
+  http.post<ReadinessPlan>(`${base}/sprints/${sprintId}/readiness-plan/refresh`);
 
 // --- staff configuration: plan templates and score rules ---
 export const listTemplates = (benchmark?: string) =>

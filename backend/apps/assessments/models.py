@@ -310,8 +310,33 @@ class AssessmentGap(models.Model):
         constraints = [models.UniqueConstraint(fields=['assessment', 'gap_type'], name='unique_gap_per_type')]
 
 
+class ReadinessPlan(models.Model):
+    """A college's working plan from its published AI readiness result (readiness_plan.py): one per sprint.
+
+    Made from the published result's foundation goals (scoring/capability/foundation_plan.py), the same goals the
+    "Choose a pace" screen shows, so the plan and the pace screen never tell two stories. Its goals are Initiative
+    rows and their work Task rows, the same models the benchmark improvement plan uses. Never read to decide a score:
+    a practice counts as shown only when a published assessment credits it."""
+    class Pace(models.TextChoices):
+        IMMEDIATE = 'Immediate', 'Immediate'
+        PROGRESSIVE = 'Progressive', 'Progressive'
+        GRADUAL = 'Gradual', 'Gradual'
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    sprint = models.OneToOneField('sprints.Sprint', on_delete=models.CASCADE, related_name='readiness_plan')
+    source_run = models.ForeignKey('scoring.CapabilityRun', on_delete=models.PROTECT, related_name='+',
+                                   help_text='The published result the goals were made from.')
+    pace = models.CharField(max_length=20, choices=Pace.choices, default=Pace.PROGRESSIVE)
+    starts_on = models.DateField(help_text='Goal dates count from this day.')
+    created_by = models.ForeignKey('accounts.User', on_delete=models.SET_NULL, null=True, blank=True, related_name='+',
+                                   help_text='Empty when made automatically on first opening.')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+
 class Initiative(models.Model):
-    """schema: initiatives. The work that closes a gap."""
+    """schema: initiatives. The work that closes a gap: a benchmark plan's initiative (cycle set) or a goal of a
+    college's AI readiness plan (readiness_plan set). Exactly one of the two is set."""
     class Status(models.TextChoices):
         PLANNED = 'planned', 'Planned'
         ACTIVE = 'active', 'Active'
@@ -319,7 +344,20 @@ class Initiative(models.Model):
         COMPLETE = 'complete', 'Complete'
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    cycle = models.ForeignKey(AssessmentCycle, on_delete=models.CASCADE, related_name='initiatives')
+    cycle = models.ForeignKey(AssessmentCycle, on_delete=models.CASCADE, null=True, blank=True,
+                              related_name='initiatives')
+    readiness_plan = models.ForeignKey(ReadinessPlan, on_delete=models.CASCADE, null=True, blank=True,
+                                       related_name='goals')
+    # A readiness goal: which foundation goal it came from, the practices it asks the college to show, the role the
+    # plan suggests to lead it (owner is the person actually responsible), the goals it waits on, its pace phase.
+    goal_key = models.CharField(max_length=40, blank=True)
+    practice_ids = models.JSONField(default=list, blank=True)
+    suggested_lead = models.CharField(max_length=200, blank=True)
+    depends_on = models.JSONField(default=list, blank=True)
+    phase = models.PositiveSmallIntegerField(null=True, blank=True)
+    dated_by_pace = models.BooleanField(default=False, help_text='Its date follows the chosen pace until set by hand.')
+    # A readiness goal's aims by stage (F, A, O), as the transformation plan wrote them for its pillar.
+    aims = models.JSONField(default=dict, blank=True)
     gap = models.ForeignKey(AssessmentGap, on_delete=models.CASCADE, null=True, blank=True, related_name='initiatives')
     template = models.ForeignKey(TransformationTemplate, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
     title = models.CharField(max_length=300)
@@ -333,6 +371,19 @@ class Initiative(models.Model):
 
     class Meta:
         ordering = ['target_date', 'title']
+        constraints = [
+            models.CheckConstraint(
+                check=(models.Q(cycle__isnull=False, readiness_plan__isnull=True)
+                       | models.Q(cycle__isnull=True, readiness_plan__isnull=False)),
+                name='initiative_one_plan'),
+            models.UniqueConstraint(fields=['readiness_plan', 'goal_key'], condition=~models.Q(goal_key=''),
+                                    name='one_readiness_goal_per_key'),
+        ]
+
+    @property
+    def owner_scope(self):
+        """What require_institution_access checks: the cycle, or the readiness plan (its sprint)."""
+        return self.cycle if self.cycle_id else self.readiness_plan
 
 
 class Task(models.Model):
@@ -344,6 +395,20 @@ class Task(models.Model):
     due_date = models.DateField(null=True, blank=True)
     status = models.CharField(max_length=20, choices=Initiative.Status.choices, default=Initiative.Status.PLANNED)
     evidence_due = models.CharField(max_length=300, blank=True, help_text='The evidence this task should produce.')
+    # A readiness goal's task, from the transformation plan (readiness_plan.py): the practices it completes, its
+    # stage (F, A, O), how to do it, what it builds on, the office the plan suggests to lead it (owner is the person
+    # actually responsible), whether it is the pillar's recommended next step and whether the writer wrote it (else
+    # it is the practice's own plain form).
+    practice_id = models.CharField(max_length=40, blank=True)
+    practice_ids = models.JSONField(default=list, blank=True)
+    stage = models.CharField(max_length=1, blank=True)
+    detail = models.TextField(blank=True)
+    builds_on = models.CharField(max_length=200, blank=True)
+    suggested_lead = models.CharField(max_length=200, blank=True)
+    lead_is_suggested = models.BooleanField(default=False)
+    recommended = models.BooleanField(default=False)
+    written = models.BooleanField(default=False)
+    dated_by_pace = models.BooleanField(default=False, help_text='Its date follows the chosen pace until set by hand.')
     order = models.PositiveSmallIntegerField(default=0)
 
     class Meta:

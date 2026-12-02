@@ -75,9 +75,9 @@ function PlanBody({ sprint }: { sprint: Sprint }) {
 
       <Panel title="Transformation goals" sub="Generated from the benchmark assessment: gap → initiative → tasks"
         actions={can('assessments.manage') && cycleId && (
-          <button className="primary-action" disabled={!finalized || !!busy} title={finalized ? '' : 'Only a finalized assessment cycle can generate a plan'}
+          !plan.data?.has_plan && <button className="primary-action" disabled={!finalized || !!busy} title={finalized ? '' : 'Only a finalized assessment cycle can generate a plan'}
             onClick={() => void run('plan', async () => { plan.setData((await generatePlan(cycleId)).data); }, 'Plan generated from the finalized assessment.')}>
-            {busy === 'plan' ? 'Generating…' : plan.data?.has_plan ? 'Regenerate plan' : 'Generate plan'}
+            {busy === 'plan' ? 'Generating…' : 'Generate plan'}
           </button>
         )}>
         {!cycleId ? <p className="muted">No benchmark assessment cycle yet.</p> : plan.loading ? <Loading /> : plan.error ? <ErrorState error={plan.error} onRetry={() => void plan.refetch()} /> :

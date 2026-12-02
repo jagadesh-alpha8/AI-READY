@@ -21,7 +21,8 @@ test('a college sees no staff tabs, no hidden tabs, and Results has no Summary',
   for (const s of SECTIONS) for (const t of visibleTabs(s, false)) assert.ok(!t.staff && !t.hidden, `${s.key}: ${t.page}`);
   assert.deepEqual(visibleTabs(sectionOf('areas'), false).map((t) => t.label), ['Pillars', 'Reports']);
   assert.deepEqual(visibleTabs(sectionOf('questionnaire'), false).map((t) => t.label), ['Follow-up questions', 'Your answers']);
-  assert.deepEqual(visibleTabs(sectionOf('actions'), false).map((t) => t.label), ['Steps', 'Choose a pace', 'Check your own plan']);
+  // Goals and tasks is the college's own working plan since 2 Dec (apps/assessments/readiness_plan.py).
+  assert.deepEqual(visibleTabs(sectionOf('actions'), false).map((t) => t.label), ['Steps', 'Choose a pace', 'Check your own plan', 'Goals and tasks']);
   assert.ok(visibleTabs(sectionOf('questionnaire'), true).some((t) => t.page === 'assessment'));
   assert.equal(tabOf('plancompare')?.beta, true);
   assert.equal(sectionOf('copilot').key, 'documents');

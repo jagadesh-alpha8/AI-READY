@@ -60,9 +60,56 @@ def extended(support):
     return low + ' ' + _norm(' '.join(extra))
 
 
+_JOINS = {'of', 'and', 'for', 'the', 'in', 'on', '&'}
+
+
+def initials_match(full, short):
+    """Whether short could abbreviate full: its letters run through full's words in order, each word giving its
+    first letter and, optionally, the letters straight after it ("NASSCOM": National Association of Software and
+    Service COMpanies), every word but the joining words (of, and, for…) giving at least one, and no letters left
+    over. A guard against a guessed full name, not proof of one; the checking model reads the claim as well."""
+    words = [re.sub(r"['’]s$", '', w).lower() for w in full.split()]
+    letters = [c.lower() for c in short if c.isalpha()]
+    if not words or not letters or words[0] in _JOINS:
+        return False
+
+    def fits(i, w):   # letters[i:] against words[w:]
+        if w == len(words):
+            return i == len(letters)
+        word = re.sub(r'[^a-z&]', '', words[w])
+        if word in _JOINS and fits(i, w + 1):
+            return True
+        # This word gives letters[i:i+k], its first k letters, for some k >= 1.
+        k = 0
+        while i + k < len(letters) and k < len(word) and word[k] == letters[i + k]:
+            k += 1
+            if fits(i + k, w + 1):
+                return True
+        return False
+    return fits(0, 0)
+
+
+def own_expansions(text, support):
+    """Full names the writer gave for an abbreviation the documents use only in its short form: "Full Name (ABBR)"
+    in the text, the short form in the support, the initials matching (1 Dec 2026, so a well-known body such as
+    NASSCOM can be spelled out for the reader). Returns their words, lower case, for the names check."""
+    base = ' ' + _norm(support) + ' '
+    out = []
+    for full, short in _PAIR.findall(str(text or '')):
+        if not re.search(rf'(?<![a-z]){re.escape(short.lower())}(?![a-z])', base):
+            continue
+        words = full.split()
+        for start in range(len(words)):   # "The Centre for…": try without the leading words
+            candidate = ' '.join(words[start:])
+            if initials_match(candidate, short):
+                out.append(_norm(candidate))
+                break
+    return ' '.join(out)
+
+
 def names_not_in(text, support, allowed=''):
     """Capitalised words in text, other than a sentence's first word, found nowhere in the support or allowed."""
-    base = extended(support) + ' ' + _norm(allowed)
+    base = extended(support) + ' ' + _norm(allowed) + ' ' + own_expansions(text, support)
     out = []
     for sentence in re.split(r'(?<=[.!?:;])\s+', str(text or '')):
         words = re.findall(r"\b[A-Z][A-Za-z&'\-]*[A-Za-z]", sentence)

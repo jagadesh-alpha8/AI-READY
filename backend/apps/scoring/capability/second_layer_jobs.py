@@ -61,6 +61,9 @@ from .storage import digest
 
 logger = logging.getLogger(__name__)
 ACTIVE = ('queued', 'running')
+# The jobs that write for a result (its provisional run, or with options.final its published final result), allowed
+# after the follow-up stage has closed.
+WRITING_FOR_RESULT = ('explain', 'next_steps', 'plan')
 OPERATIONS = tuple(SecondLayerJob.Operation.values)
 STALE_GRACE_SECONDS = 900   # beyond a job's own deadline, before a queued or running job is taken to have lost its worker
 
@@ -123,7 +126,7 @@ def clean_options(operation, options):
     if not isinstance(options, dict):
         raise ValidationError({'options': 'Must be an object.'})
     allowed = {'questions': {'replace'}, 'rejudge': {'publish', 'close'}, 'explain': {'final'},
-               'next_steps': {'final'}}.get(operation, set())
+               'next_steps': {'final'}, 'plan': {'final'}}.get(operation, set())
     unknown = set(options) - allowed
     if unknown:
         raise ValidationError({'options': f'Unknown for {operation}: {", ".join(sorted(unknown))}.'})
@@ -145,7 +148,7 @@ def clean_options(operation, options):
                                               'true (answers and evidence can no longer change it afterwards).'})
     if operation == 'questions':
         out.setdefault('replace', False)
-    if operation in ('explain', 'next_steps'):
+    if operation in WRITING_FOR_RESULT:
         out.setdefault('final', False)
     return out
 
@@ -194,7 +197,7 @@ def preflight(run, operation, options):
         if latest_answer is not None and (judged is None or judged < latest_answer):
             raise ValidationError('Some depth answers have not been judged yet; run "Judge evidence depth" before '
                                   'closing the follow-up stage.')
-    elif operation in ('explain', 'next_steps'):
+    elif operation in WRITING_FOR_RESULT:
         target = explain_target(run, options)
         if not target.events.filter(state='completed', payload__result__isnull=False).exists():
             raise ValidationError('This assessment has not completed.')
@@ -238,7 +241,7 @@ def start(*, run, operation, user, key, options=None):
     _expire_stale(run)
     if SecondLayerJob.objects.filter(run=run, status__in=ACTIVE).exists():
         raise AssessmentConflict('A second-layer job is already active for this assessment.')
-    if operation not in ('explain', 'next_steps'):   # writing for a result is allowed after the stage closes
+    if operation not in WRITING_FOR_RESULT:   # writing for a result is allowed after the stage closes
         from .layer2_service import CLOSED, stage_closed
         if stage_closed(run):
             raise ValidationError(CLOSED)
@@ -538,8 +541,41 @@ def run_next_steps(job, meter):
                                'problems': {k: len(v) for k, v in written['errors'].items()}})
 
 
+def run_plan(job, meter):
+    """The transformation plan (transformation_plan.py): one request per pillar, up to two more only to fix the first,
+    written once for the result and read by every duration on "Choose a pace"."""
+    from apps.scoring.models import CapabilityTransformationPlan
+    from .transformation_plan import MAX_CALLS, build_target, write
+    target_run = explain_target(job.run, job.options)
+    try:
+        target = build_target(target_run)
+    except ValueError as exc:
+        raise Layer2Error(str(exc))
+    # The plan brings its own allowance (audit, 2 Dec 2026): its calls are added to the run's second-layer budget
+    # before it writes, so writing a plan (once for the Stage 1 result, once for the final result) can never spend
+    # what the follow-up stage needs to reach its final result.
+    from decimal import Decimal
+    with transaction.atomic():
+        budget = SecondLayerBudget.objects.select_for_update().get(run_id=job.run_id)
+        budget.max_http_calls += MAX_CALLS
+        budget.max_cost_usd += Decimal(str(settings.CAPABILITY_PLAN_MAX_COST_USD))
+        budget.save(update_fields=['max_http_calls', 'max_cost_usd'])
+    written = write(target, metered_model(meter), max_calls=MAX_CALLS,
+                    concurrency=max(1, int(job.policy.get('indicator_concurrency') or 1)),
+                    skip_error=lambda exc: recoverable_failure(exc) and not isinstance(exc, ProviderQuotaExhausted))
+    with transaction.atomic():
+        commit_point(job.pk, lock_run=True)
+        CapabilityTransformationPlan.objects.create(run=target_run, event_id=target['event_id'],
+                                                    version=written['version'], model=meter.model, payload=written,
+                                                    job=job)
+        record_result(job.pk, {'run_id': str(target_run.pk), 'calls': written['calls'],
+                               'tasks': sum(len(p['tasks']) for p in written['pillars'].values()),
+                               'fallbacks': len(written['fallbacks']),
+                               'problems': {k: len(v) for k, v in written['errors'].items()}})
+
+
 RUNNERS = {'questions': run_questions, 'checks': run_checks, 'depth': run_depth, 'rejudge': run_rejudge,
-           'explain': run_explain, 'next_steps': run_next_steps}
+           'explain': run_explain, 'next_steps': run_next_steps, 'plan': run_plan}
 
 
 @shared_task(acks_late=True, max_retries=0, reject_on_worker_lost=False)
