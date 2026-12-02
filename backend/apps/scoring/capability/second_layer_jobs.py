@@ -551,8 +551,16 @@ def run_plan(job, meter):
         target = build_target(target_run)
     except ValueError as exc:
         raise Layer2Error(str(exc))
-    left = remaining_calls(job.run_id)
-    written = write(target, metered_model(meter), max_calls=MAX_CALLS if left is None else min(MAX_CALLS, left),
+    # The plan brings its own allowance (audit, 2 Dec 2026): its calls are added to the run's second-layer budget
+    # before it writes, so writing a plan (once for the Stage 1 result, once for the final result) can never spend
+    # what the follow-up stage needs to reach its final result.
+    from decimal import Decimal
+    with transaction.atomic():
+        budget = SecondLayerBudget.objects.select_for_update().get(run_id=job.run_id)
+        budget.max_http_calls += MAX_CALLS
+        budget.max_cost_usd += Decimal(str(settings.CAPABILITY_PLAN_MAX_COST_USD))
+        budget.save(update_fields=['max_http_calls', 'max_cost_usd'])
+    written = write(target, metered_model(meter), max_calls=MAX_CALLS,
                     concurrency=max(1, int(job.policy.get('indicator_concurrency') or 1)),
                     skip_error=lambda exc: recoverable_failure(exc) and not isinstance(exc, ProviderQuotaExhausted))
     with transaction.atomic():

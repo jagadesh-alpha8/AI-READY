@@ -68,8 +68,11 @@ class TransformationPlanFlowTests(APITestCase):
         """A click on a duration: read it, ask for the plan to be written, run the job, read it again."""
         first = self.client.get(self.plan_url(run, pace))
         self.assertEqual(first.status_code, 200, first.data)
-        self.post(self.plan_url(run, pace), {}, expect=202)
-        self.run_queued()
+        for _ in range(3):   # the screen asks while it waits: the next steps first when unwritten, then the plan
+            self.post(self.plan_url(run, pace), {}, expect=202)
+            self.run_queued()
+            if self.client.get(self.plan_url(run, pace)).data['status'] == 'written':
+                break
         after = self.client.get(self.plan_url(run, pace))
         self.assertEqual(after.status_code, 200, after.data)
         return first.data, after.data
@@ -79,10 +82,14 @@ class TransformationPlanFlowTests(APITestCase):
         self.assertEqual(response.status_code, 200, getattr(response, 'data', None))
         return response.data
 
-    def ready(self, pace='Progressive'):
+    def ready(self, pace='Progressive', choose=True):
+        """A published result whose plan has been written; with `choose`, its time scale chosen ("Use this pace")."""
         run = self.assess()
         self.publish(run)
         self.open_duration(run, pace)
+        if choose:
+            r = self.client.patch(self.goals_url, {'pace': pace, 'run_id': str(run.pk)}, format='json')
+            self.assertEqual(r.status_code, 200, r.data)
         return run
 
     # ------------------------------------------------------------------ the plan on "Choose a pace"
@@ -124,6 +131,14 @@ class TransformationPlanFlowTests(APITestCase):
         self.assertEqual(self.queued, [])
         self.assertEqual(len(self.schemas), calls)
         self.assertEqual(SecondLayerJob.objects.filter(operation='plan').count(), 1)
+        # The steps were written first, and each pillar's first task is its recommended next step, word for word.
+        self.assertEqual(SecondLayerJob.objects.filter(operation='next_steps').count(), 1)
+        from apps.scoring.capability.next_steps import stored as stored_steps
+        _, steps = stored_steps(run.pk, CapabilityTransformationPlan.objects.get().event_id)
+        written_actions = {t['action'] for t in steps['actions'].values()}
+        recommended = [t for p in plan['pillars'] for t in p['tasks'] if t.get('recommended')]
+        self.assertTrue(recommended)
+        self.assertTrue(all(t['action'] in written_actions for t in recommended))
         self.assertEqual(CapabilityTransformationPlan.objects.count(), 1)
         gradual = self.client.get(self.plan_url(run, 'Gradual')).data['plan']
         self.assertEqual([ph['stage'] for ph in gradual['phases']], ['F', 'A', 'O'])
@@ -162,11 +177,16 @@ class TransformationPlanFlowTests(APITestCase):
         self.assertEqual((data['has_plan'], data['reason']), (False, 'not_written'))
         self.assertEqual(data['published_run_id'], str(run.pk))
         self.assertEqual(self.client.patch(self.goals_url, {'pace': 'Gradual'}, format='json').status_code, 400)
+        # Written, but nobody has chosen a time scale: opening a screen never chooses one for the college.
+        self.open_duration(run, 'Gradual')
+        self.client.get(self.plan_url(run, 'Progressive'))
+        data = self.goals()
+        self.assertEqual((data['has_plan'], data['reason']), (False, 'not_chosen'))
         self.assertFalse(ReadinessPlan.objects.exists())
 
     def test_choosing_a_pace_makes_one_goal_per_pillar_from_the_written_plan(self):
-        run = self.ready('Gradual')
-        r = self.client.patch(self.goals_url, {'pace': 'Gradual'}, format='json')
+        run = self.ready('Gradual', choose=False)
+        r = self.client.patch(self.goals_url, {'pace': 'Gradual', 'run_id': str(run.pk)}, format='json')
         self.assertEqual(r.status_code, 200, r.data)
         data = r.data
         self.assertTrue(data['has_plan'])
@@ -180,10 +200,12 @@ class TransformationPlanFlowTests(APITestCase):
             source = written['pillars'][goal['goal_key']]
             self.assertEqual([t['title'] for t in goal['tasks']], [t['action'][:300] for t in source['tasks']])
             self.assertEqual(goal['owner'], '')
-            for t in goal['tasks']:
+            for t, source_task in zip(goal['tasks'], source['tasks']):
                 self.assertTrue(t['suggested_lead'])
                 self.assertEqual(t['owner'], '')
                 self.assertTrue(t['evidence_due'].startswith('Complete when '))
+                self.assertEqual([c['id'] for c in t['completes']], source_task['practice_ids'])
+                self.assertTrue(all(c['label'] and c['done_when'] for c in t['completes']))
                 self.assertFalse(t['later'])   # Gradual takes in every stage
             self.assertEqual(sorted(p['id'] for p in goal['practices']),
                              sorted(c for t in source['tasks'] for c in t['practice_ids']))
@@ -198,7 +220,7 @@ class TransformationPlanFlowTests(APITestCase):
 
     def test_a_shorter_pace_leaves_later_stages_undated_and_hand_set_dates_stay(self):
         self.ready('Gradual')
-        data = self.client.patch(self.goals_url, {'pace': 'Gradual'}, format='json').data
+        data = self.goals()
         start = date.fromisoformat(str(data['starts_on']))
         tasks = [t for g in data['goals'] for t in g['tasks']]
         pinned = next(t for t in tasks if t['stage'] == 'O')
@@ -219,6 +241,7 @@ class TransformationPlanFlowTests(APITestCase):
                 self.assertIsNone(t['due_date'])
                 self.assertTrue(t['later'])
         self.assertGreater(r.data['summary']['tasks_later'], 0)
+        self.assertTrue(all(a['stage'] == 'F' for g in r.data['goals'] for a in g['aims']))
         self.assertEqual(self.client.patch(self.goals_url, {'pace': 'Fast'}, format='json').status_code, 400)
 
     def test_the_college_runs_the_work_and_only_a_published_assessment_shows_a_practice(self):
@@ -280,6 +303,62 @@ class TransformationPlanFlowTests(APITestCase):
         self.assertEqual(r.data['added']['goals'], 1)
         self.assertIn(dropped['goal_key'], {g['goal_key'] for g in r.data['goals']})
         self.assertEqual(next(g for g in r.data['goals'] if g['id'] == kept['id'])['owner'], 'Ms Iyer')
+
+    def test_a_time_scale_is_chosen_only_for_the_published_result(self):
+        run = self.ready(choose=False)
+        newer = self.assess(key='newer')   # completed, not published: staff may be looking at it
+        r = self.staff_client.patch(self.goals_url, {'pace': 'Gradual', 'run_id': str(newer.pk)}, format='json')
+        self.assertEqual(r.status_code, 400, r.data)
+        self.assertIn('published result', r.data['detail'])
+        self.assertFalse(ReadinessPlan.objects.exists())
+        r = self.client.patch(self.goals_url, {'pace': 'Gradual', 'run_id': str(run.pk)}, format='json')
+        self.assertEqual(r.status_code, 200, r.data)
+
+    def test_the_plan_brings_its_own_allowance(self):
+        from apps.scoring.capability.transformation_plan import MAX_CALLS
+        from apps.scoring.models import SecondLayerBudget
+        run = self.assess()
+        self.publish(run)
+        from apps.scoring.capability.second_layer_jobs import ensure_budget
+        before = ensure_budget(run).max_http_calls
+        self.open_duration(run)
+        self.assertEqual(SecondLayerBudget.objects.get(run=run).max_http_calls, before + MAX_CALLS)
+
+    def test_a_final_results_plan_is_its_own_and_written_by_a_job_on_the_stage_1_run(self):
+        run = self.assess()
+        self.publish(run)
+        jobs_url = f'{self.base}/{run.pk}/second-layer/jobs'
+        self.post(jobs_url, {'operation': 'rejudge', 'options': {'close': True}}, key='close', expect=202)
+        closed = self.run_queued()[0]
+        self.assertIsNotNone(closed.final_run_id, closed.result)
+        from apps.scoring.models import CapabilityRun
+        final = CapabilityRun.objects.get(pk=closed.final_run_id)
+        self.publish(final)
+        self.open_duration(final, 'Progressive')
+        job = SecondLayerJob.objects.get(operation='plan', options__final=True)
+        self.assertEqual((job.run_id, job.options), (run.pk, {'final': True}))
+        row = CapabilityTransformationPlan.objects.get()
+        self.assertEqual(row.run_id, final.pk)
+        self.assertEqual(self.client.get(self.plan_url(final, 'Progressive')).data['status'], 'written')
+        # The Stage 1 result has no plan of its own until someone opens it there (staff can).
+        self.assertEqual(self.staff_client.get(self.plan_url(run)).data['status'], 'not_started')
+
+    def test_the_trial_command_shows_each_pillars_packet_without_a_model_call(self):
+        import json as _json
+        from io import StringIO
+        from django.core.management import call_command
+        run = self.assess()
+        out = StringIO()
+        calls = len(self.schemas)
+        call_command('capability_transformation_plan', str(run.pk), '--packets', stdout=out)
+        given = _json.loads(out.getvalue())
+        self.assertTrue(given)
+        self.assertEqual(len(self.schemas), calls)
+        for pillar in given:
+            self.assertTrue(pillar['pillar'].startswith('Pillar '))
+            self.assertTrue(pillar['phases'])
+            ids = [r['id'] for ph in pillar['phases'] for r in ph['practices']]
+            self.assertEqual(ids, [f'R{n}' for n in range(1, len(ids) + 1)])
 
     def test_a_goal_belongs_to_a_plan(self):
         with self.assertRaises(IntegrityError), transaction.atomic():

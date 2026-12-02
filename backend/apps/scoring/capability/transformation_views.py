@@ -36,6 +36,18 @@ def _jobs(run):
     return owner, options, rows
 
 
+def _steps_missing(run, owner, options):
+    """True while the result's next steps are unwritten and no attempt to write them for the plan has finished."""
+    from apps.scoring.models import SecondLayerJob
+    from .next_steps import stored as stored_steps
+    from .transformation_plan import _completed_event
+    event = _completed_event(run)
+    if event is None or stored_steps(run.pk, event.pk)[1] is not None:
+        return False
+    tried = SecondLayerJob.objects.filter(run=owner, idempotency_key=f'steps-for-plan-{run.pk}').first()
+    return tried is None
+
+
 def plan_status(run):
     """(status, job or None, stored row or None)."""
     from apps.scoring.models import SecondLayerJob
@@ -98,10 +110,14 @@ class TransformationPlanView(RunView):
                                                         version=written['version'], model='', payload=written)
         elif status in ('not_started', 'failed'):
             owner, options, jobs = _jobs(run)
-            attempt = jobs.count()
+            # Each pillar's first task is its recommended next step, word for word (audit, 2 Dec 2026): when the steps
+            # have not been written for this result yet, they are written first, once, and the plan after them (the
+            # screen keeps asking while it waits). Steps that could not be written leave the plan to word them itself.
+            operation, key = 'plan', f'plan-{run.pk}-{jobs.count()}'
+            if _steps_missing(run, owner, options):
+                operation, key = 'next_steps', f'steps-for-plan-{run.pk}'
             try:
-                start(run=owner, operation='plan', user=request.user,
-                      key=f'plan-{run.pk}-{attempt}', options=options)
+                start(run=owner, operation=operation, user=request.user, key=key, options=options)
             except AssessmentConflict:
                 pass   # another job of this assessment is running: the screen asks again shortly ("waiting")
             except AssessmentDisabled:

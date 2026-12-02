@@ -8,8 +8,8 @@ templates: every pillar, every practice not yet evidenced in full.
 How it is made
 - From the sprint's published result (capability/publication.py), never an unpublished run, once its transformation
   plan has been written (the first click on a duration on "Choose a pace" writes it). Before that there is no plan.
-- Made when the college chooses a pace on "Choose a pace" ("Use this pace"), or the first time anyone opens Goals and
-  tasks after the plan has been written (Progressive, 6–12 months, until changed). Nothing waits on staff (27 Nov).
+- Made when the college (or staff) chooses a time scale on "Choose a pace" ("Use this pace"), never on opening a
+  screen: the time scale is the college's choice (audit, 2 Dec 2026). Nothing waits on staff (27 Nov).
 - One goal per pillar with practices not yet evidenced (goal_key = the pillar's code), in the pillars' fixed order.
   Its tasks are the plan's tasks for that pillar, every stage: the recommended next step first, word for word.
 - The suggested lead of a task is the office the plan names (or a role marked suggested); the owner is the person
@@ -260,6 +260,17 @@ def refresh(plan, user):
 
 # ------------------------------------------------------------------ what the screen reads
 
+def _spell_tasks(aims, tasks):
+    """Abbreviations spelled out where first used in a pillar's goal, as on the plan page (spell_out_pillar)."""
+    from apps.scoring.capability.transformation_plan import spell_out_pillar
+    shaped = [{'action': t['title'], 'how': t['detail'], 'builds_on': t['builds_on'],
+               'owner': {'name': t['suggested_lead']}} for t in tasks]
+    spell_out_pillar(aims, shaped)
+    for t, out in zip(tasks, shaped):
+        t['title'], t['detail'], t['builds_on'] = out['action'], out['how'], out['builds_on']
+        t['suggested_lead'] = out['owner']['name']
+
+
 def _credits(found):
     """{practice id: credit} from an _assessment() tuple, or None when the run could not be read."""
     from apps.scoring.capability.next_steps import credit_of
@@ -289,17 +300,19 @@ def _task(t, today, in_pace):
 
 
 def payload(sprint, user):
-    """Everything the Goals and tasks screen shows, or {'has_plan': False, ...} with the reason."""
+    """Everything the Goals and tasks screen shows, or {'has_plan': False, ...} with the reason. Reading never makes
+    the plan: choosing a time scale does (ensure_plan, from PATCH)."""
     from apps.scoring.capability.transformation_plan import PACES as PLAN_PACES, PHASE_NAMES
     published = _published(sprint.pk)
-    plan = ensure_plan(sprint, user)
+    plan = ReadinessPlan.objects.filter(sprint=sprint).first()
     base = {'sprint': str(sprint.pk), 'editable': can_edit(user), 'staff': is_staff(user),
             'paces': [{'name': n, 'duration': label, 'phases': [{'stage': s, 'name': PHASE_NAMES[s], 'from': a, 'to': b}
                                                                  for s, a, b in phases]}
                       for n, label, _, phases in PLAN_PACES]}
     if plan is None:
         reason = ('not_published' if published is None else
-                  'not_written' if _written(published[0]) is None else 'unreadable')
+                  'not_written' if _written(published[0]) is None else
+                  'not_chosen' if _assessment(published[0]) is not None else 'unreadable')
         return {**base, 'has_plan': False, 'reason': reason,
                 'published_run_id': published[0] if published else None}
 
@@ -329,11 +342,21 @@ def payload(sprint, user):
             practices.append({'id': cid, **words,
                               'status': _status(credits.get(cid) if credits is not None else None),
                               'status_at_start': _status(start_credits.get(cid))})
-        tasks = [_task(t, today, in_pace) for t in g.tasks.all()]
+        tasks = []
+        for t in g.tasks.all():
+            row = _task(t, today, in_pace)
+            # What completes it, read now from the practices (never the stored line, cut at 300 characters).
+            row['completes'] = [{'id': c, 'label': _practice(conditions[c])['label'],
+                                 'done_when': _practice(conditions[c])['done_when']}
+                                for c in row['practice_ids'] if c in conditions]
+            tasks.append(row)
+        # The aims of the chosen time scale's stages only, as on the plan page.
+        aims = [{'stage': s, 'phase': PHASE_NAMES[s], 'text': (g.aims or {}).get(s)}
+                for s in ('F', 'A', 'O') if (g.aims or {}).get(s) and s in in_pace]
+        _spell_tasks(aims, tasks)
         rows.append({
             'id': str(g.id), 'number': g.phase, 'goal_key': g.goal_key, 'title': g.title,
-            'aims': [{'stage': s, 'phase': PHASE_NAMES[s], 'text': (g.aims or {}).get(s)}
-                     for s in ('F', 'A', 'O') if (g.aims or {}).get(s)],
+            'aims': aims,
             'owner': g.owner, 'status': g.status, 'status_label': STATUS_LABELS.get(g.status, g.status),
             'target_date': g.target_date, 'dated_by_pace': g.dated_by_pace,
             'practices': practices, 'practices_shown': sum(p['status'] == 'shown' for p in practices),

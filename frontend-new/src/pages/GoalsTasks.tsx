@@ -42,10 +42,10 @@ function GoalsBody({ sprint }: { sprint: Sprint }) {
     return (
       <>
         <PageHeading page="goals" />
-        <Empty title={data.reason === 'not_written' ? 'Choose a time scale first' : 'Your goals appear once your result is published'}
+        <Empty title={data.reason === 'not_written' || data.reason === 'not_chosen' ? 'Choose a time scale first' : 'Your goals appear once your result is published'}
           action={data.reason === 'not_published' ? undefined : <PageLink to="plan">Choose a pace</PageLink>}>
-          {data.reason === 'not_written'
-            ? 'Your goals are made from your transformation plan. Open a time scale under Choose a pace to see it, then choose "Use this pace".'
+          {data.reason === 'not_written' || data.reason === 'not_chosen'
+            ? 'Your goals are made from your transformation plan. Open a time scale under Choose a pace to see its plan, then choose "Use this pace".'
             : data.reason === 'unreadable'
               ? 'The published result could not be read. InGage staff have been shown this message too.'
               : data.staff
@@ -169,7 +169,9 @@ function GoalsBody({ sprint }: { sprint: Sprint }) {
                                   {' · '}{t.due_date ? `due ${date(t.due_date)}` : 'no date yet'}
                                   {t.overdue && ' · overdue'}
                                   {t.builds_on && <> · builds on {t.builds_on}</>}
-                                  {t.evidence_due && <><br />{t.evidence_due}</>}
+                                  {t.completes.length > 0
+                                    ? t.completes.map((c) => <span key={c.id}><br /><b>{c.label}:</b> complete when {c.done_when}</span>)
+                                    : t.evidence_due && <><br />{t.evidence_due}</>}
                                 </small>
                                 {data.editable && <button className="text-btn" onClick={() => setEditing({ kind: 'task', task: t })}>Edit</button>}
                               </span>

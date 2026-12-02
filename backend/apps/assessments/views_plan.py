@@ -18,7 +18,7 @@ from apps.accounts.permissions import IsInGageStaff, require_institution_access
 from apps.benchmarks.models import Benchmark
 
 from . import plan
-from .models import AssessmentCycle, AssessmentGap, EvidenceItem, Initiative, Task, TransformationTemplate
+from .models import ReadinessPlan, AssessmentCycle, AssessmentGap, EvidenceItem, Initiative, Task, TransformationTemplate
 
 
 def _staff(user):
@@ -280,6 +280,13 @@ class ReadinessPlanView(APIView):
             return Response({'detail': 'Viewers cannot change the plan.'}, status=status.HTTP_403_FORBIDDEN)
         sprint = self._sprint(request, sprint_id)
         pace = request.data.get('pace')
+        run_id = request.data.get('run_id')
+        published = readiness_plan._published(sprint.pk)
+        if run_id and (published is None or str(run_id) != published[0]):
+            # Goals and tasks follow the published result: a time scale chosen while another result is on screen
+            # (staff looking at a newer run) would date work from a plan the college does not see.
+            return _err('Goals and tasks follow the published result; this is not it. Choose the time scale while the '
+                        'published result is shown.')
         plan_row = readiness_plan.ensure_plan(sprint, request.user, pace=pace)
         if plan_row is None:
             return _err('The goals are made from the transformation plan written for the published result: open a '
@@ -298,9 +305,9 @@ class ReadinessPlanRefreshView(APIView):
         from apps.sprints.access import get_authorized_sprint
         from . import readiness_plan
         sprint = get_authorized_sprint(request.user, sprint_id)
-        plan_row = readiness_plan.ensure_plan(sprint, request.user)
+        plan_row = ReadinessPlan.objects.filter(sprint=sprint).first()
         if plan_row is None:
-            return _err('There is no plan yet: nothing is published, or its transformation plan has not been written.')
+            return _err('There is no plan yet: the college has not chosen a time scale.')
         try:
             added = readiness_plan.refresh(plan_row, request.user)
         except readiness_plan.ReadinessPlanError as exc:

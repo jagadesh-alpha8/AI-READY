@@ -36,14 +36,15 @@ function Body({ sprint }: { sprint: Sprint }) {
   const [saved, setSaved] = useState<string | null>(null);
   const chosen = working.data?.has_plan ? working.data.pace : null;
 
-  const load = useCallback(async (pace: PaceName | null, write: boolean) => {
+  const load = useCallback(async (pace: PaceName | null, write: boolean | 'retry') => {
     if (!runId) return;
     setError(null);
     try {
       const read = (await getTransformationPlan(sprint.id, runId, pace || undefined)).data;
       // The first click on a time scale asks for the plan to be written; it is written once for every time scale.
-      const needs = write && (read.status === 'not_started' || read.status === 'failed' || read.status === 'waiting'
-        || read.status === 'unavailable');
+      // A failed plan is written again only from "Try again" (write === 'retry'), never by a click on a time scale.
+      const needs = (write && (read.status === 'not_started' || read.status === 'waiting' || read.status === 'unavailable'))
+        || (write === 'retry' && read.status === 'failed');
       setData(needs ? (await writeTransformationPlan(sprint.id, runId, pace || undefined)).data : read);
     } catch (e) { setError(errorMessage(e)); }
   }, [sprint.id, runId]);
@@ -65,7 +66,7 @@ function Body({ sprint }: { sprint: Sprint }) {
     setError(null);
     setBusy(true);
     try {
-      working.setData((await setReadinessPace(sprint.id, pace)).data);
+      working.setData((await setReadinessPace(sprint.id, pace, runId)).data);
       setSaved(pace);
     } catch (e) { setError(errorMessage(e)); } finally { setBusy(false); }
   };
@@ -106,7 +107,7 @@ function Body({ sprint }: { sprint: Sprint }) {
       {selected && (
         <>
           <div className="spacer" />
-          <WritingStatus data={data} onRetry={() => void load(selected, true)} />
+          <WritingStatus data={data} onRetry={() => void load(selected, 'retry')} />
           {plan && (
             <>
               <div className="section-head">

@@ -188,7 +188,9 @@ def prompt(word='institution'):
 
 
 def schema(practice_ids, passage_ids, phases):
-    ids = {'type': 'array', 'items': {'type': 'string', 'enum': list(practice_ids)}}
+    # Plain strings, checked in code (validate): an enum over the ids would grow the response format with the pillar,
+    # and Claude refuses formats whose compiled grammar is too large (26 Nov, the keyed judging format).
+    ids = {'type': 'array', 'items': {'type': 'string'}}
     return {'type': 'object', 'additionalProperties': False, 'required': ['aims', 'tasks'], 'properties': {
         'aims': {'type': 'array', 'items': {
             'type': 'object', 'additionalProperties': False, 'required': ['phase', 'text'],
@@ -210,7 +212,9 @@ def pillar_packet(pillar, target, to_write):
     recommended next step already written, and passages from the run's saved record (next_steps.packet per topic,
     merged, the credited and closest first, within TOPIC_CHARS a topic and PILLAR_CHARS in all)."""
     from .next_steps import packet
-    short = {p['id']: f'R{n}' for n, p in enumerate(to_write, 1)}
+    # Numbered in the order the model reads them: by stage, then the rubric's order.
+    ordered = sorted(to_write, key=lambda p: STAGES.index(p['stage']))
+    short = {p['id']: f'R{n}' for n, p in enumerate(ordered, 1)}
     passages, seen, used = [], set(), 0
     for topic_code in dict.fromkeys(p['topic_code'] for p in pillar['practices']):
         conditions = [{'id': p['id'], 'text': p['text']} for p in pillar['practices'] if p['topic_code'] == topic_code]
@@ -510,6 +514,19 @@ def build_target(run):
     return target
 
 
+def target_from_export(export):
+    """The writer's target from a report's JSON export (`file=json`, staff only): to try the plan's wording on a real
+    run away from its database (management command capability_transformation_plan --export)."""
+    from .next_steps import target_from_export as steps_target
+    target = steps_target(export)
+    rubric = export.get('rubric')
+    if not rubric:
+        from .engine import release
+        rubric = release()
+    target['selection'] = selection(rubric, target['records'], export.get('next_steps'), target['actions'])
+    return target
+
+
 def stored(run_id, event_id=None):
     """(row, payload) of the newest plan of this version written for the run's completed event, or (None, None)."""
     from apps.scoring.models import CapabilityRun, CapabilityTransformationPlan
@@ -587,9 +604,10 @@ def view(run_id, pace_name, payload=None):
                          'practices': [{k: practices[c][k] for k in ('id', 'label', 'looked_for', 'done_when', 'status',
                                                                       'topic')}
                                        for c in task['practice_ids'] if c in practices]})
+        aim_rows = [{'stage': s, 'phase': PHASE_NAMES[s], 'text': aims[s]} for s in stages if aims.get(s)]
+        spell_out_pillar(aim_rows, rows)
         pillars.append({'code': pillar['code'], 'number': pillar['number'], 'name': pillar['name'],
-                        'aims': [{'stage': s, 'phase': PHASE_NAMES[s], 'text': aims[s]} for s in stages if aims.get(s)],
-                        'tasks': rows, 'open': len(pillar['practices']),
+                        'aims': aim_rows, 'tasks': rows, 'open': len(pillar['practices']),
                         'beyond': sum(1 for p in pillar['practices'] if p['stage'] not in window)})
     return {'pace': name, 'label': label, 'months': months, 'scope': SCOPE[name],
             'phases': [{'stage': s, 'name': PHASE_NAMES[s], 'from': a, 'to': b} for s, a, b in phases],
@@ -597,6 +615,19 @@ def view(run_id, pace_name, payload=None):
             'written': payload is not None, 'pillars': pillars,
             'counts': {'tasks': sum(len(p['tasks']) for p in pillars),
                        'practices': sum(len(t['practices']) for p in pillars for t in p['tasks'])}}
+
+
+def spell_out_pillar(aims, tasks):
+    """Abbreviations spelled out where first used in a pillar's plan, read in order (the house style; grounding.
+    spell_out, as the reports do for each pillar's block). A repair in code, never a reason to reject text."""
+    from .grounding import spell_out
+    slots = [(a, 'text') for a in aims]
+    for t in tasks:
+        t['owner'] = dict(t.get('owner') or {})
+        slots += [(t, 'action'), (t, 'how'), (t, 'builds_on'), (t['owner'], 'name')]
+    slots = [(h, k) for h, k in slots if isinstance(h.get(k), str) and h.get(k)]
+    for (holder, key), text in zip(slots, spell_out([h[k] for h, k in slots])):
+        holder[key] = text
 
 
 def durations(run_id):

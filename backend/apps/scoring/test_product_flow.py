@@ -159,6 +159,15 @@ class ProductFlowTests(APITestCase):
                             'completion_evidence': 'Verify ' + str(a['completion_evidence']),
                             'basis': a.get('citations', [])} for a in payload['actions']]}
 
+    def reply_next_step(self, payload):
+        """A step that passes the writer's checks: a start, with a generic owner (test_next_steps has the careful one)."""
+        return {'kind': 'start', 'builds_on': '',
+                'action': f"Establish a first version of this in the {payload['topic'].lower()} work.",
+                'have': [], 'related': [], 'not_found': 'Not evidenced in the documents reviewed: the rest of this.',
+                'first_step': 'Ask the people involved to write down how it works today.',
+                'owner': {'name': 'the office responsible for quality assurance', 'kind': 'suggested_role',
+                          'passage_id': ''}}
+
     def reply_transformation_plan(self, payload):
         """One task per practice, the first two of a phase together; an aim for every phase."""
         tasks = []

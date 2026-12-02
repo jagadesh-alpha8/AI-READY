@@ -144,3 +144,15 @@ class ValidationTests(SimpleTestCase):
         self.assertEqual(result['tasks'][0]['action'], 'AI use policy')
         self.assertFalse(result['tasks'][0]['written'])
         self.assertTrue(result['tasks'][0]['owner']['suggested'])
+
+
+class SpellOutTests(SimpleTestCase):
+    def test_an_abbreviation_is_spelled_out_where_first_used_in_a_pillar(self):
+        aims = [{'stage': 'F', 'phase': 'Foundations', 'text': 'The IQAC owns the policy.'}]
+        tasks = [{'action': 'Ask the IQAC to approve it.', 'how': 'Table it at the IQAC meeting.', 'builds_on': '',
+                  'owner': {'name': 'IQAC', 'suggested': False}}]
+        original = dict(tasks[0]['owner'])
+        tp.spell_out_pillar(aims, tasks)
+        self.assertEqual(aims[0]['text'], 'The Internal Quality Assurance Cell (IQAC) owns the policy.')
+        self.assertEqual(tasks[0]['action'], 'Ask the IQAC to approve it.')
+        self.assertEqual(original, {'name': 'IQAC', 'suggested': False})   # the stored owner is not changed

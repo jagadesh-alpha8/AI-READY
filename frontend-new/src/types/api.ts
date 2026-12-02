@@ -709,6 +709,8 @@ export interface ReadinessTask {
   status_label: string;
   evidence_due: string;
   practice_ids: string[];
+  /** The practices it completes and when each counts as done (a task the plan made; empty for one added by hand). */
+  completes: { id: string; label: string; done_when: string }[];
   dated_by_pace: boolean;
   overdue: boolean;
 }
@@ -740,7 +742,8 @@ interface ReadinessPlanBase {
 
 export type ReadinessPlan = ReadinessPlanBase & ({
   has_plan: false;
-  reason: 'not_published' | 'not_written' | 'unreadable';
+  /** not_chosen: the plan is written, but no one has chosen a time scale on "Choose a pace" yet. */
+  reason: 'not_published' | 'not_written' | 'not_chosen' | 'unreadable';
   published_run_id: string | null;
 } | {
   has_plan: true;
