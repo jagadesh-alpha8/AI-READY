@@ -258,8 +258,10 @@ class SprintDocumentsView(APIView):
 class ReadinessPlanView(APIView):
     """The college's working plan from its published AI readiness result (readiness_plan.py).
 
-    GET   /assessments/sprints/<sprint>/readiness-plan          the plan, made on first opening once a result is published
-    PATCH /assessments/sprints/<sprint>/readiness-plan {pace}   choose a pace (staff and the college's coordinator)
+    GET   /assessments/sprints/<sprint>/readiness-plan          the plan, made on first opening once the published
+                                                                result's transformation plan has been written
+    PATCH /assessments/sprints/<sprint>/readiness-plan {pace}   choose a pace (staff and the college's coordinator);
+                                                                makes the plan at that pace if there is none yet
     POST  /assessments/sprints/<sprint>/readiness-plan/refresh  staff: add what the newest published result asks for
     Goals and tasks are changed through /initiatives/<id> and /tasks/<id>, like a benchmark plan's."""
     permission_classes = [IsAuthenticated]
@@ -277,11 +279,13 @@ class ReadinessPlanView(APIView):
         if not readiness_plan.can_edit(request.user):
             return Response({'detail': 'Viewers cannot change the plan.'}, status=status.HTTP_403_FORBIDDEN)
         sprint = self._sprint(request, sprint_id)
-        plan_row = readiness_plan.ensure_plan(sprint, request.user)
+        pace = request.data.get('pace')
+        plan_row = readiness_plan.ensure_plan(sprint, request.user, pace=pace)
         if plan_row is None:
-            return _err('The plan is made from the published result; nothing is published yet.')
+            return _err('The goals are made from the transformation plan written for the published result: open a '
+                        'duration on "Choose a pace" first.')
         try:
-            readiness_plan.set_pace(plan_row, request.user, request.data.get('pace'))
+            readiness_plan.set_pace(plan_row, request.user, pace)
         except readiness_plan.ReadinessPlanError as exc:
             return _err(exc)
         return Response(readiness_plan.payload(sprint, request.user))
@@ -296,7 +300,7 @@ class ReadinessPlanRefreshView(APIView):
         sprint = get_authorized_sprint(request.user, sprint_id)
         plan_row = readiness_plan.ensure_plan(sprint, request.user)
         if plan_row is None:
-            return _err('The plan is made from the published result; nothing is published yet.')
+            return _err('There is no plan yet: nothing is published, or its transformation plan has not been written.')
         try:
             added = readiness_plan.refresh(plan_row, request.user)
         except readiness_plan.ReadinessPlanError as exc:

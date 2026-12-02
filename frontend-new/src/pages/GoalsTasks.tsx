@@ -10,7 +10,7 @@ import {
 import type { ImprovementPlan, PaceName, PlanInitiative, PlanStatus, ReadinessGoal, ReadinessPlan, ReadinessTask, Sprint } from '../types/api';
 import { errorMessage } from '../utils/errors';
 import { date, initials } from '../utils/format';
-import { orderedTasks, PLAN_STATUSES, PRACTICE_WORDS, practicesLine, practiceTone, stageName, whoLeads } from '../utils/readinessPlan';
+import { monthsLabel, PLAN_STATUSES, PRACTICE_WORDS, practicesLine, practiceTone, stageName, tasksByPhase, whoLeads } from '../utils/readinessPlan';
 
 export function GoalsTasks() {
   return <RequireSprint>{(sprint) => <GoalsBody sprint={sprint} />}</RequireSprint>;
@@ -20,14 +20,16 @@ type Msg = { tone: 'success' | 'error'; text: string } | null;
 type Editing = { kind: 'goal'; goal: ReadinessGoal } | { kind: 'task'; task: ReadinessTask } | { kind: 'add'; goal: ReadinessGoal } | null;
 
 /**
- * Goals and tasks (2 Dec 2026): the college's working plan, made from its published AI readiness result
- * (backend apps/assessments/readiness_plan.py). The gap is a practice the result does not show; the goal is the
- * foundation goal that groups those practices; the tasks are the work. A practice counts as evidenced only when a
- * newer published result finds its record: completing tasks never changes the score.
+ * Goals and tasks (2 Dec 2026): the college's working plan, made from the transformation plan written for its
+ * published result (backend apps/assessments/readiness_plan.py; capability/transformation_plan.py). One goal per
+ * pillar; its tasks are the plan's tasks, dated by the chosen pace, with the work a longer pace would take in under
+ * "Later". A practice counts as evidenced only when a newer published result finds its record: completing tasks
+ * never changes the score.
  */
 function GoalsBody({ sprint }: { sprint: Sprint }) {
   const plan = useResource<ReadinessPlan>(() => getReadinessPlan(sprint.id), `readiness-plan:${sprint.id}`);
   const [open, setOpen] = useState<string | null>(null);
+  const [showPractices, setShowPractices] = useState<string | null>(null);
   const [editing, setEditing] = useState<Editing>(null);
   const [msg, setMsg] = useState<Msg>(null);
   const [busy, setBusy] = useState(false);
@@ -40,12 +42,15 @@ function GoalsBody({ sprint }: { sprint: Sprint }) {
     return (
       <>
         <PageHeading page="goals" />
-        <Empty title="Your goals appear once your result is published" action={<PageLink to="plan">Choose a pace</PageLink>}>
-          {data.reason === 'unreadable'
-            ? 'The published result could not be read. InGage staff have been shown this message too.'
-            : data.staff
-              ? 'The plan is made from the published result. Publish a result under Assessment, Run and publish.'
-              : 'The plan is made from your published result: its foundation goals become goals here, with tasks you can assign and track.'}
+        <Empty title={data.reason === 'not_written' ? 'Choose a time scale first' : 'Your goals appear once your result is published'}
+          action={data.reason === 'not_published' ? undefined : <PageLink to="plan">Choose a pace</PageLink>}>
+          {data.reason === 'not_written'
+            ? 'Your goals are made from your transformation plan. Open a time scale under Choose a pace to see it, then choose "Use this pace".'
+            : data.reason === 'unreadable'
+              ? 'The published result could not be read. InGage staff have been shown this message too.'
+              : data.staff
+                ? 'The plan is made from the published result. Publish a result under Assessment, Run and publish.'
+                : 'Your goals are made from your published result: one for each pillar, with tasks you can assign and track.'}
         </Empty>
         {data.staff && <BenchmarkGoals sprint={sprint} />}
       </>
@@ -78,7 +83,7 @@ function GoalsBody({ sprint }: { sprint: Sprint }) {
               onClick={() => void save(async () => {
                 const r = await refreshReadinessPlan(sprint.id);
                 const a = r.data.has_plan ? r.data.added : undefined;
-                if (a && !a.goals && !a.practices) throw new Error('The newest result asks for nothing the plan lacks.');
+                if (a && !a.goals && !a.tasks) throw new Error('The newest result asks for nothing the plan lacks.');
               }, 'Added what the newest result asks for.')}>Add anything new from that result</button></>
           )}
         </Notice>
@@ -87,96 +92,110 @@ function GoalsBody({ sprint }: { sprint: Sprint }) {
       <div className="section-head">
         <div>
           <p className="muted" style={{ margin: 0 }}>
-            Made from your {stageName(data.source.stage)}. Pace: <strong>{data.pace}</strong>{pace ? ` (${pace.duration})` : ''},
-            counted from {date(data.starts_on)}.
+            Made from your {stageName(data.source.stage)}. Time scale: <strong>{pace?.duration || data.pace}</strong>,
+            counted from {date(data.starts_on)}{pace ? `: ${pace.phases.map((p) => `${monthsLabel(p.from, p.to)}, ${p.name.toLowerCase()}`).join('; ')}` : ''}.
           </p>
         </div>
         {data.editable && (
-          <label className="field" style={{ minWidth: 280 }}>
-            <span className="sr-only">Pace</span>
-            <select aria-label="Pace" value={data.pace} disabled={busy}
-              onChange={(e) => void save(() => setReadinessPace(sprint.id, e.target.value as PaceName), 'Pace changed. Dates you set yourself are kept.')}>
-              {data.paces.map((p) => <option key={p.name} value={p.name}>{p.name} ({p.duration})</option>)}
+          <label className="field" style={{ minWidth: 220 }}>
+            <span className="sr-only">Time scale</span>
+            <select aria-label="Time scale" value={data.pace} disabled={busy}
+              onChange={(e) => void save(() => setReadinessPace(sprint.id, e.target.value as PaceName), 'Time scale changed. Dates you set yourself are kept.')}>
+              {data.paces.map((p) => <option key={p.name} value={p.name}>{p.duration}</option>)}
             </select>
           </label>
         )}
       </div>
 
       <div className="stat-grid">
-        <Stat label="Goals not yet complete" value={`${s.goals_open} of ${s.goals}`} note="Set a goal to Complete when its work is done" />
-        <Stat label="Tasks complete" value={`${s.tasks_done} of ${s.tasks}`} note={s.tasks ? `${Math.round((s.tasks_done / s.tasks) * 100)}% done` : 'No tasks yet'} />
+        <Stat label="Pillars not yet complete" value={`${s.goals_open} of ${s.goals}`} note="Set a pillar to Complete when its work is done" />
+        <Stat label="Tasks complete" value={`${s.tasks_done} of ${s.tasks}`} note={s.tasks_later ? `${s.tasks_later} more come in a longer time scale` : 'In your time scale'} />
         <Stat label="Overdue tasks" value={s.tasks_overdue} note="Past their due date, not complete" />
         <Stat label="Practices evidenced" value={`${s.practices_shown} of ${s.practices}`}
           note={data.measured_against ? `In your published ${stageName(data.measured_against.stage)}` : 'No result is published now'} />
       </div>
 
       {data.goals.length === 0 ? (
-        <Empty title="Your foundations are in place" action={<PageLink to="actions">See your steps</PageLink>}>
-          Your published result already shows every foundation practice. The recommended next step in each pillar is under Steps.
+        <Empty title="Every practice is evidenced" action={<PageLink to="actions">See your steps</PageLink>}>
+          Your published result shows every practice in every pillar.
         </Empty>
       ) : (
         <div className="action-list">
           {data.goals.map((g) => {
-            const lead = whoLeads(g);
+            const inPace = g.tasks.filter((t) => !t.later).length;
             return (
               <article key={g.id} className="action-row-wrap">
                 <div className="action-row">
-                  <span title={`Goal ${g.number}`}>{g.number}</span>
+                  <span title={`Pillar ${g.number}`}>{g.number}</span>
                   <button className="action-title" aria-expanded={open === g.id} onClick={() => setOpen(open === g.id ? null : g.id)}>
                     <strong>{g.title}</strong>
-                    <small>{practicesLine(g)}{g.phase ? ` · phase ${g.phase} of the ${data.pace.toLowerCase()} pace` : ''}</small>
+                    <small>{practicesLine(g)} · {inPace} task{inPace === 1 ? '' : 's'} in your time scale</small>
                   </button>
-                  <span className="owner" title={lead.suggested ? 'Suggested lead: name the person responsible' : 'Responsible'}>
-                    <i>{lead.suggested ? '?' : initials(lead.name)}</i>
-                    {lead.suggested ? <em>{lead.name} (suggested)</em> : lead.name}
+                  <span className="owner" title="Responsible">
+                    <i>{g.owner ? initials(g.owner) : '?'}</i>{g.owner || <em>No one named yet</em>}
                   </span>
-                  <span className={`due ${g.overdue ? 'text-danger' : ''}`}>Due {date(g.target_date)}</span>
+                  <span className={`due ${g.overdue ? 'text-danger' : ''}`}>{g.target_date ? `Due ${date(g.target_date)}` : 'Later'}</span>
                   {data.editable ? (
-                    <select aria-label={`Status of goal ${g.number}`} value={g.status} disabled={busy}
-                      onChange={(e) => void save(() => updateInitiative(g.id, { status: e.target.value as PlanStatus }), 'Goal updated.')}>
+                    <select aria-label={`Status of pillar ${g.number}`} value={g.status} disabled={busy}
+                      onChange={(e) => void save(() => updateInitiative(g.id, { status: e.target.value as PlanStatus }), 'Pillar updated.')}>
                       {PLAN_STATUSES.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
                     </select>
                   ) : <Pill status={g.status} label={g.status_label} />}
                 </div>
                 {open === g.id && (
                   <div className="task-list">
+                    {g.aims.length > 0 && (
+                      <ul className="goal-aims">
+                        {g.aims.map((a) => <li key={a.stage}><span className="muted">{a.phase}:</span> {a.text}</li>)}
+                      </ul>
+                    )}
                     {data.editable && (
                       <button className="text-btn" onClick={() => setEditing({ kind: 'goal', goal: g })}>
-                        Name who is responsible, or change the due date
+                        Name who is responsible for this pillar, or change its due date
                       </button>
                     )}
-                    {g.depends_on.length > 0 && <p className="muted" style={{ margin: 0 }}>Builds on: {g.depends_on.join('; ')}</p>}
+                    {tasksByPhase(g.tasks).map((group) => (
+                      <section key={group.key}>
+                        <strong style={{ display: 'block', marginTop: 10 }}>{group.title}</strong>
+                        {group.tasks.map((t) => {
+                          const lead = whoLeads(t);
+                          return (
+                            <div key={t.id} className="task-row">
+                              <span>
+                                <b>{t.title}</b>{t.recommended && <> <Pill tone="good" label="Recommended next step" /></>}
+                                {t.detail && <small className="cell-sub">{t.detail}</small>}
+                                <small className="cell-sub">
+                                  {t.owner ? `Responsible: ${t.owner}` : `Suggested lead: ${lead.name}${lead.suggested ? ' (suggested)' : ''}`}
+                                  {' · '}{t.due_date ? `due ${date(t.due_date)}` : 'no date yet'}
+                                  {t.overdue && ' · overdue'}
+                                  {t.builds_on && <> · builds on {t.builds_on}</>}
+                                  {t.evidence_due && <><br />{t.evidence_due}</>}
+                                </small>
+                                {data.editable && <button className="text-btn" onClick={() => setEditing({ kind: 'task', task: t })}>Edit</button>}
+                              </span>
+                              {data.editable ? (
+                                <select aria-label={`Status of ${t.title}`} value={t.status} disabled={busy}
+                                  onChange={(e) => void save(() => updateTask(t.id, { status: e.target.value as PlanStatus }), 'Task updated.')}>
+                                  {PLAN_STATUSES.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                                </select>
+                              ) : <Pill status={t.status} label={t.status_label} />}
+                            </div>
+                          );
+                        })}
+                      </section>
+                    ))}
+                    {data.editable && <button className="secondary-button" onClick={() => setEditing({ kind: 'add', goal: g })}>Add a task</button>}
 
-                    <strong style={{ marginTop: 6 }}>What this goal asks you to show</strong>
-                    {g.practices.map((p) => (
+                    <button className="text-btn" style={{ marginTop: 12 }} aria-expanded={showPractices === g.id}
+                      onClick={() => setShowPractices(showPractices === g.id ? null : g.id)}>
+                      {showPractices === g.id ? 'Hide' : 'Show'} the {g.practices.length} practice{g.practices.length === 1 ? '' : 's'} this pillar asks you to show
+                    </button>
+                    {showPractices === g.id && g.practices.map((p) => (
                       <div key={p.id} className="task-row">
                         <span><b>{p.label}</b><small className="cell-sub">Complete when {p.done_when}</small></span>
                         <Pill tone={practiceTone(p.status)} label={PRACTICE_WORDS[p.status]} />
                       </div>
                     ))}
-
-                    <strong style={{ marginTop: 10 }}>Tasks</strong>
-                    {g.tasks.length === 0 && <p className="muted">No tasks yet.</p>}
-                    {orderedTasks(g.tasks).map((t) => (
-                      <div key={t.id} className="task-row">
-                        <span>
-                          <b>{t.title}</b>
-                          <small className="cell-sub">
-                            {t.owner ? `Responsible: ${t.owner}` : 'No one named yet'} · due {date(t.due_date)}
-                            {t.overdue && ' · overdue'}
-                            {t.evidence_due && <><br />{t.evidence_due}</>}
-                          </small>
-                          {data.editable && <button className="text-btn" onClick={() => setEditing({ kind: 'task', task: t })}>Edit</button>}
-                        </span>
-                        {data.editable ? (
-                          <select aria-label={`Status of ${t.title}`} value={t.status} disabled={busy}
-                            onChange={(e) => void save(() => updateTask(t.id, { status: e.target.value as PlanStatus }), 'Task updated.')}>
-                            {PLAN_STATUSES.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-                          </select>
-                        ) : <Pill status={t.status} label={t.status_label} />}
-                      </div>
-                    ))}
-                    {data.editable && <button className="secondary-button" onClick={() => setEditing({ kind: 'add', goal: g })}>Add a task</button>}
                   </div>
                 )}
               </article>
@@ -187,15 +206,15 @@ function GoalsBody({ sprint }: { sprint: Sprint }) {
 
       {editing?.kind === 'goal' && (
         <ActionDialog
-          title={`Goal ${editing.goal.number}: ${editing.goal.title}`}
-          description={editing.goal.suggested_lead ? `Suggested lead: ${editing.goal.suggested_lead}. Name the person who is responsible.` : undefined}
+          title={editing.goal.title}
+          description="Name the person who is responsible for this pillar's work."
           fields={[{ name: 'owner', label: 'Responsible', initial: editing.goal.owner },
             { name: 'target_date', label: 'Due date', type: 'date', initial: editing.goal.target_date || '' }]}
           confirmLabel="Save"
           onSubmit={async (v) => {
             await updateInitiative(editing.goal.id, { owner: v.owner, target_date: v.target_date || null });
             await plan.refetch();
-            setMsg({ tone: 'success', text: 'Goal updated.' });
+            setMsg({ tone: 'success', text: 'Pillar updated.' });
           }}
           onClose={() => setEditing(null)}
         />
@@ -203,6 +222,7 @@ function GoalsBody({ sprint }: { sprint: Sprint }) {
       {editing?.kind === 'task' && (
         <ActionDialog
           title={editing.task.title}
+          description={editing.task.suggested_lead ? `Suggested lead: ${editing.task.suggested_lead}. Name the person who is responsible.` : undefined}
           fields={[{ name: 'owner', label: 'Responsible', initial: editing.task.owner },
             { name: 'due_date', label: 'Due date', type: 'date', initial: editing.task.due_date || '' }]}
           confirmLabel="Save"
@@ -216,7 +236,7 @@ function GoalsBody({ sprint }: { sprint: Sprint }) {
       )}
       {editing?.kind === 'add' && (
         <ActionDialog
-          title={`Add a task to goal ${editing.goal.number}`}
+          title={`Add a task to ${editing.goal.title}`}
           fields={[{ name: 'title', label: 'Task', required: true }, { name: 'owner', label: 'Responsible' },
             { name: 'due_date', label: 'Due date', type: 'date', initial: editing.goal.target_date || '' }]}
           confirmLabel="Add task"

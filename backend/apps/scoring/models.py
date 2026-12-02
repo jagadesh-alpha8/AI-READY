@@ -766,6 +766,7 @@ class SecondLayerJob(models.Model):
         REJUDGE = 'rejudge', 'Re-judge credit and publish the final result'
         EXPLAIN = 'explain', 'Write the score explanations'
         NEXT_STEPS = 'next_steps', 'Write the next steps'
+        PLAN = 'plan', 'Write the transformation plan'
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     run = models.ForeignKey(CapabilityRun, on_delete=models.PROTECT, related_name='second_layer_jobs')
@@ -815,6 +816,25 @@ class CapabilityNextSteps(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     run = models.ForeignKey(CapabilityRun, on_delete=models.PROTECT, related_name='next_steps')
     event_id = models.BigIntegerField(help_text='The completed CapabilityRunEvent the steps were written for.')
+    version = models.CharField(max_length=32)
+    model = models.CharField(max_length=100, blank=True)
+    payload = models.JSONField(default=dict)
+    job = models.ForeignKey(SecondLayerJob, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['created_at']
+        indexes = [models.Index(fields=['run', 'event_id'])]
+
+
+class CapabilityTransformationPlan(models.Model):
+    """The written transformation plan for one completed assessment of a run (capability/transformation_plan.py): for
+    every pillar, its open practices as tasks, written for the institution and checked against the passages the run
+    saw. Written once per result by a metered job, the first time anyone opens a duration on "Choose a pace"; every
+    duration is a view of the same written plan. Stored beside the run, never in it: it cannot change a score."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    run = models.ForeignKey(CapabilityRun, on_delete=models.PROTECT, related_name='transformation_plans')
+    event_id = models.BigIntegerField(help_text='The completed CapabilityRunEvent the plan was written for.')
     version = models.CharField(max_length=32)
     model = models.CharField(max_length=100, blank=True)
     payload = models.JSONField(default=dict)

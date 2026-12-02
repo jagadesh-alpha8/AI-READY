@@ -35,8 +35,27 @@ export function orderedTasks(tasks: ReadinessTask[]): ReadinessTask[] {
   return [...tasks].sort((a, b) => Number(a.status === 'complete') - Number(b.status === 'complete'));
 }
 
-/** The person responsible, else the role the plan suggests, marked as a suggestion. */
-export function whoLeads(goal: Pick<ReadinessGoal, 'owner' | 'suggested_lead'>): { name: string; suggested: boolean } {
-  if (goal.owner.trim()) return { name: goal.owner.trim(), suggested: false };
-  return { name: goal.suggested_lead || 'Not yet named', suggested: !!goal.suggested_lead };
+/** Who leads a task: the person named as responsible, else the office the plan suggests (marked when it is only a
+ * suggestion, not an office named in the college's own documents). */
+export function whoLeads(task: Pick<ReadinessTask, 'owner' | 'suggested_lead' | 'lead_is_suggested'>): { name: string; suggested: boolean } {
+  if (task.owner.trim()) return { name: task.owner.trim(), suggested: false };
+  return { name: task.suggested_lead || 'Not yet named', suggested: !!task.suggested_lead && task.lead_is_suggested };
+}
+
+/** "Months 1–4", "Month 6". */
+export const monthsLabel = (from: number, to: number) => (from === to ? `Month ${from}` : `Months ${from}–${to}`);
+
+/** A goal's tasks grouped as the screen lists them: by phase within the pace, then everything beyond it. */
+export function tasksByPhase(tasks: ReadinessTask[]): { key: string; title: string; later: boolean; tasks: ReadinessTask[] }[] {
+  const groups: { key: string; title: string; later: boolean; tasks: ReadinessTask[] }[] = [];
+  for (const task of orderedTasks(tasks)) {
+    const key = task.later ? 'later' : task.phase || 'other';
+    let group = groups.find((g) => g.key === key);
+    if (!group) {
+      group = { key, title: task.later ? 'Later: beyond your pace' : task.phase || 'Your own tasks', later: task.later, tasks: [] };
+      groups.push(group);
+    }
+    group.tasks.push(task);
+  }
+  return groups.sort((a, b) => Number(a.later) - Number(b.later));
 }

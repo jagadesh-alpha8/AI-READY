@@ -1,0 +1,623 @@
+"""The transformation plan: every pillar's open practices as work, on three time scales (2 Dec 2026).
+
+Replaces the six foundation-goal templates (foundation_plan.py) on the college's screens. Siddharth, 2 Dec: no
+template text in front of a college (19 and 27 Nov, the 30 Nov writing standard), every pillar, every open practice,
+not six goals over 25 practices; the three durations are buttons, each showing the detailed plan for its time scale;
+the plan is written once, never again on a later click; no quotations.
+
+What the code decides, never the model
+- Which practices: every practice of every pillar not yet evidenced in full in the result (credit below 1).
+- The three time scales, by stage ("horizon by stage", Siddharth, 2 Dec): 3–6 months, the foundations in every pillar;
+  6–12 months, also putting them into practice; 12–18 months, also measuring results. A time scale's plan is the
+  practices of its stages; its phases and month windows are PACES below.
+- The projected score and rating tier if a time scale's practices were all shown in full, by the same arithmetic as
+  the reports' "basics" figure (presentation.basics_score): a projection, never a promise.
+- Each pillar's recommended next step (next_steps.py, the one the reports print) is its first task, word for word,
+  when it has been written; the plan never words it a second time.
+- The "Complete when" line of every practice (done_when_v2.json) and its status (Partly evidenced, Not evidenced).
+
+What the model writes (one request per pillar, at most two more only to fix the first, as the next steps)
+- For each stage the pillar has open practices in: one aim, what the institution will have when it is done.
+- The tasks: every open practice in exactly one task (one piece of work may complete up to three practices of one
+  stage); each task's action, how to do it, what it builds on and who should own it (an office named in the
+  college's own passages, else a role marked "suggested").
+The passages come from the run's saved record only, as the next steps' (next_steps.packet): never a fresh search.
+Every field passes the next steps' checks (next_steps.field_problems: names and numbers only from the passages, the
+house style, no person, no internal words), and no quotation marks. A task that still fails after the third attempt
+is left out and its practices get a plain task built from the practice's own label and "Complete when" line (fail
+small, 1 Dec 2026): specific to that practice, never generic advice.
+
+Written once per completed result by the 'plan' second-layer job (second_layer_jobs.run_plan), the first time
+anyone opens a duration; every duration is a view of that one written plan (view()). Stored beside the run
+(CapabilityTransformationPlan), so it cannot change a score.
+"""
+import json
+import logging
+import re
+
+from . import glossary
+
+logger = logging.getLogger(__name__)
+
+VERSION = 'transformation-plan-1'
+STAGES = ('F', 'A', 'O')
+# The phases as the reader sees them; the model sees the keys of STAGE_KEYS.
+PHASE_NAMES = {'F': 'Foundations', 'A': 'Putting them into practice', 'O': 'Measuring results'}
+STAGE_KEYS = {'F': 'foundations', 'A': 'practice', 'O': 'results'}
+# (name kept from the pace screen and Goals and tasks, label, months, phases as (stage, first month, last month)).
+PACES = (
+    ('Immediate', '3–6 months', 6, (('F', 1, 6),)),
+    ('Progressive', '6–12 months', 12, (('F', 1, 4), ('A', 5, 12))),
+    ('Gradual', '12–18 months', 18, (('F', 1, 4), ('A', 5, 10), ('O', 11, 18))),
+)
+SCOPE = {'Immediate': 'The foundations in every pillar',
+         'Progressive': 'The foundations, then putting them into practice',
+         'Gradual': 'The foundations, putting them into practice, then measuring results'}
+MAX_PER_TASK = 3          # practices one task may complete
+ACTION_WORDS = 20
+HOW_WORDS = 45
+AIM_WORDS = 30
+BUILDS_ON_WORDS = 15
+TOPIC_CHARS = 5000        # passages per topic of a pillar (starting value)
+PILLAR_CHARS = 18000      # passages per pillar together (starting value)
+MAX_CALLS = 27            # nine pillars, three attempts each
+QUOTE = re.compile(r'["“”]')
+
+
+def stage_of(condition_id):
+    letter = condition_id.rsplit('.', 1)[-1][:1]
+    return letter if letter in STAGES else None
+
+
+def pace(name):
+    for row in PACES:
+        if row[0] == name:
+            return row
+    raise ValueError(f'Unknown pace {name!r}.')
+
+
+# ------------------------------------------------------------------ what the code decides
+
+def _pillar_of(indicator):
+    return indicator.get('pillar') or indicator['code'].rsplit('.', 1)[0]
+
+
+def selection(rubric, records, steps_payload=None, actions=None):
+    """[{pillar}] in the pillars' fixed order (1 to 9): each with its topics' open practices by stage and its
+    recommended next step. records: {condition id: record}. actions: the chosen next steps (presentation's
+    raw_actions); steps_payload: their stored text (next_steps.stored), when written."""
+    from .next_steps import credit_of, done_when
+    from .presentation import practice_label
+    names, numbers, topics = glossary.pillars(), glossary.pillar_numbers(), glossary.dimensions()
+    by_pillar = {}
+    for indicator in rubric['indicators']:
+        code = _pillar_of(indicator)
+        pillar = by_pillar.setdefault(code, {'code': code, 'number': numbers.get(code), 'name': names.get(code, code),
+                                             'practices': [], 'step': None})
+        for condition in indicator['conditions']:
+            stage = stage_of(condition['id'])
+            credit = credit_of(records.get(condition['id']))
+            if stage is None or credit >= 1:
+                continue
+            label, looked_for = practice_label(condition['id'], condition.get('text', ''))
+            pillar['practices'].append({
+                'id': condition['id'], 'stage': stage, 'topic': topics.get(indicator['code'], indicator.get('name', '')),
+                'topic_code': indicator['code'], 'label': label, 'looked_for': looked_for,
+                'done_when': done_when(condition), 'text': condition.get('text', ''),
+                'status': 'partly' if credit > 0 else 'not_shown'})
+    written = (steps_payload or {}).get('actions') or {}
+    from .next_steps import action_key
+    for action in actions or []:
+        pillar = by_pillar.get(action.get('area_code'))
+        if pillar is None:
+            continue
+        text = written.get(action_key(action))
+        open_ids = {p['id'] for p in pillar['practices']}
+        ids = [c['id'] for c in action['conditions'] if c['id'] in open_ids]
+        if ids:
+            pillar['step'] = {'practice_ids': ids, 'text': text}
+    return sorted(by_pillar.values(), key=lambda p: (p['number'] or 99, p['code']))
+
+
+def projection(result, records, stages):
+    """(score, tier name) if every practice of `stages` were shown in full and everything else stayed as credited:
+    presentation.basics_score's arithmetic, for any set of stages."""
+    from .next_steps import credit_of
+    from .presentation import level
+    total = sum(float(i.get('weight_units') or 0) for i in result['indicators'])
+    if not total:
+        return 0.0, level(0.0)['name']
+    score = 0.0
+    for indicator in result['indicators']:
+        conditions = indicator['conditions']
+        if not conditions:
+            continue
+        credits = [1.0 if stage_of(c['id']) in stages else credit_of(records.get(c['id'])) for c in conditions]
+        score += float(indicator.get('weight_units') or 0) / total * 100 * sum(credits) / len(conditions)
+    return score, level(score)['name']
+
+
+# ------------------------------------------------------------------ the writer (one request per pillar)
+
+TASK = """Your task: the institution's transformation plan for ONE pillar, built only from the practices and \
+passages you are given.
+
+You receive the pillar; its practices not yet fully evidenced, grouped by phase ("foundations": the basics; \
+"practice": putting them to work; "results": measuring what they achieve), each with an id (R1, R2, ...), what it \
+asks, when it counts as done and whether it is partly evidenced; passages from the institution's own documents; and, \
+where one is already written, the recommended next step for this pillar, whose practices are already covered by it.
+
+Each passage has an id (P1, P2, ...), the document and page it comes from, and a role:
+- "credited": the assessment found this passage evidences part of a practice of this pillar.
+- "seen": read for this pillar; it may or may not bear on a practice.
+- "related": from elsewhere in the documents, close to this pillar (a policy, office, system, programme or record). It \
+may be something to build on; it is never evidence that a practice exists.
+- "ai_work": AI work the assessment confirmed the institution already does, from any pillar.
+"close": true marks a real starting point; a passage with "close": false only shares words with the practices.
+
+Write:
+- aims: for each phase given, one sentence of at most 30 words saying what the institution will have in this pillar \
+once that phase is done, in its own terms. Not a list of the practices.
+- tasks: the work. Every practice id given must appear in exactly one task, and a task covers practices of one phase \
+only. Put practices in one task only where one piece of work genuinely completes them all (at most three); otherwise \
+one task per practice. For each task:
+  - practice_ids: the ids of the practices it completes.
+  - action: one sentence of at most 20 words, opening with a verb (Extend, Adopt, Document, Establish, Assign, \
+Introduce, Integrate ...), saying what the institution should do in its own terms: its own offices, programmes, \
+systems and documents where the passages name them. Not a copy of the practice.
+  - how: at most two sentences (45 words together): how to do it, what it builds on and the first concrete move.
+  - builds_on: a short noun phrase of at most 15 words naming what the task builds on, as the passages name it. Empty \
+when no passage is a fair starting point.
+  - owner: the office responsible. Use an office, body, committee or role NAMED in one of the passages (kind \
+"named_in_documents", with the passage id and the name copied exactly as written). Where no named office fits, a \
+generic role of the form "the office responsible for ..." (kind "suggested_role", passage_id empty). Never a person.
+
+Further rules:
+- Build on what the institution has wherever a passage marked "close" shows a real starting point; never claim it has \
+something no passage shows.
+- No quotations: never copy words from the passages inside quotation marks.
+- Keep each task in proportion: a first version that would count, never a large new budget, structure or programme.
+- No codes or ids (other than in practice_ids), scores, months, dates or internal words (requirement, indicator, \
+credit, rubric, passage, phase) in any text.
+- Do not decide whether a practice is in place; the statuses are given."""
+
+
+def prompt(word='institution'):
+    from .house_style import REPORT, prompt as build
+    return build(REPORT, TASK, word)
+
+
+def schema(practice_ids, passage_ids, phases):
+    ids = {'type': 'array', 'items': {'type': 'string', 'enum': list(practice_ids)}}
+    return {'type': 'object', 'additionalProperties': False, 'required': ['aims', 'tasks'], 'properties': {
+        'aims': {'type': 'array', 'items': {
+            'type': 'object', 'additionalProperties': False, 'required': ['phase', 'text'],
+            'properties': {'phase': {'type': 'string', 'enum': list(phases)}, 'text': {'type': 'string'}}}},
+        'tasks': {'type': 'array', 'items': {
+            'type': 'object', 'additionalProperties': False,
+            'required': ['practice_ids', 'action', 'how', 'builds_on', 'owner'],
+            'properties': {
+                'practice_ids': ids, 'action': {'type': 'string'}, 'how': {'type': 'string'},
+                'builds_on': {'type': 'string'},
+                'owner': {'type': 'object', 'additionalProperties': False, 'required': ['name', 'kind', 'passage_id'],
+                          'properties': {'name': {'type': 'string'},
+                                         'kind': {'type': 'string', 'enum': ['named_in_documents', 'suggested_role']},
+                                         'passage_id': {'type': 'string'}}}}}}}}
+
+
+def pillar_packet(pillar, target, to_write):
+    """What the model is given for one pillar: its open practices to word (short ids R1, R2 ...) by phase, the
+    recommended next step already written, and passages from the run's saved record (next_steps.packet per topic,
+    merged, the credited and closest first, within TOPIC_CHARS a topic and PILLAR_CHARS in all)."""
+    from .next_steps import packet
+    short = {p['id']: f'R{n}' for n, p in enumerate(to_write, 1)}
+    passages, seen, used = [], set(), 0
+    for topic_code in dict.fromkeys(p['topic_code'] for p in pillar['practices']):
+        conditions = [{'id': p['id'], 'text': p['text']} for p in pillar['practices'] if p['topic_code'] == topic_code]
+        topic = next(p['topic'] for p in pillar['practices'] if p['topic_code'] == topic_code)
+        try:
+            given = packet({'code': topic_code, 'area_code': pillar['code'], 'area': pillar['name'], 'title': topic,
+                            'step': '', 'conditions': conditions}, target)
+        except Exception:   # a topic without a saved packet gives no passages, never a failed plan
+            logger.warning('transformation_plan.packet_failed topic=%s', topic_code, exc_info=True)
+            continue
+        order = sorted(given['passages'], key=lambda p: (p['role'] != 'credited', not p.get('close'),
+                                                         p['role'] != 'ai_work'))
+        taken = 0
+        for p in order:
+            key = re.sub(r'\s+', ' ', p['text'].lower())[:200]
+            if key in seen or taken + len(p['text']) > TOPIC_CHARS or used + len(p['text']) > PILLAR_CHARS:
+                continue
+            seen.add(key)
+            taken += len(p['text'])
+            used += len(p['text'])
+            passages.append({'id': f'P{len(passages) + 1}', 'role': p['role'], 'where': p['where'],
+                             'close': bool(p.get('close')), 'text': p['text']})
+    phases = []
+    for stage in STAGES:
+        rows = [p for p in to_write if p['stage'] == stage]
+        if rows:
+            phases.append({'phase': STAGE_KEYS[stage], 'practices': [
+                {'id': short[p['id']], 'topic': p['topic'], 'practice': p['label'], 'what_it_asks': p['looked_for'],
+                 'done_when': 'Done when ' + p['done_when'],
+                 'status': 'Partly evidenced' if p['status'] == 'partly' else 'Not evidenced'} for p in rows]})
+    step = (pillar.get('step') or {}).get('text')
+    return {'college': target['college'], 'pillar': f"Pillar {pillar['number']}: {pillar['name']}",
+            'phases': phases, 'passages': passages,
+            'recommended_next_step': ({'action': step.get('action'), 'builds_on': step.get('builds_on')}
+                                      if step else None)}, {v: k for k, v in short.items()}
+
+
+def _clean(value):
+    return re.sub(r'\s+', ' ', str(value or '')).strip()
+
+
+def validate(given, back, output):
+    """(aims, tasks, problems). aims: {stage: text} that passed; tasks: the tasks that passed, with real practice ids;
+    problems: one line each, for the retry and the job's record. A task with any problem is left out; a coverage
+    problem (a practice in no task or two) is reported, and the practices it leaves out get fallback tasks."""
+    from .next_steps import ACTION_VERBS, PERSON, SUGGESTED_ROLE, _norm, check_context, field_problems
+    problems = []
+    passages = {p['id']: p for p in given['passages']}
+    lines = [r['what_it_asks'] + ' ' + r['done_when'] + ' ' + r['practice'] + ' ' + r['topic']
+             for ph in given['phases'] for r in ph['practices']]
+    ctx = check_context(given['college'], [given['pillar']], given['passages'], lines)
+    stage_of_short = {r['id']: next(s for s, k in STAGE_KEYS.items() if k == ph['phase'])
+                      for ph in given['phases'] for r in ph['practices']}
+    out = output or {}
+
+    def text_problems(where, value, recommending):
+        found = field_problems(where, value, ctx, recommending=recommending)
+        if QUOTE.search(value):
+            found.append(f'{where}: no quotations; say it in your own words.')
+        return found
+
+    aims = {}
+    wanted = {ph['phase'] for ph in given['phases']}
+    for n, aim in enumerate(out.get('aims') or [], 1):
+        phase, text = (aim or {}).get('phase'), _clean((aim or {}).get('text'))
+        where = f'aim {n}'
+        found = []
+        if phase not in wanted:
+            found.append(f'{where}: phase must be one of {sorted(wanted)}.')
+        if not text:
+            found.append(f'{where}: empty.')
+        elif len(text.split()) > AIM_WORDS:
+            found.append(f'{where}: at most {AIM_WORDS} words.')
+        found += text_problems(where, text, True)
+        if found:
+            problems += found
+        elif phase not in {STAGE_KEYS[s] for s in aims}:
+            aims[next(s for s, k in STAGE_KEYS.items() if k == phase)] = text
+    missing_aims = wanted - {STAGE_KEYS[s] for s in aims}
+    if missing_aims and not any(p.startswith('aim ') for p in problems):
+        problems.append(f'aims: give one for each phase: {sorted(missing_aims)}.')
+
+    tasks, covered = [], {}
+    for n, task in enumerate(out.get('tasks') or [], 1):
+        task = task or {}
+        where = f'task {n}'
+        ids = [i for i in task.get('practice_ids') or [] if isinstance(i, str)]
+        action, how, builds_on = _clean(task.get('action')), _clean(task.get('how')), _clean(task.get('builds_on'))
+        owner = task.get('owner') or {}
+        owner = {'name': _clean(owner.get('name')), 'kind': owner.get('kind'), 'passage_id': _clean(owner.get('passage_id'))}
+        found = []
+        unknown = [i for i in ids if i not in stage_of_short]
+        if not ids:
+            found.append(f'{where}: name the practices it completes in practice_ids.')
+        if unknown:
+            found.append(f'{where}: practice_ids {unknown} were not given.')
+        if len(ids) > MAX_PER_TASK:
+            found.append(f'{where}: at most {MAX_PER_TASK} practices in one task.')
+        if len({stage_of_short.get(i) for i in ids if i in stage_of_short}) > 1:
+            found.append(f'{where}: a task covers practices of one phase only.')
+        if not action:
+            found.append(f'{where}: action is empty.')
+        elif len(action.split()) > ACTION_WORDS:
+            found.append(f'{where}: action: at most {ACTION_WORDS} words; put the detail in how.')
+        elif action.split()[0].strip(',.') not in ACTION_VERBS - {'Name'}:
+            found.append(f'{where}: action: open with a verb (Extend, Document, Establish, Integrate, Assign ...).')
+        if not how:
+            found.append(f'{where}: how is empty.')
+        elif len(how.split()) > HOW_WORDS:
+            found.append(f'{where}: how: at most {HOW_WORDS} words.')
+        if len(builds_on.split()) > BUILDS_ON_WORDS:
+            found.append(f'{where}: builds_on: at most {BUILDS_ON_WORDS} words.')
+        if owner['kind'] == 'named_in_documents':
+            passage = passages.get(owner['passage_id'])
+            if passage is None:
+                found.append(f'{where}: owner: give the id of the passage that names the office.')
+            elif not owner['name'] or _norm(owner['name']) not in _norm(passage['text']):
+                found.append(f'{where}: owner: the name must be copied exactly from the passage that names it.')
+        elif owner['kind'] == 'suggested_role':
+            if not SUGGESTED_ROLE.match(owner['name']):
+                found.append(f'{where}: owner: a suggested role must read "the office responsible for ..." in plain '
+                             'lower-case words, with no names.')
+        else:
+            found.append(f'{where}: owner: kind must be named_in_documents or suggested_role.')
+        if PERSON.search(owner['name']):
+            found.append(f'{where}: owner: never name a person.')
+        found += text_problems(f'{where} action', action, True)
+        found += text_problems(f'{where} how', how, True)
+        if builds_on:
+            found += text_problems(f'{where} builds_on', builds_on, False)
+        for i in ids:
+            covered.setdefault(i, []).append(n)
+        if found:
+            problems += found
+            continue
+        tasks.append({'stage': stage_of_short[ids[0]], 'practice_ids': [back[i] for i in ids], 'action': action,
+                      'how': how, 'builds_on': builds_on,
+                      'owner': {'name': owner['name'], 'suggested': owner['kind'] == 'suggested_role',
+                                'source': passages[owner['passage_id']]['where']
+                                if owner['kind'] == 'named_in_documents' else None},
+                      'written': True})
+    twice = sorted(i for i, ns in covered.items() if len(ns) > 1)
+    if twice:
+        problems.append(f'practices {twice} are in more than one task; each belongs to exactly one.')
+        tasks = [t for t in tasks if not any(back_id in {back[i] for i in twice} for back_id in t['practice_ids'])]
+    left = sorted(set(stage_of_short) - set(covered))
+    if left:
+        problems.append(f'practices {left} are in no task; every practice given belongs to exactly one.')
+    return aims, tasks, problems
+
+
+def fallback_task(practice, generic_owner):
+    """A practice's plain task when no written one passed: its own label and "Complete when" line (specific to the
+    practice, never generic advice), owned by the pillar's generic role, marked suggested."""
+    return {'stage': practice['stage'], 'practice_ids': [practice['id']], 'action': practice['label'],
+            'how': practice['looked_for'], 'builds_on': '',
+            'owner': {'name': generic_owner, 'suggested': True, 'source': None}, 'written': False}
+
+
+def step_task(pillar):
+    """The pillar's recommended next step as its first task, word for word, when it has been written."""
+    step = pillar.get('step') or {}
+    text = step.get('text')
+    if not text:
+        return None
+    stages = [p['stage'] for p in pillar['practices'] if p['id'] in step['practice_ids']]
+    owner = text.get('owner') or {}
+    return {'stage': min(stages, key=STAGES.index), 'practice_ids': list(step['practice_ids']),
+            'action': text.get('action') or '', 'how': text.get('first_step') or '',
+            'builds_on': text.get('builds_on') or '',
+            'owner': {'name': owner.get('name') or '', 'suggested': bool(owner.get('suggested')),
+                      'source': owner.get('source')},
+            'written': True, 'recommended': True}
+
+
+def write_pillar(pillar, target, model, take_call, skip_error=None):
+    """{'aims', 'tasks', 'fallbacks', 'problems', 'calls'} for one pillar. model: None writes no text (every task on
+    its fallback), as when writing is switched off."""
+    from .next_steps import GENERIC_OWNERS
+    generic = GENERIC_OWNERS.get(pillar['code'], 'the office responsible for this area')
+    pinned = step_task(pillar)
+    pinned_ids = set(pinned['practice_ids']) if pinned else set()
+    to_write = [p for p in pillar['practices'] if p['id'] not in pinned_ids]
+    result = {'aims': {}, 'tasks': [pinned] if pinned else [], 'fallbacks': [], 'problems': [], 'calls': 0}
+    if not pillar['practices']:
+        return result
+    written, problems = [], []
+    if to_write and model is not None:
+        from .explanations import institution_word
+        given, back = pillar_packet(pillar, target, to_write)
+        college = given.get('college') or {}
+        word = institution_word({'institution_type': college.get('type') or '', 'name': college.get('name') or ''})
+        content, response, best = json.dumps(given, ensure_ascii=False), None, None
+        phases = [ph['phase'] for ph in given['phases']]
+        practice_ids = [r['id'] for ph in given['phases'] for r in ph['practices']]
+        for attempt in range(3):
+            if not take_call():
+                problems = problems or ['no call left']
+                break
+            if attempt and problems:
+                content = json.dumps({**given, 'your_previous_answer': response if attempt == 2 else None,
+                                      'your_previous_answer_had_these_problems': problems[:30],
+                                      'instruction': 'Write the whole answer again, fixing every problem.'
+                                      if attempt == 1 else
+                                      'Change only what these problems name; keep everything else as it was.'},
+                                     ensure_ascii=False)
+            result['calls'] += 1
+            try:
+                response = model(prompt(word), content, schema(practice_ids, [p['id'] for p in given['passages']],
+                                                               phases), 'transformation_plan')
+            except Exception as exc:
+                if skip_error is None or not skip_error(exc):
+                    raise
+                problems = [f'request failed: {type(exc).__name__}']
+                break
+            aims, tasks, problems = validate(given, back, response)
+            # Keep the attempt that passed the most (fail small): its passing tasks and aims stay.
+            if best is None or len(tasks) + len(aims) >= len(best[1]) + len(best[0]):
+                best = (aims, tasks)
+            if not problems:
+                break
+        if best is not None:
+            result['aims'], written = best
+    result['problems'] = problems if model is not None else []
+    done = {cid for t in written for cid in t['practice_ids']}
+    result['tasks'] += written
+    for practice in to_write:
+        if practice['id'] not in done:
+            result['tasks'].append(fallback_task(practice, generic))
+            result['fallbacks'].append(practice['id'])
+    # Within each stage: the recommended step first, then written tasks in the order the model gave, then plain ones.
+    result['tasks'].sort(key=lambda t: (STAGES.index(t['stage']), not t.get('recommended'), not t['written']))
+    return result
+
+
+def write(target, model, *, max_calls=MAX_CALLS, skip_error=None, concurrency=1):
+    """{'version', 'run_id', 'event_id', 'pillars': {code: {...}}, 'fallbacks': [ids], 'errors': {code: [...]},
+    'calls': n}. One request per pillar with open practices, up to two more only to fix the first."""
+    import threading
+    out = {'version': VERSION, 'run_id': target['run_id'], 'event_id': target['event_id'], 'pillars': {},
+           'fallbacks': [], 'errors': {}, 'calls': 0}
+    lock, taken = threading.Lock(), [0]
+
+    def take_call():
+        with lock:
+            if max_calls is not None and taken[0] >= max_calls:
+                return False
+            taken[0] += 1
+            return True
+
+    pillars = target['selection']
+    if concurrency <= 1 or model is None:
+        results = [write_pillar(p, target, model, take_call, skip_error) for p in pillars]
+    else:
+        import contextvars
+        from concurrent.futures import ThreadPoolExecutor
+        from django.db import connections
+
+        def run_in_thread(p):
+            try:
+                return write_pillar(p, target, model, take_call, skip_error)
+            finally:
+                connections.close_all()
+        executor = ThreadPoolExecutor(max_workers=concurrency, thread_name_prefix='capability-plan')
+        try:
+            futures = [executor.submit(contextvars.copy_context().run, run_in_thread, p) for p in pillars]
+            results = [f.result() for f in futures]
+        except BaseException:
+            executor.shutdown(wait=False, cancel_futures=True)
+            raise
+        executor.shutdown(wait=True)
+    for pillar, result in zip(pillars, results):
+        out['pillars'][pillar['code']] = {k: result[k] for k in ('aims', 'tasks', 'fallbacks')}
+        out['fallbacks'] += result['fallbacks']
+        out['calls'] += result['calls']
+        if result['problems']:
+            out['errors'][pillar['code']] = result['problems']
+    return out
+
+
+# ------------------------------------------------------------------ targets and storage
+
+def _completed_event(run):
+    return run.events.filter(state='completed', payload__result__isnull=False).last()
+
+
+def build_target(run):
+    """What the writer reads for a completed run, from its stored record only: the next steps' target (passages,
+    college, records) plus the selection."""
+    from .next_steps import build_target as steps_target, stored as stored_steps
+    target = steps_target(run)
+    rubric = (run.inputs or {}).get('rubric')
+    if not rubric:
+        raise ValueError(f'Run {run.pk} has no frozen rubric.')
+    _, steps = stored_steps(run.pk, target['event_id'])
+    target['selection'] = selection(rubric, target['records'], steps, target['actions'])
+    return target
+
+
+def stored(run_id, event_id=None):
+    """(row, payload) of the newest plan of this version written for the run's completed event, or (None, None)."""
+    from apps.scoring.models import CapabilityRun, CapabilityTransformationPlan
+    if event_id is None:
+        run = CapabilityRun.objects.filter(pk=run_id).first()
+        event = _completed_event(run) if run else None
+        if event is None:
+            return None, None
+        event_id = event.pk
+    row = (CapabilityTransformationPlan.objects.filter(run_id=run_id, event_id=event_id, version=VERSION)
+           .order_by('-created_at').first())
+    return (row, row.payload) if row else (None, None)
+
+
+def _skeleton_inputs(run_id):
+    """(rubric, records, result, actions, steps payload, event id) of a completed run, from its display copy."""
+    from .next_steps import stored as stored_steps
+    from .run_view import ensure, inputs_part
+    view = ensure(run_id)
+    if not view.assessment:
+        return None
+    rubric = (inputs_part(run_id, 'rubric') or {}).get('rubric')
+    if not rubric:
+        return None
+    records = {r['condition_id']: r for r in view.assessment['records']}
+    _, steps = stored_steps(run_id, view.event_id)
+    # Only a written step is pinned as a pillar's first task, so the written steps' own keys say which practices.
+    return rubric, records, view.assessment['result'], _chosen_actions(steps), steps, view.event_id
+
+
+def _chosen_actions(steps):
+    """The chosen steps' practices from the stored next steps' keys ("code:id+id"), when the steps were written."""
+    out = []
+    for key in (steps or {}).get('chosen') or []:
+        code, _, ids = key.partition(':')
+        out.append({'code': code, 'area_code': code.rsplit('.', 1)[0],
+                    'conditions': [{'id': i} for i in ids.split('+') if i]})
+    return out
+
+
+def view(run_id, pace_name, payload=None):
+    """One duration's plan as the screens show it: phases with months, the projection, and each pillar (1 to 9) with
+    its aims and tasks for the duration's stages, each task with the practices it completes. payload: the written plan
+    (stored()), or None for the outline the code alone can give (practices as plain tasks, no aims)."""
+    found = _skeleton_inputs(str(run_id))
+    if found is None:
+        return None
+    rubric, records, result, actions, steps, _ = found
+    name, label, months, phases = pace(pace_name)
+    stages = [s for s, _, _ in phases]
+    score, tier = projection(result, records, set(stages))
+    from .next_steps import GENERIC_OWNERS
+    from .presentation import whole
+    pillars = []
+    for pillar in selection(rubric, records, steps, actions):
+        written = ((payload or {}).get('pillars') or {}).get(pillar['code'])
+        if written is None:
+            generic = GENERIC_OWNERS.get(pillar['code'], 'the office responsible for this area')
+            pinned = step_task(pillar)
+            pinned_ids = set(pinned['practice_ids']) if pinned else set()
+            tasks = ([pinned] if pinned else []) + [fallback_task(p, generic) for p in pillar['practices']
+                                                     if p['id'] not in pinned_ids]
+            tasks.sort(key=lambda t: (STAGES.index(t['stage']), not t.get('recommended')))
+            aims = {}
+        else:
+            tasks, aims = written['tasks'], written.get('aims') or {}
+        practices = {p['id']: p for p in pillar['practices']}
+        window = {s: (a, b) for s, a, b in phases}
+        rows = []
+        for task in tasks:
+            if task['stage'] not in window:
+                continue
+            first, last = window[task['stage']]
+            rows.append({**task, 'months': [first, last], 'phase': PHASE_NAMES[task['stage']],
+                         'practices': [{k: practices[c][k] for k in ('id', 'label', 'looked_for', 'done_when', 'status',
+                                                                      'topic')}
+                                       for c in task['practice_ids'] if c in practices]})
+        pillars.append({'code': pillar['code'], 'number': pillar['number'], 'name': pillar['name'],
+                        'aims': [{'stage': s, 'phase': PHASE_NAMES[s], 'text': aims[s]} for s in stages if aims.get(s)],
+                        'tasks': rows, 'open': len(pillar['practices']),
+                        'beyond': sum(1 for p in pillar['practices'] if p['stage'] not in window)})
+    return {'pace': name, 'label': label, 'months': months, 'scope': SCOPE[name],
+            'phases': [{'stage': s, 'name': PHASE_NAMES[s], 'from': a, 'to': b} for s, a, b in phases],
+            'projection': {'score': whole(score), 'tier': tier},
+            'written': payload is not None, 'pillars': pillars,
+            'counts': {'tasks': sum(len(p['tasks']) for p in pillars),
+                       'practices': sum(len(t['practices']) for p in pillars for t in p['tasks'])}}
+
+
+def durations(run_id):
+    """The three buttons: label, what each covers and its projection, from the code alone (no written plan needed)."""
+    found = _skeleton_inputs(str(run_id))
+    if found is None:
+        return []
+    rubric, records, result, *_ = found
+    from .presentation import whole
+    out = []
+    for name, label, months, phases in PACES:
+        stages = {s for s, _, _ in phases}
+        score, tier = projection(result, records, stages)
+        out.append({'pace': name, 'label': label, 'months': months, 'scope': SCOPE[name],
+                    'practices': sum(1 for i in rubric['indicators'] for c in i['conditions']
+                                     if stage_of(c['id']) in stages
+                                     and _credit(records.get(c['id'])) < 1),
+                    'projection': {'score': whole(score), 'tier': tier}})
+    return out
+
+
+def _credit(record):
+    from .next_steps import credit_of
+    return credit_of(record)

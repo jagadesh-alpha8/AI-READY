@@ -159,6 +159,19 @@ class ProductFlowTests(APITestCase):
                             'completion_evidence': 'Verify ' + str(a['completion_evidence']),
                             'basis': a.get('citations', [])} for a in payload['actions']]}
 
+    def reply_transformation_plan(self, payload):
+        """One task per practice, the first two of a phase together; an aim for every phase."""
+        tasks = []
+        for phase in payload['phases']:
+            ids = [p['id'] for p in phase['practices']]
+            groups = [ids[:2]] + [[i] for i in ids[2:]] if len(ids) > 1 else [ids]
+            tasks += [{'practice_ids': g, 'action': 'Establish a short written version of this work and keep it on file.',
+                       'how': 'Begin with one department, record who did what, and review it each term.',
+                       'builds_on': '', 'owner': {'name': 'the office responsible for quality assurance',
+                                                  'kind': 'suggested_role', 'passage_id': ''}} for g in groups]
+        return {'aims': [{'phase': ph['phase'], 'text': 'This work is written down, owned and reviewed each term.'}
+                         for ph in payload['phases']], 'tasks': tasks}
+
     def reply_depth_questions(self, payload):
         ids = [d['id'] for d in payload['dimensions']]
         return {'dimensions': [{'dimension_id': i, 'answered_by_evidence': False, 'evidence_quote': ''} for i in ids],

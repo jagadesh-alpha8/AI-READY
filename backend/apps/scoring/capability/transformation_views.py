@@ -1,0 +1,109 @@
+"""The transformation plan on "Choose a pace" (transformation_plan.py).
+
+GET  /sprints/<sprint>/capability-runs/<run>/transformation-plan[?pace=Immediate|Progressive|Gradual]
+     The three durations (label, what each covers, projected score and tier) and, with ?pace, that duration's plan:
+     the written plan when there is one, else the outline the code alone gives (written: false). status says where
+     the writing stands: written, writing, waiting (another job of this assessment is running), failed, not_started
+     or unavailable (writing switched off).
+POST same (empty body)
+     Write the plan for this result if it has not been written: one 'plan' job (second_layer_jobs.run_plan), started
+     once; a later POST, or a click on another duration, reads what is stored and starts nothing. A failed job may be
+     started again. With second-layer jobs switched off, the plan is stored at once from the code alone (every task
+     on its plain form), so Goals and tasks still has a plan to work from.
+
+A college login reads and starts the plan only for its published result (publication.require_visible).
+"""
+from rest_framework import serializers
+from rest_framework.response import Response
+
+from .views import RunView
+
+
+def _target(run):
+    """(provisional run the job belongs to, options) for the result `run`: a final result's plan is written by a job
+    on its provisional run with options.final, as its explanations and next steps are."""
+    from apps.scoring.models import CapabilityRun
+    from .layer2_service import is_final
+    if is_final(run):
+        return CapabilityRun.objects.get(pk=run.inputs['second_layer']['provisional_run_id']), {'final': True}
+    return run, {'final': False}
+
+
+def _jobs(run):
+    from apps.scoring.models import SecondLayerJob
+    owner, options = _target(run)
+    rows = SecondLayerJob.objects.filter(run=owner, operation='plan', options__final=options['final'])
+    return owner, options, rows
+
+
+def plan_status(run):
+    """(status, job or None, stored row or None)."""
+    from apps.scoring.models import SecondLayerJob
+    from .second_layer_jobs import ACTIVE, enabled
+    from .transformation_plan import stored
+    row, _ = stored(run.pk)
+    if row is not None:
+        return 'written', row.job, row
+    owner, _, jobs = _jobs(run)
+    active = jobs.filter(status__in=ACTIVE).first()
+    if active is not None:
+        return 'writing', active, None
+    if not enabled():
+        return 'unavailable', None, None
+    if SecondLayerJob.objects.filter(run=owner, status__in=ACTIVE).exists():
+        return 'waiting', None, None
+    last = jobs.order_by('-created_at').first()
+    if last is not None and last.status in ('failed', 'cancelled'):
+        return 'failed', last, None
+    return 'not_started', None, None
+
+
+def _answer(run, pace):
+    from .transformation_plan import PACES, durations, view
+    status, job, row = plan_status(run)
+    body = {'run_id': str(run.pk), 'status': status, 'durations': durations(run.pk),
+            'job': ({'id': str(job.pk), 'status': job.status, 'error_code': job.error_code,
+                     'detail': job.detail if job.error_code == 'not_ready' else ''} if job else None)}
+    if pace:
+        if pace not in {p[0] for p in PACES}:
+            raise serializers.ValidationError({'pace': 'One of Immediate, Progressive, Gradual.'})
+        body['plan'] = view(run.pk, pace, row.payload if row else None)
+    return body
+
+
+class TransformationPlanView(RunView):
+    def get(self, request, sprint_id, run_id):
+        execution = self.authorized(request, sprint_id, run_id)
+        if execution.status != 'completed':
+            raise serializers.ValidationError('The plan is made from a completed assessment.')
+        return Response(_answer(execution.run, request.query_params.get('pace')))
+
+    def post(self, request, sprint_id, run_id):
+        from apps.scoring.models import CapabilityTransformationPlan
+        from .execution import AssessmentConflict, AssessmentDisabled
+        from .second_layer_jobs import start
+        from .transformation_plan import build_target, write
+        execution = self.authorized(request, sprint_id, run_id)
+        if execution.status != 'completed':
+            raise serializers.ValidationError('The plan is made from a completed assessment.')
+        if request.data:
+            raise serializers.ValidationError('This endpoint takes an empty body.')
+        run = execution.run
+        status, _, _ = plan_status(run)
+        if status == 'unavailable':
+            # Writing is switched off: store the plan the code alone gives, once, so Goals and tasks has one.
+            target = build_target(run)
+            written = write(target, None)
+            CapabilityTransformationPlan.objects.create(run=run, event_id=target['event_id'],
+                                                        version=written['version'], model='', payload=written)
+        elif status in ('not_started', 'failed'):
+            owner, options, jobs = _jobs(run)
+            attempt = jobs.count()
+            try:
+                start(run=owner, operation='plan', user=request.user,
+                      key=f'plan-{run.pk}-{attempt}', options=options)
+            except AssessmentConflict:
+                pass   # another job of this assessment is running: the screen asks again shortly ("waiting")
+            except AssessmentDisabled:
+                pass
+        return Response(_answer(run, request.query_params.get('pace')), status=202)
