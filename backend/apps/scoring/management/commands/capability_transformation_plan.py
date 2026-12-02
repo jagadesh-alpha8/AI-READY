@@ -62,9 +62,13 @@ class Command(BaseCommand):
                 out.append(given)
             return self.emit(json.dumps(out, indent=2, ensure_ascii=False), options)
 
+        from apps.extraction.exceptions import ProviderQuotaExhausted
         from apps.scoring.capability.depth import default_model
-        written = tp.write(target, default_model(writing=True),
-                           max_calls=options['max_calls'] or tp.MAX_CALLS)
+        from apps.scoring.capability.request_recovery import recoverable_failure
+        # As the job does: a failed request leaves its pillar's tasks on their plain form instead of ending the
+        # command (2 Dec 2026, run 4: one truncated reply stopped the whole plan); an empty account still stops it.
+        written = tp.write(target, default_model(writing=True), max_calls=options['max_calls'] or tp.MAX_CALLS,
+                           skip_error=lambda exc: recoverable_failure(exc) and not isinstance(exc, ProviderQuotaExhausted))
         tasks = sum(len(p['tasks']) for p in written['pillars'].values())
         self.stdout.write(f"{written['calls']} calls; {tasks} tasks; {len(written['fallbacks'])} practices on their "
                           'plain form.')

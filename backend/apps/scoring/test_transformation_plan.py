@@ -404,3 +404,105 @@ class StandingTests(SimpleTestCase):
         self.assertIn('escalation or referral route', row['still_missing'][0])
         untouched = next(p for pl in pillars for p in pl['practices'] if p['id'] == 'AIQIF-C1.2.F1')
         self.assertEqual(untouched['still_missing'], [])
+
+
+class TruncationTests(SimpleTestCase):
+    """Run 4 on live, 2 Dec: one pillar's reply ran past the output allowance and the whole command stopped. A
+    truncated reply now splits the request (phases, then halves; steps in halves) and nothing else is lost."""
+
+    def given(self, per_phase=2):
+        rows = lambda stage, start: [
+            {'id': f'R{start + n}', 'topic': 'Policy', 'label': f'Practice {start + n}', 'standard': f'Standard {start + n}.',
+             'done_when': 'Done when a policy covers it.', 'status': 'Not evidenced', 'found': 'nothing'}
+            for n in range(per_phase)]
+        given = {'college': {'name': 'Sample College'}, 'result': 'Stage 1 result, before the follow-up questions',
+                 'pillar': 'Pillar 2: Responsible and Safe AI',
+                 'phases': [{'phase': 'foundations', 'practices': rows('F', 1)},
+                            {'phase': 'practice', 'practices': rows('A', per_phase + 1)}],
+                 'passages': [{'id': 'P1', 'role': 'related', 'where': 'Self-Study Report, page 4', 'close': True,
+                               'text': 'The Internal Quality Assurance Cell maintains the Plagiarism Policy.'}]}
+        back = {f'R{n}': f'AIQIF-C2.1.{"F" if n <= per_phase else "A"}{n}' for n in range(1, 2 * per_phase + 1)}
+        return given, back
+
+    def model(self, sizes, too_big):
+        """Answers each tasks request with one task per practice; a request with more than `too_big` practices is
+        truncated. `sizes` records each request's practice count."""
+        from apps.extraction.exceptions import AIOutputTruncated
+
+        def call(system, content, schema, name):
+            body = json.loads(content)
+            ids = [r['id'] for ph in body['phases'] for r in ph['practices']]
+            sizes.append(len(ids))
+            if len(ids) > too_big:
+                raise AIOutputTruncated('truncated')
+            work = [('Confirm whether the admissions office screens AI-written statements.',
+                     'Ask the admissions office for its screening checklist.'),
+                    ('Check that examination rules mention generative tools.',
+                     'Read the current examination manual with the controller.'),
+                    ('Verify the library lists approved AI databases.',
+                     'Collect the subscription list from the librarian.'),
+                    ('Confirm hostel wardens know where AI incidents are reported.',
+                     'Hold a short briefing with the wardens.'),
+                    ('Check research ethics forms cover model training data.',
+                     'Compare the ethics form against recent project proposals.'),
+                    ('Verify placement drives record AI interview tools used.',
+                     'Gather the tool list from the placement cell.'),
+                    ('Confirm refund decisions are never automated without review.',
+                     'Trace recent refunds through the accounts office.'),
+                    ('Check timetabling software logs its automatic changes.',
+                     'Export the change log from the timetabling system.')]
+            return {'aims': [{'phase': ph['phase'], 'text': f'The {ph["phase"]} work has a clear lead and a record.'}
+                             for ph in body['phases']],
+                    'tasks': [{'practice_ids': [i], 'kind': 'check_first', 'scope': '',
+                               'action': work[int(i[1:]) - 1][0], 'how': work[int(i[1:]) - 1][1],
+                               'builds_on': '', 'owner': {'name': 'Internal Quality Assurance Cell',
+                                                          'kind': 'named_in_documents', 'passage_id': 'P1'}}
+                              for i in ids]}
+        return call
+
+    def test_a_truncated_pillar_is_written_phase_by_phase_then_in_halves(self):
+        given, back = self.given(per_phase=4)
+        sizes = []
+        aims, tasks, problems = tp._write_tasks(given, back, self.model(sizes, too_big=2), lambda: True, None,
+                                                'institution', {'calls': 0})
+        self.assertEqual(sizes, [8, 4, 2, 2, 4, 2, 2])
+        self.assertEqual(problems, [])
+        self.assertEqual(len(tasks), 8)
+        self.assertEqual(set(aims), {'F', 'A'})
+
+    def test_a_big_pillar_is_asked_by_phase_from_the_start(self):
+        given, back = self.given(per_phase=4)
+        sizes = []
+        tp._write_tasks(given, back, self.model(sizes, too_big=99), lambda: True, None, 'institution', {'calls': 0},
+                        whole=False)
+        self.assertEqual(sizes, [4, 4])
+
+    def test_steps_are_asked_in_batches_and_a_truncated_batch_is_halved(self):
+        from apps.extraction.exceptions import AIOutputTruncated
+        tasks = [{'stage': 'F', 'practice_ids': [f'AIQIF-C2.1.F{n}'], 'written': True, 'owner': {'name': 'IQAC'},
+                  'action': f'Adopt the AI rule for {w} in the Plagiarism Policy.', 'how': '', 'builds_on': ''}
+                 for n, w in enumerate(['admissions', 'examinations', 'library', 'hostel', 'ethics', 'placement',
+                                        'refunds', 'timetabling', 'transport', 'canteen'], 1)]
+        practices = {t['practice_ids'][0]: {'looked_for': 'An approved policy addresses the use of AI.',
+                                            'done_when': 'an approved policy covers AI use.'} for t in tasks}
+        base = {'college': {'name': 'Sample College'}, 'pillar': 'Pillar 2', 'passages': [
+            {'id': 'P1', 'role': 'related', 'where': 'Self-Study Report, page 4', 'close': True,
+             'text': 'The Internal Quality Assurance Cell maintains the Plagiarism Policy.'}]}
+        sizes = []
+
+        def model(system, content, schema, name):
+            asked = json.loads(content)['tasks']
+            sizes.append(len(asked))
+            if len(asked) > 4:
+                raise AIOutputTruncated('truncated')
+            words = ['admissions', 'examinations', 'library', 'hostel', 'ethics', 'placement', 'refunds',
+                     'timetabling', 'transport', 'canteen']
+            return {'tasks': [{'task_id': t['id'], 'first_step_submit': '', 'steps': [
+                {'step': f'Draft the {words[int(t["id"][1:]) - 1]} clause with the Internal Quality Assurance Cell.',
+                 'submit': f'the draft {words[int(t["id"][1:]) - 1]} clause'},
+                {'step': f'Present the {words[int(t["id"][1:]) - 1]} clause to heads of department for approval.',
+                 'submit': f'the approved {words[int(t["id"][1:]) - 1]} clause'}]} for t in asked]}
+        calls, problems = tp.write_steps(base, tasks, practices, model, lambda: True)
+        self.assertEqual(sizes, [8, 4, 4, 2])   # 8 truncated, halved to 4 + 4; then the last 2
+        self.assertEqual(problems, [])
+        self.assertTrue(all(len(t['steps']) == 2 for t in tasks))
