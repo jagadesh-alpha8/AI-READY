@@ -179,7 +179,7 @@ class ProductFlowTests(APITestCase):
                 what = ' and '.join(r['label'].lower() for r in g)
                 # Some tasks check first (nothing in them partly evidenced) and some propose a scope, so the flow
                 # carries every field the writer can give.
-                check = n % 2 == 1 and all(r['status'] == 'Not evidenced' for r in g)
+                check = n % 2 == 1 and all(r.get('found') == 'nothing' for r in g) and payload.get('result') != 'final result'
                 tasks.append({'practice_ids': [r['id'] for r in g], 'kind': 'check_first' if check else 'start',
                               'scope': 'one department, in the next semester' if n % 3 == 0 else '',
                               'action': (f'Confirm whether {what} is already in place.' if check

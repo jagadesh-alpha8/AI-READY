@@ -72,6 +72,10 @@ SCOPE = {'Immediate': 'The foundations in every pillar',
          'Gradual': 'The foundations, putting them into practice, then measuring results'}
 MAX_PER_TASK = 3          # practices one task may complete
 KINDS = ('check_first', 'extend', 'start')
+# What the judge found for a practice not evidenced, from its record's parts (run 4: 58 of 116 nothing, 39 something
+# related, 19 digital or general work): the per-practice signal for checking first (Harsha, 2 Dec).
+FOUND_WORDS = {'nothing': 'nothing', 'related': 'something related', 'digital_only': 'digital work, not yet AI'}
+FOUND_KEYS = {v: k for k, v in FOUND_WORDS.items()}
 CHECK_VERBS = frozenset({'Confirm', 'Check', 'Verify'})
 SCOPE_WORDS = 20
 SUBMIT_WORDS = 15
@@ -139,7 +143,8 @@ def selection(rubric, records, steps_payload=None, actions=None):
                 'status': 'partly' if credit > 0 else 'not_shown',
                 # What the assessment did not find, for a partly evidenced practice (the assessors' language: the
                 # writer completes exactly this, never redoes what is evidenced).
-                'still_missing': _missing(records.get(condition['id'])) if 0 < credit < 1 else []})
+                'still_missing': _missing(records.get(condition['id'])) if 0 < credit < 1 else [],
+                'found': found_in(records.get(condition['id'])) if credit <= 0 else ''})
     written = (steps_payload or {}).get('actions') or {}
     from .next_steps import action_key
     for action in actions or []:
@@ -185,6 +190,19 @@ def standing(rubric, credits):
             'evidenced': sum(c >= 1 for c in every), 'partly': sum(0 < c < 1 for c in every),
             'not_evidenced': sum(c <= 0 for c in every), 'practices': len(every)})
     return out
+
+
+def found_in(record):
+    """What the judge found for a practice it gave no credit: 'nothing' (every part not found and no quotation),
+    'digital_only' (digital or general work, not about AI), or 'related' (something near it, not enough to count;
+    also a part shown in full that still earned nothing)."""
+    parts = (record or {}).get('parts') or []
+    seen = {p.get(k) for p in parts for k in ('credited_as', 'second_credited_as') if p.get(k)} - {'not_found'}
+    if not seen and not (record or {}).get('citations'):
+        return 'nothing'
+    if seen and seen <= {'digital_only'}:
+        return 'digital_only'
+    return 'related'
 
 
 def _missing(record):
@@ -253,15 +271,17 @@ only. Put practices in one task only where one piece of work genuinely completes
 one task per practice. For each task:
   - practice_ids: the ids of the practices it completes.
   - kind: how the work starts.
-    "check_first": the practice is not evidenced, but the institution may already do it: a passage marked "close" \
-points that way, or this is a Stage 1 result, before the follow-up questions have checked what the documents left \
-out. Not evidenced in the documents is not the same as not done. The action opens with Confirm, Check or Verify and \
-says what record would show it; how says what to put in place only if the check finds nothing.
-    "extend": the institution has something to build on (a partly evidenced practice, or a passage marked "close"). For \
-a partly evidenced practice, the task completes exactly what "still_missing" lists, in the institution's terms, and \
-never redoes what is evidenced.
-    "start": nothing in the passages is a fair starting point; the first simple version that would count. builds_on \
-is then empty.
+    Each practice not evidenced says what the assessment "found" in the documents: "nothing", "something related" \
+(not enough to count) or "digital work, not yet AI".
+    "check_first": only on a Stage 1 result, and only for practices where nothing was found. Before the follow-up \
+questions, not evidenced in the documents is not the same as not done: the institution may do it without having \
+written it down. The action opens with Confirm, Check or Verify and says what record would show it; how says what to \
+put in place only if the check finds nothing.
+    "extend": the institution has something to build on: a partly evidenced practice (the task completes exactly \
+what "still_missing" lists, in the institution's terms, and never redoes what is evidenced), or something related or \
+digital work found, which the task takes further.
+    "start": nothing found and nothing in the passages is a fair starting point (on a final result, the follow-up \
+questions have already asked); the first simple version that would count. builds_on is then empty.
   - scope: the size of a first version that would count, as a proposal for the institution to confirm, at most 20 \
 words ("two departments, one existing course each, in the next semester"; "the student information system"). Small \
 numbers (one to five) are allowed here and only here. Empty where the practice is institution-wide by nature (a \
@@ -351,7 +371,9 @@ def pillar_packet(pillar, target, to_write):
                 {'id': short[p['id']], 'topic': p['topic'], 'label': p['label'], 'standard': p['looked_for'],
                  'done_when': 'Done when ' + p['done_when'],
                  'status': 'Partly evidenced' if p['status'] == 'partly' else 'Not evidenced',
-                 **({'still_missing': p['still_missing']} if p.get('still_missing') else {})} for p in rows]})
+                 **({'still_missing': p['still_missing']} if p.get('still_missing') else {}),
+                 **({'found': FOUND_WORDS[p.get('found') or 'nothing']} if p['status'] != 'partly' else {})}
+                for p in rows]})
     step = (pillar.get('step') or {}).get('text')
     return {'college': target['college'],
             'result': ('final result' if target.get('final') else
@@ -378,6 +400,9 @@ def validate(given, back, output):
     ctx = check_context(given['college'], [given['pillar']], given['passages'], lines)
     scope_ctx = scope_context(ctx)
     partly = {r['id'] for ph in given['phases'] for r in ph['practices'] if r['status'] == 'Partly evidenced'}
+    found_of = {r['id']: FOUND_KEYS.get(r.get('found'), 'nothing') for ph in given['phases'] for r in ph['practices']
+                if r['status'] != 'Partly evidenced'}
+    final = given.get('result') == 'final result'
     stage_of_short = {r['id']: next(s for s, k in STAGE_KEYS.items() if k == ph['phase'])
                       for ph in given['phases'] for r in ph['practices']}
     out = output or {}
@@ -441,6 +466,12 @@ def validate(given, back, output):
                 found.append(f'{where}: a check_first action opens with Confirm, Check or Verify.')
             if ids and all(i in partly for i in ids):
                 found.append(f'{where}: check_first is for practices not evidenced; a partly evidenced one is extend.')
+            elif any(i in partly or found_of.get(i, 'nothing') != 'nothing' for i in ids):
+                found.append(f'{where}: check_first is only for practices where nothing was found; where something '
+                             f'related was found, extend it.')
+            if final:
+                found.append(f'{where}: this is the final result: the follow-up questions have already checked, so '
+                             f'nothing found means start, not check_first.')
         elif kind == 'start' and builds_on:
             found.append(f'{where}: builds_on must be empty for a start.')
         if len(scope.split()) > SCOPE_WORDS:
