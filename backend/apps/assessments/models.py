@@ -408,6 +408,10 @@ class Task(models.Model):
     lead_is_suggested = models.BooleanField(default=False)
     recommended = models.BooleanField(default=False)
     written = models.BooleanField(default=False)
+    # The plan's suggested implementation (2 Dec 2026): the steps an administrator could follow, and whether any of
+    # them spends money or takes on people (the task may need spending approval).
+    steps = models.JSONField(default=list, blank=True)
+    spending = models.BooleanField(default=False)
     dated_by_pace = models.BooleanField(default=False, help_text='Its date follows the chosen pace until set by hand.')
     order = models.PositiveSmallIntegerField(default=0)
 

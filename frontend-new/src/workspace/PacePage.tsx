@@ -128,6 +128,12 @@ function Body({ sprint }: { sprint: Sprint }) {
                   Goals and tasks now follows the {plan.label} plan. Dates you set yourself are kept.
                 </Notice>
               )}
+              {plan.written && (
+                <p className="muted" style={{ fontSize: 13 }}>
+                  Each task has a suggested implementation: steps written from your own documents as a starting point.
+                  Adapt them to how your institution works; they are suggestions, not part of the assessment.
+                </p>
+              )}
               <div className="plan-pillars">
                 {plan.pillars.map((p) => <PillarPlan key={`${plan.pace}:${p.code}`} pillar={p}
                   open={p.code === plan.pillars.find((x) => x.tasks.length)?.code} />)}
@@ -221,6 +227,7 @@ function PlanTask({ task }: { task: PlanTaskView }) {
         {task.builds_on && <>Builds on {task.builds_on}. </>}
         Led by {task.owner.name}{task.owner.suggested ? ' (suggested)' : ''}.
       </p>
+      {task.steps.length > 0 && <SuggestedSteps steps={task.steps} spending={task.spending} />}
       <ul className="plan-practices">
         {task.practices.map((p) => (
           <li key={p.id}>
@@ -230,5 +237,19 @@ function PlanTask({ task }: { task: PlanTaskView }) {
         ))}
       </ul>
     </li>
+  );
+}
+
+/** A task's suggested implementation (2 Dec 2026): the steps an administrator could follow, offered as a starting
+ * point. Folded by default so the plan stays readable; a mark where a step spends money or takes on people. */
+export function SuggestedSteps({ steps, spending }: { steps: string[]; spending: boolean }) {
+  return (
+    <details className="plan-steps">
+      <summary>
+        Suggested implementation ({steps.length} step{steps.length === 1 ? '' : 's'})
+        {spending && <> <Pill tone="warn" label="May need spending approval" /></>}
+      </summary>
+      <ol>{steps.map((step, i) => <li key={i}>{step}</li>)}</ol>
+    </details>
   );
 }

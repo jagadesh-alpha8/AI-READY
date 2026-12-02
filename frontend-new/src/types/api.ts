@@ -635,6 +635,10 @@ export interface PlanTaskView {
   written: boolean;
   /** The pillar's recommended next step, as the reports print it. */
   recommended?: boolean;
+  /** Suggested implementation: the steps an administrator could follow (none where the writer's failed its checks). */
+  steps: string[];
+  /** A step spends money or takes on people: the task may need spending approval. */
+  spending: boolean;
   practices: PlanPractice[];
 }
 
@@ -699,6 +703,9 @@ export interface ReadinessTask {
   lead_is_suggested: boolean;
   recommended: boolean;
   written: boolean;
+  /** Suggested implementation, as on the plan page. */
+  steps: string[];
+  spending: boolean;
   stage: PlanStage | null;
   phase: string | null;
   /** Its stage lies beyond the chosen pace: no due date until the pace takes it in. */

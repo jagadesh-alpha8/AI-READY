@@ -43,7 +43,8 @@ class SelectionTests(SimpleTestCase):
         self.assertEqual(task['action'], 'Extend the Plagiarism Policy to cover AI use.')
         # The writer then covers the rest of the pillar, never the pinned practice again.
         result = tp.write_pillar(pillar, {'college': {}}, None, lambda: True)
-        self.assertEqual(result['tasks'][0], task)
+        self.assertEqual({k: v for k, v in result['tasks'][0].items() if k not in ('steps', 'spending')}, task)
+        self.assertEqual(result['tasks'][0]['steps'], [])   # no model, no suggested implementation
         covered = [c for t in result['tasks'] for c in t['practice_ids']]
         self.assertEqual(sorted(covered), sorted(p['id'] for p in pillar['practices']))
         self.assertEqual(len(covered), len(set(covered)))
@@ -139,7 +140,7 @@ class ValidationTests(SimpleTestCase):
                                                         'what_it_asks': 'x', 'done_when': 'Done when x',
                                                         'status': 'Not evidenced'}]}]}, {'R1': 'AIQIF-C2.1.F1'})):
             result = tp.write_pillar(pillar, target, model, lambda: True)
-        self.assertEqual(calls, ['transformation_plan'] * 3)
+        self.assertEqual([c for c in calls if c == 'transformation_plan'], ['transformation_plan'] * 3)
         self.assertEqual(result['fallbacks'], ['AIQIF-C2.1.F1'])
         self.assertEqual(result['tasks'][0]['action'], 'AI use policy')
         self.assertFalse(result['tasks'][0]['written'])
@@ -156,3 +157,79 @@ class SpellOutTests(SimpleTestCase):
         self.assertEqual(aims[0]['text'], 'The Internal Quality Assurance Cell (IQAC) owns the policy.')
         self.assertEqual(tasks[0]['action'], 'Ask the IQAC to approve it.')
         self.assertEqual(original, {'name': 'IQAC', 'suggested': False})   # the stored owner is not changed
+
+
+class StepsTests(SimpleTestCase):
+    def given(self):
+        return {'college': {'name': 'Sample College'}, 'pillar': 'Pillar 2: AI Governance and Ethics',
+                'passages': [{'id': 'P1', 'role': 'related', 'where': 'Self-Study Report, page 141', 'close': True,
+                              'text': 'The Plagiarism Policy is administered by the Internal Quality Assurance Cell.'}],
+                'tasks': [{'id': 'T1', 'action': 'Extend the Plagiarism Policy to cover the use of AI.',
+                           'how': 'Add a section on AI use.', 'builds_on': 'the Plagiarism Policy',
+                           'led_by': 'Internal Quality Assurance Cell',
+                           'practices': [{'practice': 'AI use policy', 'done_when': 'Done when an approved policy covers AI use.'}]},
+                          {'id': 'T2', 'action': 'Record each review under the extended policy.',
+                           'how': 'Keep a short log.', 'builds_on': '', 'led_by': 'the office responsible for quality assurance (suggested)',
+                           'practices': [{'practice': 'Policy applied', 'done_when': 'Done when records show the policy applied.'}]}]}
+
+    def good(self):
+        return {'tasks': [
+            {'task_id': 'T1', 'steps': [
+                'Ask the Internal Quality Assurance Cell to add an AI section to the Plagiarism Policy draft.',
+                'Circulate the draft to heads of department for comment at their next meeting.',
+                'File the approved policy with the Internal Quality Assurance Cell records.']},
+            {'task_id': 'T2', 'steps': [
+                'Use the approved AI use policy as the checklist for each departmental review.',
+                'Record each review outcome in a shared log kept by the office responsible for quality assurance.']}]}
+
+    def test_good_steps_pass(self):
+        passed, problems = tp.validate_steps(self.given(), self.good(), ['T1', 'T2'])
+        self.assertEqual(problems, [])
+        self.assertEqual(set(passed), {'T1', 'T2'})
+
+    def test_guardrails(self):
+        bad = self.good()
+        bad['tasks'][0]['steps'][0] = 'Buy a Turnitin AI licence for 25 departments.'
+        bad['tasks'][1]['steps'] = ['The office will check it.']
+        passed, problems = tp.validate_steps(self.given(), bad, ['T1', 'T2'])
+        self.assertEqual(passed, {})
+        self.assertTrue(any('Turnitin' in p for p in problems), problems)
+        self.assertTrue(any('25' in p for p in problems), problems)
+        self.assertTrue(any('open with what to do' in p for p in problems), problems)
+        self.assertTrue(any('2 to 6 steps' in p for p in problems), problems)
+
+    def test_a_step_repeated_across_tasks_is_sent_back(self):
+        bad = self.good()
+        bad['tasks'][1]['steps'] = [bad['tasks'][0]['steps'][1], 'Record each review outcome in a shared log.']
+        passed, problems = tp.validate_steps(self.given(), bad, ['T1', 'T2'])
+        self.assertEqual(set(passed), {'T1'})
+        self.assertTrue(any('repeats a step of T1' in p for p in problems), problems)
+
+    def test_spending_is_marked(self):
+        self.assertTrue(tp.needs_spending(['Propose a small budget line for a pilot to the finance committee.']))
+        self.assertTrue(tp.needs_spending(['Check whether the existing licence covers staff use.']))
+        self.assertFalse(tp.needs_spending(['Circulate the draft to heads of department.']))
+
+    def test_steps_that_keep_failing_leave_the_task_without_steps(self):
+        calls = []
+
+        def model(system, content, schema, name):
+            calls.append(name)
+            return {'tasks': [{'task_id': 'T1', 'steps': ['The policy exists.']}]}
+        tasks = [{'action': 'Extend the policy.', 'how': '', 'builds_on': '', 'owner': {'name': 'x'}, 'practice_ids': []}]
+        n, problems = tp.write_steps({'college': {}, 'pillar': 'Pillar 2', 'passages': []}, tasks, {}, model, lambda: True)
+        self.assertEqual((n, calls), (3, ['transformation_steps'] * 3))
+        self.assertEqual(tasks[0]['steps'], [])
+        self.assertFalse(tasks[0]['spending'])
+        self.assertTrue(problems)
+
+
+class RepetitionTests(SimpleTestCase):
+    def test_two_tasks_with_the_same_advice(self):
+        cases = ValidationTests()
+        given, back = cases.given()
+        answer = cases.answer()
+        answer['tasks'][1]['how'] = answer['tasks'][0]['how']
+        _, tasks, problems = tp.validate(given, back, answer)
+        self.assertEqual(len(tasks), 1)
+        self.assertTrue(any('repeats the advice' in p for p in problems), problems)
