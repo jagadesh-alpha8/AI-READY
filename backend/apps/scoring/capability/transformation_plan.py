@@ -21,6 +21,18 @@ What the model writes (one request per pillar, at most two more only to fix the 
 - The tasks: every open practice in exactly one task (one piece of work may complete up to three practices of one
   stage); each task's action, how to do it, what it builds on and who should own it (an office named in the
   college's own passages, else a role marked "suggested").
+Then, in a second request per pillar, a suggested implementation for every task (Harsha, 2 Dec: the tasks alone
+are too nebulous for a college administrator to know where to start): two to six steps an administrator could follow,
+how many and how detailed at the model's discretion, inside guardrails the code checks: names, offices and documents
+only from the passages, numbers only from the passages, no person, no quotations,
+at most STEP_WORDS words a step, and no step repeated across tasks. A task whose steps still fail after the retries
+shows none, never generic ones. The screens mark them as a suggestion. Spending, hiring or a purchase is allowed where
+a practice genuinely needs it, recommended as a finance office would expect (existing means checked first, the
+smallest version, its purpose, a short proposal to the approving body, the decision kept on record) and with no
+amount the passages do not give; such a task is marked (SPENDING) so the screens can say it needs approval; where the passages
+name no office or service, a generic description stands in (Siddharth, 2 Dec). A step may build on what an earlier task
+of the same pillar produces, named by what it is, never by number (tasks are hidden beyond the chosen time scale and
+reordered in Goals and tasks).
 The passages come from the run's saved record only, as the next steps' (next_steps.packet): never a fresh search.
 Every field passes the next steps' checks (next_steps.field_problems: names and numbers only from the passages, the
 house style, no person, no internal words), and no quotation marks. A task that still fails after the third attempt
@@ -39,7 +51,7 @@ from . import glossary
 
 logger = logging.getLogger(__name__)
 
-VERSION = 'transformation-plan-1'
+VERSION = 'transformation-plan-2'   # 2: suggested implementation steps under every task (2 Dec 2026)
 STAGES = ('F', 'A', 'O')
 # The phases as the reader sees them; the model sees the keys of STAGE_KEYS.
 PHASE_NAMES = {'F': 'Foundations', 'A': 'Putting them into practice', 'O': 'Measuring results'}
@@ -60,8 +72,16 @@ AIM_WORDS = 30
 BUILDS_ON_WORDS = 15
 TOPIC_CHARS = 5000        # passages per topic of a pillar (starting value)
 PILLAR_CHARS = 18000      # passages per pillar together (starting value)
-MAX_CALLS = 27            # nine pillars, three attempts each
+MAX_CALLS = 54            # nine pillars, tasks then implementation steps, three attempts each
+STEP_WORDS = 30
+MIN_STEPS, MAX_STEPS = 2, 6
+SIMILAR = 0.8             # word overlap at which two tasks' texts count as the same advice (starting value)
 QUOTE = re.compile(r'["“”]')
+# Words that open a sentence but not an instruction: a step must open with what to do.
+NOT_A_VERB = {'the', 'a', 'an', 'this', 'that', 'these', 'those', 'it', 'its', 'our', 'your', 'we', 'they', 'there',
+              'each', 'every', 'all', 'once', 'when', 'if', 'after', 'before', 'then', 'next', 'finally', 'first'}
+STOP = {'the', 'a', 'an', 'of', 'to', 'and', 'or', 'in', 'on', 'for', 'with', 'by', 'at', 'from', 'that', 'this',
+        'it', 'its', 'is', 'are', 'be', 'as', 'into', 'each', 'one', 'who', 'what', 'how', 'which', 'their', 'them'}
 
 
 def stage_of(condition_id):
@@ -356,6 +376,17 @@ def validate(given, back, output):
                                 'source': passages[owner['passage_id']]['where']
                                 if owner['kind'] == 'named_in_documents' else None},
                       'written': True})
+    # The same advice under two tasks is no advice (Siddharth, 2 Dec): a later task repeating an earlier one's action
+    # or how is sent back.
+    kept = []
+    for task in tasks:
+        twin = next((k for k in kept if similar(task['how'], k['how']) or similar(task['action'], k['action'])), None)
+        if twin is not None:
+            problems.append(f"the task for {task['practice_ids']} repeats the advice of the task for "
+                            f"{twin['practice_ids']}; make each task's action and how its own.")
+            continue
+        kept.append(task)
+    tasks = kept
     twice = sorted(i for i, ns in covered.items() if len(ns) > 1)
     if twice:
         problems.append(f'practices {twice} are in more than one task; each belongs to exactly one.')
@@ -364,6 +395,176 @@ def validate(given, back, output):
     if left:
         problems.append(f'practices {left} are in no task; every practice given belongs to exactly one.')
     return aims, tasks, problems
+
+
+def _content_words(text):
+    return set(re.findall(r'[a-z]+', (text or '').lower())) - STOP
+
+
+def similar(a, b):
+    """True when two texts give the same advice: most of their words shared (SIMILAR). Short texts never count."""
+    wa, wb = _content_words(a), _content_words(b)
+    if min(len(wa), len(wb)) < 5:
+        return False
+    return len(wa & wb) / len(wa | wb) >= SIMILAR
+
+
+STEPS_TASK = """Your task: a suggested implementation for each task of ONE pillar of the institution's transformation \
+plan: the steps an administrator could follow to carry the task out, so they know exactly where to start.
+
+You receive the pillar; its tasks, each with an id (T1, T2, ...), what to do, how, what it builds on, who leads it, \
+and the practices it completes with when each counts as done; passages from the institution's own documents (roles \
+as in the plan: credited, seen, related, ai_work; "close" marks a real starting point); and, on a later request, the \
+steps already written for other tasks.
+
+For each task you are asked for, write the steps, in order. How many (two to six) and how detailed is your judgment: \
+as many as a careful administrator would need, no more.
+- Each step is one sentence of at most 30 words, opening with what to do (Ask, Draft, Hold, Collect, Agree, Circulate, \
+Record, File, Review, Present, Assign, Pilot ...).
+- Concrete: who does it, through which office, committee, meeting, document, system, programme or service, and what \
+it produces. Use the names the passages give. Where they name none, describe the kind of thing in plain lower-case \
+words ("the office responsible for IT", "a plagiarism-detection service", "the department's staff meeting"), never a \
+brand, product or organisation the passages do not name.
+- The last step produces the record that shows the practice done, as its "done when" line describes, and says who \
+keeps it.
+- Stay inside the task: nothing its practices do not ask for.
+- In proportion: existing bodies, meetings, documents and systems first.
+- Where a practice genuinely needs spending, hiring, a purchase or outside help (computing, a tool, a trainer), \
+recommend it the way a careful finance office would expect, in this order: first check what the institution already \
+has that could serve (an existing licence, system, staff member or partnership, or a free or shared option); then \
+propose the smallest version that would count (a pilot, one department, a short-term arrangement); say what it is \
+for and which practice it serves; put it as a short proposal to the body that approves such spending (named in the \
+passages, else "the body that approves the institution's budget"); and keep the record of the decision. Never an \
+amount, salary or supplier the passages do not give, and never spending where existing means would do.
+- No numbers of people, days, sessions, amounts or percentages unless a passage gives them. No legal or regulatory \
+claims. Never a person.
+- The tasks are given in the order they are done. A step may build on what an EARLIER task of this pillar produces, \
+naming it by what it is ("the inventory of AI tools", "the approved AI use policy"), never by its id or number, and \
+never on a later task.
+- Each task's steps are its own: building on an earlier task is welcome, repeating its steps is not, here or in the \
+steps already written.
+- No quotations from the passages, no codes or ids, and none of these words: requirement, indicator, credit, rubric, \
+passage, phase."""
+
+
+def steps_prompt(word='institution'):
+    from .house_style import REPORT, prompt as build
+    return build(REPORT, STEPS_TASK, word)
+
+
+STEPS_SCHEMA = {'type': 'object', 'additionalProperties': False, 'required': ['tasks'], 'properties': {
+    'tasks': {'type': 'array', 'items': {
+        'type': 'object', 'additionalProperties': False, 'required': ['task_id', 'steps'],
+        'properties': {'task_id': {'type': 'string'}, 'steps': {'type': 'array', 'items': {'type': 'string'}}}}}}}
+
+
+def steps_given(base, tasks, practices):
+    """What the steps request is given: the pillar's passages and its tasks (short ids T1, T2 ...)."""
+    rows = []
+    for n, t in enumerate(tasks, 1):
+        owner = t.get('owner') or {}
+        rows.append({'id': f'T{n}', 'action': t['action'], 'how': t.get('how') or '',
+                     'builds_on': t.get('builds_on') or '',
+                     'led_by': (owner.get('name') or '') + (' (suggested)' if owner.get('suggested') else ''),
+                     'practices': [{'practice': practices[c]['label'], 'done_when': 'Done when ' + practices[c]['done_when']}
+                                   for c in t['practice_ids'] if c in practices]})
+    return {'college': base['college'], 'pillar': base['pillar'], 'passages': base['passages'], 'tasks': rows}
+
+
+def validate_steps(given, output, asked, accepted=None):
+    """({task id: steps} that passed, problems). asked: the task ids asked for; accepted: {task id: steps} already
+    written, which a new step must not repeat."""
+    from .next_steps import check_context, field_problems
+    accepted = dict(accepted or {})
+    lines = [' '.join([t['action'], t['how'], t['builds_on'], t['led_by']]
+                      + [p['practice'] + ' ' + p['done_when'] for p in t['practices']]) for t in given['tasks']]
+    ctx = check_context(given['college'], [given['pillar']], given['passages'], lines)
+    problems, passed, seen = [], {}, set()
+    for item in (output or {}).get('tasks') or []:
+        item = item or {}
+        tid = item.get('task_id')
+        steps = [_clean(x) for x in item.get('steps') or [] if isinstance(x, str) and _clean(x)]
+        found = []
+        if tid not in asked:
+            problems.append(f'task_id {tid!r} was not asked for.')
+            continue
+        if tid in seen:
+            problems.append(f'{tid}: give its steps once.')
+            continue
+        seen.add(tid)
+        if not MIN_STEPS <= len(steps) <= MAX_STEPS:
+            found.append(f'{tid}: give {MIN_STEPS} to {MAX_STEPS} steps.')
+        for n, step in enumerate(steps, 1):
+            where = f'{tid} step {n}'
+            if len(step.split()) > STEP_WORDS:
+                found.append(f'{where}: at most {STEP_WORDS} words.')
+            if step.split()[0].lower().strip(',.') in NOT_A_VERB:
+                found.append(f'{where}: open with what to do (Ask, Draft, Hold, Record ...).')
+            if QUOTE.search(step):
+                found.append(f'{where}: no quotations; say it in your own words.')
+            found += field_problems(where, step, ctx, recommending=True)
+            for other, others in accepted.items():
+                if any(similar(step, o) for o in others):
+                    found.append(f"{where} repeats a step of {other}; make each task's steps its own.")
+                    break
+        if found:
+            problems += found
+            continue
+        passed[tid] = steps
+        accepted[tid] = steps
+    missing = [t for t in asked if t not in seen]
+    if missing:
+        problems.append(f'tasks {missing} have no steps; give steps for every task asked for.')
+    return passed, problems
+
+
+# Words that mark a step as spending money or taking on people: the task is marked "needs spending approval".
+SPENDING = re.compile(r'\b(budget\w*|purchas\w*|procur\w*|buy\w*|hir(e|es|ed|ing)\b|recruit\w*|subscri\w*|'
+                      r'licen[cs]\w*|consultan\w*|vendor\w*|supplier\w*|fund(s|ed|ing)?\b|spend\w*|cost\w*)',
+                      re.IGNORECASE)
+
+
+def needs_spending(steps):
+    return any(SPENDING.search(step) for step in steps or [])
+
+
+def write_steps(base, tasks, practices, model, take_call, skip_error=None, word='institution'):
+    """Attach 'steps' to every task (an empty list where none passed). Up to three requests: the second and third
+    ask again only for the tasks still without steps, showing the steps already written so none is repeated.
+    Returns (calls, problems)."""
+    given = steps_given(base, tasks, practices)
+    ids = [t['id'] for t in given['tasks']]
+    accepted, problems, calls = {}, [], 0
+    for attempt in range(3):
+        asked = [i for i in ids if i not in accepted]
+        if not asked:
+            break
+        if not take_call():
+            problems = problems or ['no call left']
+            break
+        request = {**given, 'tasks': [t for t in given['tasks'] if t['id'] in asked],
+                   'steps_already_written': [{'task': next(t['action'] for t in given['tasks'] if t['id'] == i),
+                                              'steps': s} for i, s in accepted.items()]}
+        if attempt and problems:
+            request['your_previous_answer_had_these_problems'] = problems[:30]
+            request['instruction'] = 'Write the steps again for the tasks listed, fixing every problem.'
+        calls += 1
+        try:
+            response = model(steps_prompt(word), json.dumps(request, ensure_ascii=False), STEPS_SCHEMA,
+                             'transformation_steps')
+        except Exception as exc:
+            if skip_error is None or not skip_error(exc):
+                raise
+            problems = [f'steps request failed: {type(exc).__name__}']
+            break
+        passed, problems = validate_steps(given, response, asked, accepted)
+        accepted.update(passed)
+        if not problems:
+            break
+    for t, row in zip(tasks, given['tasks']):
+        t['steps'] = accepted.get(row['id'], [])
+        t['spending'] = needs_spending(t['steps'])
+    return calls, problems
 
 
 def fallback_task(practice, generic_owner):
@@ -401,12 +602,13 @@ def write_pillar(pillar, target, model, take_call, skip_error=None):
     result = {'aims': {}, 'tasks': [pinned] if pinned else [], 'fallbacks': [], 'problems': [], 'calls': 0}
     if not pillar['practices']:
         return result
-    written, problems = [], []
-    if to_write and model is not None:
+    written, problems, given, word = [], [], None, 'institution'
+    if model is not None:
         from .explanations import institution_word
         given, back = pillar_packet(pillar, target, to_write)
         college = given.get('college') or {}
         word = institution_word({'institution_type': college.get('type') or '', 'name': college.get('name') or ''})
+    if to_write and model is not None:
         content, response, best = json.dumps(given, ensure_ascii=False), None, None
         phases = [ph['phase'] for ph in given['phases']]
         practice_ids = [r['id'] for ph in given['phases'] for r in ph['practices']]
@@ -447,6 +649,16 @@ def write_pillar(pillar, target, model, take_call, skip_error=None):
             result['fallbacks'].append(practice['id'])
     # Within each stage: the recommended step first, then written tasks in the order the model gave, then plain ones.
     result['tasks'].sort(key=lambda t: (STAGES.index(t['stage']), not t.get('recommended'), not t['written']))
+    # The suggested implementation of every task, plain ones included: a second request (and up to two more).
+    if model is not None and result['tasks']:
+        calls, step_problems = write_steps(given, result['tasks'], {p['id']: p for p in pillar['practices']}, model,
+                                           take_call, skip_error, word)
+        result['calls'] += calls
+        result['problems'] += [f'steps: {p}' for p in step_problems]
+    else:
+        for task in result['tasks']:
+            task.setdefault('steps', [])
+            task.setdefault('spending', False)
     return result
 
 
@@ -624,8 +836,10 @@ def spell_out_pillar(aims, tasks):
     slots = [(a, 'text') for a in aims]
     for t in tasks:
         t['owner'] = dict(t.get('owner') or {})
+        t['steps'] = list(t.get('steps') or [])
         slots += [(t, 'action'), (t, 'how'), (t, 'builds_on'), (t['owner'], 'name')]
-    slots = [(h, k) for h, k in slots if isinstance(h.get(k), str) and h.get(k)]
+        slots += [(t['steps'], i) for i in range(len(t['steps']))]
+    slots = [(h, k) for h, k in slots if isinstance(h[k] if isinstance(h, list) else h.get(k), str) and h[k]]
     for (holder, key), text in zip(slots, spell_out([h[k] for h, k in slots])):
         holder[key] = text
 

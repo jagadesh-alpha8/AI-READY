@@ -5,7 +5,7 @@ import { monthsLabel, orderedTasks, practicesLine, practiceTone, stageName, task
 
 const task = (id: string, status: 'planned' | 'active' | 'blocked' | 'complete', phase: string | null = 'Foundations', later = false) => ({
   id, title: id, detail: '', builds_on: '', suggested_lead: '', lead_is_suggested: false, recommended: false,
-  written: true, stage: null, phase, later, owner: '', due_date: null, status, status_label: status, evidence_due: '',
+  written: true, steps: [], spending: false, stage: null, phase, later, owner: '', due_date: null, status, status_label: status, evidence_due: '',
   practice_ids: [], completes: [], dated_by_pace: true, overdue: false,
 });
 

@@ -169,17 +169,32 @@ class ProductFlowTests(APITestCase):
                           'passage_id': ''}}
 
     def reply_transformation_plan(self, payload):
-        """One task per practice, the first two of a phase together; an aim for every phase."""
+        """One task per practice, the first two of a phase together; an aim for every phase. Each task's words are
+        its own (the writer's checks send back repeated advice)."""
         tasks = []
         for phase in payload['phases']:
-            ids = [p['id'] for p in phase['practices']]
-            groups = [ids[:2]] + [[i] for i in ids[2:]] if len(ids) > 1 else [ids]
-            tasks += [{'practice_ids': g, 'action': 'Establish a short written version of this work and keep it on file.',
-                       'how': 'Begin with one department, record who did what, and review it each term.',
-                       'builds_on': '', 'owner': {'name': 'the office responsible for quality assurance',
-                                                  'kind': 'suggested_role', 'passage_id': ''}} for g in groups]
-        return {'aims': [{'phase': ph['phase'], 'text': 'This work is written down, owned and reviewed each term.'}
+            rows = phase['practices']
+            groups = [rows[:2]] + [[r] for r in rows[2:]] if len(rows) > 1 else [rows]
+            for g in groups:
+                what = ' and '.join(r['practice'].lower() for r in g)
+                tasks.append({'practice_ids': [r['id'] for r in g],
+                              'action': f'Establish {what} as written practice.',
+                              'how': f'Start {what} in one department, record what was done, and review it each term.',
+                              'builds_on': '', 'owner': {'name': 'the office responsible for quality assurance',
+                                                         'kind': 'suggested_role', 'passage_id': ''}})
+        return {'aims': [{'phase': ph['phase'], 'text': f"The pillar's {ph['phase']} work is written down and owned."}
                          for ph in payload['phases']], 'tasks': tasks}
+
+    def reply_transformation_steps(self, payload):
+        """Three steps a task, built from its own practices so no two tasks repeat."""
+        out = []
+        for t in payload['tasks']:
+            what = (t['practices'][0]['practice'] if t['practices'] else t['action']).lower()
+            out.append({'task_id': t['id'], 'steps': [
+                f'Ask the quality office to name a lead for {what}.',
+                f'Draft a short note on how {what} works today.',
+                f'File the approved note on {what} with the quality office.']})
+        return {'tasks': out}
 
     def reply_depth_questions(self, payload):
         ids = [d['id'] for d in payload['dimensions']]

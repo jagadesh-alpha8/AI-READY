@@ -113,6 +113,17 @@ class TransformationPlanFlowTests(APITestCase):
         tasks = [t for p in plan['pillars'] for t in p['tasks']]
         self.assertTrue(tasks)
         self.assertEqual({t['stage'] for t in tasks}, {'F', 'A'})
+        # Every task carries its suggested implementation, written by the second request of each pillar.
+        # The stand-in words steps from a task's first practice name, so where two tasks of a pillar share that name
+        # its steps repeat and the check refuses them: those tasks, and only those, show no steps.
+        without = [t for t in tasks if not t['steps']]
+        self.assertTrue(all(2 <= len(t['steps']) <= 6 for t in tasks if t['steps']))
+        self.assertLess(len(without), len(tasks) / 10)
+        payload = CapabilityTransformationPlan.objects.get().payload
+        for t in without:   # the recorded reason is the repetition check
+            pillar = next(p for p in plan['pillars'] if t in p['tasks'])
+            self.assertTrue(any('repeats a step' in e for e in payload['errors'].get(pillar['code'], [])))
+        self.assertIn('transformation_steps', self.schemas)
         for t in tasks:
             self.assertEqual(t['months'], [1, 4] if t['stage'] == 'F' else [5, 12])
             self.assertTrue(t['practices'])
@@ -205,6 +216,8 @@ class TransformationPlanFlowTests(APITestCase):
                 self.assertEqual(t['owner'], '')
                 self.assertTrue(t['evidence_due'].startswith('Complete when '))
                 self.assertEqual([c['id'] for c in t['completes']], source_task['practice_ids'])
+                self.assertEqual(t['steps'], source_task['steps'])
+                self.assertIn('spending', t)
                 self.assertTrue(all(c['label'] and c['done_when'] for c in t['completes']))
                 self.assertFalse(t['later'])   # Gradual takes in every stage
             self.assertEqual(sorted(p['id'] for p in goal['practices']),

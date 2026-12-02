@@ -102,6 +102,9 @@ class Command(BaseCommand):
                 if t['how']:
                     lines.append(f"      {t['how']}")
                 lines.append(f"      Builds on: {t['builds_on'] or '-'}. Led by: {owner}.")
+                if t.get('steps'):
+                    lines.append('      Suggested implementation' + (' (may need spending approval)' if t.get('spending') else '') + ':')
+                    lines += [f'        {n}. {step}' for n, step in enumerate(t['steps'], 1)]
                 for cid in t['practice_ids']:
                     if cid in practices:
                         lines.append(f"      * {practices[cid]['label']}: complete when {practices[cid]['done_when']}")

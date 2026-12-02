@@ -3,6 +3,7 @@ import { RequireSprint } from '../components/RequireSprint';
 import { ActionDialog, Empty, ErrorState, Loading, Notice, PageHeading, PageLink, Pill, Stat } from '../components/ui';
 import { useAccess } from '../hooks/useAccess';
 import { useCycle } from '../hooks/useCycle';
+import { SuggestedSteps } from '../workspace/PacePage';
 import { useResource } from '../hooks/useResource';
 import {
   addTask, getPlan, getReadinessPlan, refreshReadinessPlan, setReadinessPace, updateInitiative, updateTask,
@@ -173,6 +174,7 @@ function GoalsBody({ sprint }: { sprint: Sprint }) {
                                     ? t.completes.map((c) => <span key={c.id}><br /><b>{c.label}:</b> complete when {c.done_when}</span>)
                                     : t.evidence_due && <><br />{t.evidence_due}</>}
                                 </small>
+                                {t.steps.length > 0 && <SuggestedSteps steps={t.steps} spending={t.spending} />}
                                 {data.editable && <button className="text-btn" onClick={() => setEditing({ kind: 'task', task: t })}>Edit</button>}
                               </span>
                               {data.editable ? (
