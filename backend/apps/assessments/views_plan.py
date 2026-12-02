@@ -18,7 +18,7 @@ from apps.accounts.permissions import IsInGageStaff, require_institution_access
 from apps.benchmarks.models import Benchmark
 
 from . import plan
-from .models import AssessmentCycle, AssessmentGap, EvidenceItem, Initiative, Task, TransformationTemplate
+from .models import ReadinessPlan, AssessmentCycle, AssessmentGap, EvidenceItem, Initiative, Task, TransformationTemplate
 
 
 def _staff(user):
@@ -258,8 +258,10 @@ class SprintDocumentsView(APIView):
 class ReadinessPlanView(APIView):
     """The college's working plan from its published AI readiness result (readiness_plan.py).
 
-    GET   /assessments/sprints/<sprint>/readiness-plan          the plan, made on first opening once a result is published
-    PATCH /assessments/sprints/<sprint>/readiness-plan {pace}   choose a pace (staff and the college's coordinator)
+    GET   /assessments/sprints/<sprint>/readiness-plan          the plan, made on first opening once the published
+                                                                result's transformation plan has been written
+    PATCH /assessments/sprints/<sprint>/readiness-plan {pace}   choose a pace (staff and the college's coordinator);
+                                                                makes the plan at that pace if there is none yet
     POST  /assessments/sprints/<sprint>/readiness-plan/refresh  staff: add what the newest published result asks for
     Goals and tasks are changed through /initiatives/<id> and /tasks/<id>, like a benchmark plan's."""
     permission_classes = [IsAuthenticated]
@@ -277,11 +279,20 @@ class ReadinessPlanView(APIView):
         if not readiness_plan.can_edit(request.user):
             return Response({'detail': 'Viewers cannot change the plan.'}, status=status.HTTP_403_FORBIDDEN)
         sprint = self._sprint(request, sprint_id)
-        plan_row = readiness_plan.ensure_plan(sprint, request.user)
+        pace = request.data.get('pace')
+        run_id = request.data.get('run_id')
+        published = readiness_plan._published(sprint.pk)
+        if run_id and (published is None or str(run_id) != published[0]):
+            # Goals and tasks follow the published result: a time scale chosen while another result is on screen
+            # (staff looking at a newer run) would date work from a plan the college does not see.
+            return _err('Goals and tasks follow the published result; this is not it. Choose the time scale while the '
+                        'published result is shown.')
+        plan_row = readiness_plan.ensure_plan(sprint, request.user, pace=pace)
         if plan_row is None:
-            return _err('The plan is made from the published result; nothing is published yet.')
+            return _err('The goals are made from the transformation plan written for the published result: open a '
+                        'duration on "Choose a pace" first.')
         try:
-            readiness_plan.set_pace(plan_row, request.user, request.data.get('pace'))
+            readiness_plan.set_pace(plan_row, request.user, pace)
         except readiness_plan.ReadinessPlanError as exc:
             return _err(exc)
         return Response(readiness_plan.payload(sprint, request.user))
@@ -294,9 +305,9 @@ class ReadinessPlanRefreshView(APIView):
         from apps.sprints.access import get_authorized_sprint
         from . import readiness_plan
         sprint = get_authorized_sprint(request.user, sprint_id)
-        plan_row = readiness_plan.ensure_plan(sprint, request.user)
+        plan_row = ReadinessPlan.objects.filter(sprint=sprint).first()
         if plan_row is None:
-            return _err('The plan is made from the published result; nothing is published yet.')
+            return _err('There is no plan yet: the college has not chosen a time scale.')
         try:
             added = readiness_plan.refresh(plan_row, request.user)
         except readiness_plan.ReadinessPlanError as exc:

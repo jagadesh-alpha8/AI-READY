@@ -2,6 +2,7 @@ import { http, saveBlob } from './http';
 import { getVersioned } from './runCache';
 import type { CapabilityPage, CapabilityRecommendation, Job, PublicationHistoryItem, Published, ReportReadiness, Run } from '../types/capability';
 import type { ActionState, PlanCheckLimits, PlanComparison, PlanEvaluationJob } from '../types/workflow';
+import type { TransformationPlanResponse } from '../types/api';
 
 /** Evidence-based capability assessment runs (A1 backend). Reads are free; starting a run uses model credits. */
 const root = (sprint: string) => `/sprints/${sprint}/capability-runs`;
@@ -31,6 +32,13 @@ export const getReportReadiness = (sprint: string, run: string) =>
 export const getRunEvidence = (sprint: string, run: string, conditionId?: string) =>
   http.get<{ run_id: string; records: { condition_id: string; state: string; reason: string; citations: { source_id: string; quote: string }[] }[]; sources: { id: string; [k: string]: unknown }[]; note: string }>(
     `${root(sprint)}/${run}/evidence`, { params: conditionId ? { condition_id: conditionId } : {} });
+
+// --- the transformation plan for a completed result (written once; every duration reads the same plan) ---
+export const getTransformationPlan = (sprint: string, run: string, pace?: string) =>
+  http.get<TransformationPlanResponse>(`${root(sprint)}/${run}/transformation-plan`, { params: pace ? { pace } : {} });
+/** Writes the plan if it has not been written (one job, started once); otherwise reads it. */
+export const writeTransformationPlan = (sprint: string, run: string, pace?: string) =>
+  http.post<TransformationPlanResponse>(`${root(sprint)}/${run}/transformation-plan`, {}, { params: pace ? { pace } : {} });
 
 // --- grounded advice (recommendations) for a completed run; starting one uses model credits ---
 export const listAdvice = (sprint: string, run: string) =>

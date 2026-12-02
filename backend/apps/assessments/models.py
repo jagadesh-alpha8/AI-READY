@@ -356,6 +356,8 @@ class Initiative(models.Model):
     depends_on = models.JSONField(default=list, blank=True)
     phase = models.PositiveSmallIntegerField(null=True, blank=True)
     dated_by_pace = models.BooleanField(default=False, help_text='Its date follows the chosen pace until set by hand.')
+    # A readiness goal's aims by stage (F, A, O), as the transformation plan wrote them for its pillar.
+    aims = models.JSONField(default=dict, blank=True)
     gap = models.ForeignKey(AssessmentGap, on_delete=models.CASCADE, null=True, blank=True, related_name='initiatives')
     template = models.ForeignKey(TransformationTemplate, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
     title = models.CharField(max_length=300)
@@ -393,8 +395,19 @@ class Task(models.Model):
     due_date = models.DateField(null=True, blank=True)
     status = models.CharField(max_length=20, choices=Initiative.Status.choices, default=Initiative.Status.PLANNED)
     evidence_due = models.CharField(max_length=300, blank=True, help_text='The evidence this task should produce.')
-    # A readiness goal's evidence task: the practice whose record it puts on file.
+    # A readiness goal's task, from the transformation plan (readiness_plan.py): the practices it completes, its
+    # stage (F, A, O), how to do it, what it builds on, the office the plan suggests to lead it (owner is the person
+    # actually responsible), whether it is the pillar's recommended next step and whether the writer wrote it (else
+    # it is the practice's own plain form).
     practice_id = models.CharField(max_length=40, blank=True)
+    practice_ids = models.JSONField(default=list, blank=True)
+    stage = models.CharField(max_length=1, blank=True)
+    detail = models.TextField(blank=True)
+    builds_on = models.CharField(max_length=200, blank=True)
+    suggested_lead = models.CharField(max_length=200, blank=True)
+    lead_is_suggested = models.BooleanField(default=False)
+    recommended = models.BooleanField(default=False)
+    written = models.BooleanField(default=False)
     dated_by_pace = models.BooleanField(default=False, help_text='Its date follows the chosen pace until set by hand.')
     order = models.PositiveSmallIntegerField(default=0)
 

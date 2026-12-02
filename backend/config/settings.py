@@ -786,6 +786,10 @@ CAPABILITY_ASSESSMENT_ENABLED = os.getenv('CAPABILITY_ASSESSMENT_ENABLED', 'fals
 CAPABILITY_MAX_HTTP_CALLS = int(os.getenv('CAPABILITY_MAX_HTTP_CALLS', '72'))
 CAPABILITY_MAX_COST_USD = os.getenv('CAPABILITY_MAX_COST_USD', '2.00')
 CAPABILITY_OUTPUT_TOKENS = int(os.getenv('CAPABILITY_OUTPUT_TOKENS', '12000'))
+# The transformation plan's own spending allowance (capability/transformation_plan.py), added to a run's second-layer
+# budget each time a plan job writes, beside its call allowance (transformation_plan.MAX_CALLS): one plan of nine
+# pillars on the writing model costs well under this.
+CAPABILITY_PLAN_MAX_COST_USD = os.getenv('CAPABILITY_PLAN_MAX_COST_USD', '3')
 # Accuracy: 2 assesses every indicator packet twice and leaves any requirement the two passes disagree on unknown,
 # routed to review (never credited). Doubles assessment requests: raise CAPABILITY_MAX_HTTP_CALLS (about 90) and
 # CAPABILITY_MAX_COST_USD accordingly. Assessment cost does not grow with corpus size (packets are bounded).

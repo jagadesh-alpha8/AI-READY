@@ -523,7 +523,7 @@ class WritingModelTests(SimpleTestCase):
         self.assertEqual(model_choice.writing_model(), 'gemini-3.8-flash')
 
     def test_only_writing_jobs_are_routed_to_it(self):
-        self.assertEqual(model_choice.WRITING_JOBS, {'explain', 'next_steps', 'questions'})
+        self.assertEqual(model_choice.WRITING_JOBS, {'explain', 'next_steps', 'questions', 'plan'})
         from .models import SecondLayerJob
         judging = set(SecondLayerJob.Operation.values) - model_choice.WRITING_JOBS
         self.assertEqual(judging, {'checks', 'depth', 'rejudge'})

@@ -1,103 +1,234 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { RequireSprint } from '../components/RequireSprint';
-import { Empty, ErrorState, Loading, Notice } from '../components/ui';
+import { ErrorState, Loading, Notice, Pill } from '../components/ui';
 import { useResource } from '../hooks/useResource';
 import { pathOf } from '../navigation';
 import { getReadinessPlan, setReadinessPace } from '../services/assessments';
-import type { PaceName, ReadinessPlan, Sprint } from '../types/api';
+import { getTransformationPlan, writeTransformationPlan } from '../services/capability';
+import type { PaceName, PlanPillarView, PlanTaskView, ReadinessPlan, Sprint, TransformationPlanResponse } from '../types/api';
 import { errorMessage } from '../utils/errors';
+import { monthsLabel, PRACTICE_WORDS, practiceTone } from '../utils/readinessPlan';
 import { Icon } from './Icon';
 import { NoResult } from './NoResult';
 import { useResultView } from './useResult';
 
 /**
- * Transformation › Choose a pace for a college (23 Nov): the same foundation goals on three timescales, phase by
- * phase, with who could lead each goal and what it asks the college to show. Since 2 Dec the chosen pace dates the
- * goals in Goals and tasks (apps/assessments/readiness_plan.py); the college's coordinator and staff can change it.
+ * Transformation › Choose a pace (2 Dec 2026): three time scales as buttons; a click shows that time scale's
+ * transformation plan for every pillar (backend capability/transformation_plan.py). The plan is written once for the
+ * result, on the first click; every later click, on any time scale, reads what was written. The chosen pace dates
+ * the work in Goals and tasks (apps/assessments/readiness_plan.py).
  */
 export function PacePage() {
   return <RequireSprint>{(sprint) => <Body sprint={sprint} />}</RequireSprint>;
 }
 
-const PACE_TEXT: Record<string, string> = {
-  Immediate: 'Everything at once, for a college ready to commit staff time and budget now.',
-  Progressive: 'In steady steps, each goal building on the last. Suits most colleges.',
-  Gradual: 'One step at a time, alongside other priorities.',
-};
+const POLL_MS = 5000;
 
 function Body({ sprint }: { sprint: Sprint }) {
   const { cap, view } = useResultView(sprint.id);
+  const runId = cap.run.data?.id || '';
   const working = useResource<ReadinessPlan>(() => getReadinessPlan(sprint.id), `readiness-plan:${sprint.id}`);
+  const [selected, setSelected] = useState<PaceName | null>(null);
+  const [data, setData] = useState<TransformationPlanResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [saved, setSaved] = useState<string | null>(null);
   const chosen = working.data?.has_plan ? working.data.pace : null;
-  const canChoose = !!working.data?.has_plan && working.data.editable;
-  const choose = async (pace: PaceName) => {
+
+  const load = useCallback(async (pace: PaceName | null, write: boolean | 'retry') => {
+    if (!runId) return;
+    setError(null);
+    try {
+      const read = (await getTransformationPlan(sprint.id, runId, pace || undefined)).data;
+      // The first click on a time scale asks for the plan to be written; it is written once for every time scale.
+      // A failed plan is written again only from "Try again" (write === 'retry'), never by a click on a time scale.
+      const needs = (write && (read.status === 'not_started' || read.status === 'waiting' || read.status === 'unavailable'))
+        || (write === 'retry' && read.status === 'failed');
+      setData(needs ? (await writeTransformationPlan(sprint.id, runId, pace || undefined)).data : read);
+    } catch (e) { setError(errorMessage(e)); }
+  }, [sprint.id, runId]);
+
+  // The time scales and their projections, and the chosen pace's plan once one has been written.
+  useEffect(() => { void load(null, false); }, [load]);
+  useEffect(() => {
+    if (!selected && data?.status === 'written') setSelected(chosen || 'Progressive');
+  }, [data?.status, chosen, selected]);
+  useEffect(() => { if (selected) void load(selected, true); }, [selected, load]);
+  // While it is being written (or waits for another job of this assessment), ask again every few seconds.
+  useEffect(() => {
+    if (!selected || !data || !['writing', 'waiting'].includes(data.status)) return undefined;
+    const timer = window.setTimeout(() => void load(selected, data.status === 'waiting'), POLL_MS);
+    return () => window.clearTimeout(timer);
+  }, [data, selected, load]);
+
+  const adoptPace = async (pace: PaceName) => {
     setError(null);
     setBusy(true);
-    try { working.setData((await setReadinessPace(sprint.id, pace)).data); } catch (e) { setError(errorMessage(e)); } finally { setBusy(false); }
+    try {
+      working.setData((await setReadinessPace(sprint.id, pace, runId)).data);
+      setSaved(pace);
+    } catch (e) { setError(errorMessage(e)); } finally { setBusy(false); }
   };
-  if (cap.loading) return <Loading label="Loading the paces…" />;
-  if (cap.error) return <ErrorState error={cap.error} onRetry={() => void cap.runs.refetch()} />;
-  const plan = cap.foundation;
-  if (!view || !plan) return <NoResult cap={cap}>The paces appear once the assessment has run.</NoResult>;
-  if (!plan.goals.length) return <Empty title="Your foundations are in place">Every foundation goal is already shown in your documents. See your pathway for what the next level takes.</Empty>;
 
-  const goal = Object.fromEntries(plan.goals.map((g) => [g.id, g]));
-  const text: Record<string, string> = {};
-  for (const ind of view.result.indicators) for (const c of ind.conditions) text[c.id] = c.text;
+  if (cap.loading) return <Loading label="Loading the time scales…" />;
+  if (cap.error) return <ErrorState error={cap.error} onRetry={() => void cap.runs.refetch()} />;
+  if (!view || !runId) return <NoResult cap={cap}>The plan appears once the assessment has run.</NoResult>;
+  if (!data) return error ? <ErrorState error={error} onRetry={() => void load(selected, false)} /> : <Loading label="Loading the time scales…" />;
+
+  const plan = data.plan && selected && data.plan.pace === selected ? data.plan : null;
+  const editable = working.data?.editable ?? false;
 
   return (
     <>
       {error && <Notice tone="error" onClose={() => setError(null)}>{error}</Notice>}
-      <div className="route-grid">
-        {plan.routes.map((r) => (
-          <article className={`route ${(chosen ? r.name === chosen : r.name === 'Progressive') ? 'recommended' : ''}`} key={r.name}>
-            {chosen === r.name ? <div className="route-band">Your pace</div>
-              : !chosen && r.name === 'Progressive' && <div className="route-band">Suits most colleges</div>}
-            <div className="route-content">
-              <h3>{r.name}</h3>
-              <p>{PACE_TEXT[r.name] || ''}</p>
-              <div className="duration">{r.indicative_duration}</div>
-              <small>{plan.goals.length} goals in {r.batches.length} phase{r.batches.length === 1 ? '' : 's'}</small>
-              <ol className="ws-plain-list" style={{ marginTop: 16 }}>
-                {r.batches.map((b, i) => (
-                  <li key={i}><strong>Phase {i + 1}:</strong> {b.map((id) => goal[id]?.title || id).join('; ')}</li>
-                ))}
-              </ol>
-              {canChoose && chosen !== r.name && (
-                <button className="secondary-button" style={{ marginTop: 12 }} disabled={busy}
-                  onClick={() => void choose(r.name as PaceName)}>Use this pace</button>
+      <p className="muted" style={{ margin: '0 0 14px' }}>Choose a time scale to see its plan for every pillar. A longer time scale takes in more of the work.</p>
+      <div className="route-grid" role="tablist" aria-label="Time scale">
+        {data.durations.map((d) => {
+          const isSelected = selected === d.pace;
+          return (
+            <button key={d.pace} type="button" role="tab" aria-selected={isSelected}
+              className={`route route-button ${isSelected ? 'recommended' : ''}`} onClick={() => setSelected(d.pace)}>
+              {chosen === d.pace && <div className="route-band">Your pace</div>}
+              <div className="route-content">
+                <div className="duration">{d.label}</div>
+                <p>{d.scope}.</p>
+                <small>{d.practices} practice{d.practices === 1 ? '' : 's'} to work on</small>
+                <p className="route-projection">If completed: <strong>{d.projection.tier}</strong>, about {d.projection.score} out of 100</p>
+              </div>
+            </button>
+          );
+        })}
+      </div>
+      <p className="muted" style={{ fontSize: 13, margin: '14px 0 0' }}>
+        The projection assumes every practice in the time scale is evidenced in a new assessment. It is an estimate, not a promise; confirm staff time, budget and purchasing before you commit.
+      </p>
+
+      {selected && (
+        <>
+          <div className="spacer" />
+          <WritingStatus data={data} onRetry={() => void load(selected, 'retry')} />
+          {plan && (
+            <>
+              <div className="section-head">
+                <div>
+                  <h2>Your {plan.label} plan</h2>
+                  <p>{plan.phases.map((p) => `${monthsLabel(p.from, p.to)}: ${p.name.toLowerCase()}`).join(' · ')}</p>
+                </div>
+                {editable && (
+                  chosen === plan.pace
+                    ? <Link className="text-btn" to={pathOf('goals')}>Track this plan in Goals and tasks <Icon name="chevron" size={14} /></Link>
+                    : <button className="primary-action" disabled={busy || !plan.written}
+                        title={plan.written ? '' : 'Available once the plan has been written'}
+                        onClick={() => void adoptPace(plan.pace)}>Use this pace</button>
+                )}
+              </div>
+              {saved === plan.pace && chosen === plan.pace && (
+                <Notice tone="success" onClose={() => setSaved(null)}>
+                  Goals and tasks now follows the {plan.label} plan. Dates you set yourself are kept.
+                </Notice>
               )}
-            </div>
-          </article>
-        ))}
-      </div>
-      <p className="muted" style={{ fontSize: 13, margin: '14px 0 0' }}>The same goals at every pace; only the timing changes. The timings are indicative: confirm staff time, budget and purchasing before you commit.
-        {chosen && <> Your pace sets the due dates in <Link to={pathOf('goals')}>Goals and tasks</Link>; dates you set yourself are kept.</>}</p>
-      <div className="spacer" />
-      <div className="section-head"><div><h2>The foundation goals</h2><p>What each goal asks you to show, and who could lead it</p></div></div>
-      <div className="ws-cards">
-        {plan.goals.map((g, i) => (
-          <article className="ws-card" key={g.id}>
-            <span className="tag">Goal {i + 1}</span>
-            <h3>{g.title}</h3>
-            <span className="ws-source">Led by: {g.suggested_role.replace(/ \(suggested\)$/, '')}</span>
-            <ul className="ws-plain-list" style={{ fontSize: 13 }}>
-              {g.target_condition_ids.slice(0, 3).map((id) => <li key={id}>{text[id] || id}</li>)}
-              {g.target_condition_ids.length > 3 && <li className="muted">and {g.target_condition_ids.length - 3} more</li>}
-            </ul>
-            {g.depends_on.length > 0 && <span className="ws-source">After: {g.depends_on.map((id) => goal[id]?.title || id).join('; ')}</span>}
-          </article>
-        ))}
-      </div>
+              <div className="plan-pillars">
+                {plan.pillars.map((p) => <PillarPlan key={`${plan.pace}:${p.code}`} pillar={p}
+                  open={p.code === plan.pillars.find((x) => x.tasks.length)?.code} />)}
+              </div>
+            </>
+          )}
+        </>
+      )}
+
       <div className="spacer" />
       <div className="callout"><Icon name="route" />
-        <p>Assign these goals and track the work in Goals and tasks. Have your own plan already? Check it against these goals.</p>
+        <p>Assign the work and track it in Goals and tasks. Have your own plan already? Check it against your assessment.</p>
         <Link className="text-btn" to={pathOf('goals')}>Goals and tasks <Icon name="chevron" size={14} /></Link>
         <Link className="text-btn" to={pathOf('plancompare')}>Check your own plan <Icon name="chevron" size={14} /></Link>
       </div>
     </>
+  );
+}
+
+function WritingStatus({ data, onRetry }: { data: TransformationPlanResponse; onRetry: () => void }) {
+  if (data.status === 'writing' || data.status === 'waiting') {
+    return (
+      <Notice tone="info">
+        Writing your plan for every pillar. This takes a few minutes, and happens once: every time scale then reads the
+        same plan. You can leave this page and come back. Until then, each practice is shown in its plain form.
+      </Notice>
+    );
+  }
+  if (data.status === 'failed') {
+    return (
+      <Notice tone="error">
+        The plan could not be written{data.job?.detail ? `: ${data.job.detail}` : ''}. Each practice is shown in its plain form.{' '}
+        <button className="text-btn" onClick={onRetry}>Try again</button>
+      </Notice>
+    );
+  }
+  return null;
+}
+
+function PillarPlan({ pillar, open }: { pillar: PlanPillarView; open: boolean }) {
+  const phases: { name: string; months: [number, number]; tasks: PlanTaskView[] }[] = [];
+  for (const task of pillar.tasks) {
+    let phase = phases.find((p) => p.name === task.phase);
+    if (!phase) { phase = { name: task.phase, months: task.months, tasks: [] }; phases.push(phase); }
+    phase.tasks.push(task);
+  }
+  const practices = pillar.tasks.reduce((n, t) => n + t.practices.length, 0);
+  return (
+    <details className="plan-pillar surface" open={open}>
+      <summary>
+        <span className="plan-pillar-number">{pillar.number}</span>
+        <span className="plan-pillar-title"><strong>Pillar {pillar.number}: {pillar.name}</strong>
+          <small>{pillar.tasks.length ? `${pillar.tasks.length} task${pillar.tasks.length === 1 ? '' : 's'} · ${practices} practice${practices === 1 ? '' : 's'}` : 'Nothing to do at this time scale'}</small>
+        </span>
+      </summary>
+      <div className="plan-pillar-body">
+        {pillar.tasks.length === 0 && (
+          <p className="muted">{pillar.open === 0 ? 'Every practice in this pillar is already evidenced.'
+            : `The ${pillar.beyond} practice${pillar.beyond === 1 ? '' : 's'} still open here come${pillar.beyond === 1 ? 's' : ''} in a longer time scale.`}</p>
+        )}
+        {pillar.aims.length > 0 && (
+          <ul className="plan-aims">
+            {pillar.aims.map((a) => <li key={a.stage}><span className="muted">{a.phase}:</span> {a.text}</li>)}
+          </ul>
+        )}
+        {phases.map((phase) => (
+          <section key={phase.name} className="plan-phase">
+            <h4>{monthsLabel(phase.months[0], phase.months[1])}: {phase.name}</h4>
+            <ol className="plan-tasks">
+              {phase.tasks.map((t) => <PlanTask key={t.practice_ids.join('+')} task={t} />)}
+            </ol>
+          </section>
+        ))}
+        {pillar.tasks.length > 0 && pillar.beyond > 0 && (
+          <p className="muted" style={{ fontSize: 13 }}>{pillar.beyond} more practice{pillar.beyond === 1 ? '' : 's'} in this pillar come{pillar.beyond === 1 ? 's' : ''} in a longer time scale.</p>
+        )}
+      </div>
+    </details>
+  );
+}
+
+function PlanTask({ task }: { task: PlanTaskView }) {
+  return (
+    <li className="plan-task">
+      <div className="plan-task-head">
+        <strong>{task.action}</strong>
+        {task.recommended && <Pill tone="good" label="Recommended next step" />}
+      </div>
+      {task.how && <p>{task.how}</p>}
+      <p className="plan-task-meta">
+        {task.builds_on && <>Builds on {task.builds_on}. </>}
+        Led by {task.owner.name}{task.owner.suggested ? ' (suggested)' : ''}.
+      </p>
+      <ul className="plan-practices">
+        {task.practices.map((p) => (
+          <li key={p.id}>
+            <span><b>{p.label}</b> <span className="muted">Complete when {p.done_when}</span></span>
+            <Pill tone={practiceTone(p.status)} label={PRACTICE_WORDS[p.status]} />
+          </li>
+        ))}
+      </ul>
+    </li>
   );
 }

@@ -83,8 +83,8 @@ export const updateTask = (id: string, body: { title?: string; owner?: string; s
 /** Made on first opening once a result is published; `has_plan: false` with the reason before then. */
 export const getReadinessPlan = (sprintId: string) => http.get<ReadinessPlan>(`${base}/sprints/${sprintId}/readiness-plan`);
 /** Staff and the college's coordinator: goals still dated by the pace move; dates set by hand stay. */
-export const setReadinessPace = (sprintId: string, pace: PaceName) =>
-  http.patch<ReadinessPlan>(`${base}/sprints/${sprintId}/readiness-plan`, { pace });
+export const setReadinessPace = (sprintId: string, pace: PaceName, runId?: string) =>
+  http.patch<ReadinessPlan>(`${base}/sprints/${sprintId}/readiness-plan`, runId ? { pace, run_id: runId } : { pace });
 /** Staff: add what the newest published result asks for and the plan lacks. */
 export const refreshReadinessPlan = (sprintId: string) =>
   http.post<ReadinessPlan>(`${base}/sprints/${sprintId}/readiness-plan/refresh`);

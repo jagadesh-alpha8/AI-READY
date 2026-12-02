@@ -1,28 +1,28 @@
 """A college's working plan from its published AI readiness result: goals, tasks, owners, dates and progress.
 
-Why it exists (2 Dec 2026). Goals & Tasks was fed only by the benchmark assessment (plan.py), a separate staff-run
-cycle that no college on live had been through, so the screen was empty while the readiness pathway showed six
-foundation goals with no way to act on them. This plan joins the two.
+Why it exists. Goals & Tasks was fed only by the benchmark assessment (plan.py), a separate staff-run cycle that no
+college on live had been through (PR #144, 2 Dec 2026). Since 2 Dec (Siddharth) it is made from the transformation
+plan written for the published result (scoring/capability/transformation_plan.py), not from the six foundation-goal
+templates: every pillar, every practice not yet evidenced in full.
 
 How it is made
-- From the sprint's published result (capability/publication.py), never an unpublished run: the college sees the
-  same result the plan is built on.
-- Its goals are that result's foundation goals (capability/foundation_plan.py), the goals the "Choose a pace" screen
-  shows. The transformation plan itself is unchanged (decided 26 Nov).
-- Made automatically the first time anyone opens it once a result is published: nothing waits on staff (27 Nov).
-- Each goal gets: its foundation steps as tasks, then one task per practice it asks the college to show ("Put on
-  file: ...", with the practice's "Complete when" line as the evidence that task should produce).
-- The suggested lead is the role the plan proposes; the owner is the person actually responsible and starts empty.
-- Dates follow the chosen pace (Progressive unless changed): a goal is due at the end of its phase, counted from the
-  day the plan was made. A date set by hand stays when the pace changes.
+- From the sprint's published result (capability/publication.py), never an unpublished run, once its transformation
+  plan has been written (the first click on a duration on "Choose a pace" writes it). Before that there is no plan.
+- Made when the college (or staff) chooses a time scale on "Choose a pace" ("Use this pace"), never on opening a
+  screen: the time scale is the college's choice (audit, 2 Dec 2026). Nothing waits on staff (27 Nov).
+- One goal per pillar with practices not yet evidenced (goal_key = the pillar's code), in the pillars' fixed order.
+  Its tasks are the plan's tasks for that pillar, every stage: the recommended next step first, word for word.
+- The suggested lead of a task is the office the plan names (or a role marked suggested); the owner is the person
+  actually responsible and starts empty.
+- Dates follow the chosen pace (transformation_plan.PACES): a task is due at the end of its stage's window, counted
+  from the day the plan was made; a task whose stage lies beyond the pace has no date ("Later"). A date set by hand
+  stays when the pace changes.
 
 How progress is measured
 - Work progress: goal and task statuses (Planned, Active, Blocked, Complete), set by the college or staff.
-- Evidence progress: a practice counts as shown only when the sprint's newest published result credits it in full.
-  Completing tasks never changes the score or marks a practice shown; a new assessment that reads the records does.
+- Evidence progress: a practice counts as evidenced only when the sprint's newest published result credits it in
+  full. Completing tasks never changes the score; a new assessment that reads the records does.
 """
-import math
-import re
 from datetime import date
 
 from django.db import IntegrityError, transaction
@@ -49,7 +49,7 @@ def is_staff(user):
     return user.role in User.CROSS_INSTITUTION_ROLES
 
 
-# ------------------------------------------------------------------ the published result and its goals
+# ------------------------------------------------------------------ the published result and its written plan
 
 def _published(sprint_id):
     """(run id, stage, published at) of the sprint's published result, or None."""
@@ -59,6 +59,13 @@ def _published(sprint_id):
         return None
     stage, _ = publication._stage_of(row.run_id)
     return str(row.run_id), stage, row.created_at
+
+
+def _written(run_id):
+    """The transformation plan written for this result (its payload), or None."""
+    from apps.scoring.capability.transformation_plan import stored
+    _, payload = stored(run_id)
+    return payload
 
 
 def _assessment(run_id):
@@ -73,22 +80,8 @@ def _assessment(run_id):
     return rubric, view.assessment['records'], view.assessment['result']
 
 
-def _foundation(run_id):
-    from apps.scoring.capability.foundation_plan import build_foundation_plan
-    found = _assessment(run_id)
-    if found is None:
-        return None, None
-    rubric, records, result = found
-    return build_foundation_plan(rubric, records, result), rubric
-
-
 def _conditions(rubric):
     return {c['id']: c for i in rubric['indicators'] for c in i['conditions']}
-
-
-def _lower_first(text):
-    text = (text or '').strip()
-    return text[0].lower() + text[1:] if text and not text[:2].isupper() else text
 
 
 def _practice(condition):
@@ -97,10 +90,6 @@ def _practice(condition):
     from apps.scoring.capability.presentation import practice_label
     label, looked_for = practice_label(condition['id'], condition.get('text', ''))
     return {'label': label, 'looked_for': looked_for, 'done_when': done_when(condition)}
-
-
-def _role(text):
-    return re.sub(r'\s*\(suggested\)$', '', text or '').strip()
 
 
 # ------------------------------------------------------------------ dates
@@ -112,51 +101,51 @@ def _add_months(d, months):
     return date(year, month, min(d.day, days[month - 1]))
 
 
-def _upper_months(pace):
-    from apps.scoring.capability.foundation_plan import ORDERS
-    duration = next(d for n, d, _ in ORDERS if n == pace)
-    return int(re.findall(r'\d+', duration)[-1])
+def stage_dates(pace, starts_on):
+    """{stage: (phase number from 1, due date)} for the pace's stages: a task is due at the end of its stage's window
+    (transformation_plan.PACES: Progressive, foundations by month 4, putting them into practice by month 12)."""
+    from apps.scoring.capability.transformation_plan import pace as pace_row
+    _, _, _, phases = pace_row(pace)
+    return {stage: (n, _add_months(starts_on, last)) for n, (stage, _, last) in enumerate(phases, 1)}
 
 
-def phase_dates(pace, keys, starts_on):
-    """{goal key: (phase number from 1, due date)} for the goals in `keys`: a goal is due at the end of its phase,
-    the pace's longest duration shared evenly across its phases (Progressive, five phases over 12 months: months
-    3, 5, 8, 10 and 12)."""
-    from apps.scoring.capability.foundation_plan import pace_batches
-    batches = pace_batches(pace, set(keys))
-    upper = _upper_months(pace)
-    out = {}
-    for i, batch in enumerate(batches):
-        due = _add_months(starts_on, math.ceil(upper * (i + 1) / len(batches)))
-        for key in batch:
-            out[key] = (i + 1, due)
-    return out
+def _goal_date(tasks):
+    dates = [t.due_date for t in tasks if t.due_date]
+    return max(dates) if dates else None
 
 
 # ------------------------------------------------------------------ making the plan
 
-def _goal_tasks(goal, conditions):
-    """(title, evidence due, practice id) for each task of a foundation goal: its steps, then one per practice."""
-    tasks = [(step, '', '') for step in goal.get('improvement_steps') or []]
-    for cid in goal['target_condition_ids']:
-        words = _practice(conditions[cid])
-        tasks.append((f"Put on file: {_lower_first(words['label'])}",
-                      f"Complete when {words['done_when']}"[:300], cid))
-    return tasks
+def _evidence_line(practice_ids, conditions):
+    lines = [_practice(conditions[c])['done_when'] for c in practice_ids if c in conditions]
+    return ('Complete when ' + '; and '.join(line.rstrip('.') for line in lines) + '.')[:300] if lines else ''
 
 
-def _add_goal(plan, goal, conditions, dates):
-    phase, due = dates.get(goal['id'], (None, None))
-    lines = [_practice(conditions[cid])['done_when'] for cid in goal['target_condition_ids']]
-    ini = Initiative.objects.create(
-        readiness_plan=plan, goal_key=goal['id'], title=goal['title'][:300],
-        expected_evidence='; '.join(lines)[:2000], practice_ids=list(goal['target_condition_ids']),
-        suggested_lead=_role(goal.get('suggested_role'))[:200], depends_on=list(goal.get('depends_on') or []),
-        phase=phase, target_date=due, dated_by_pace=due is not None)
-    for order, (title, evidence, cid) in enumerate(_goal_tasks(goal, conditions)):
-        Task.objects.create(initiative=ini, title=title[:300], evidence_due=evidence, practice_id=cid, order=order,
-                            due_date=due, dated_by_pace=due is not None)
-    return ini
+def _add_task(goal, task, conditions, dates, order):
+    stage = task['stage']
+    _, due = dates.get(stage, (None, None))
+    owner = task.get('owner') or {}
+    return Task.objects.create(
+        initiative=goal, title=(task.get('action') or '')[:300], detail=task.get('how') or '',
+        builds_on=(task.get('builds_on') or '')[:200], suggested_lead=(owner.get('name') or '')[:200],
+        lead_is_suggested=bool(owner.get('suggested')), recommended=bool(task.get('recommended')),
+        written=bool(task.get('written')), stage=stage, practice_ids=list(task['practice_ids']),
+        practice_id=task['practice_ids'][0] if task['practice_ids'] else '',
+        evidence_due=_evidence_line(task['practice_ids'], conditions), order=order, due_date=due,
+        dated_by_pace=True)
+
+
+def _add_goal(plan, pillar_code, written, conditions, dates):
+    from apps.scoring.capability import glossary
+    number, name = glossary.pillar_numbers().get(pillar_code), glossary.pillars().get(pillar_code, pillar_code)
+    practice_ids = [c for t in written['tasks'] for c in t['practice_ids']]
+    goal = Initiative.objects.create(
+        readiness_plan=plan, goal_key=pillar_code, title=f'Pillar {number}: {name}'[:300],
+        aims=written.get('aims') or {}, practice_ids=practice_ids, phase=number, dated_by_pace=True)
+    tasks = [_add_task(goal, t, conditions, dates, n) for n, t in enumerate(written['tasks'])]
+    goal.target_date = _goal_date(tasks)
+    goal.save(update_fields=['target_date'])
+    return goal
 
 
 def _audit(user, action, obj, after=None):
@@ -165,9 +154,9 @@ def _audit(user, action, obj, after=None):
                                     object_type=type(obj).__name__, object_id=str(obj.pk), after=after)
 
 
-def ensure_plan(sprint, user=None):
-    """The sprint's plan, made from its published result the first time it is asked for. None when nothing is
-    published yet (or the published result cannot be read)."""
+def ensure_plan(sprint, user=None, pace=None):
+    """The sprint's plan, made from its published result's written transformation plan the first time it is asked
+    for (with `pace`, else Progressive). None when nothing is published or the plan has not been written yet."""
     existing = ReadinessPlan.objects.filter(sprint=sprint).first()
     if existing is not None:
         return existing
@@ -175,27 +164,32 @@ def ensure_plan(sprint, user=None):
     if published is None:
         return None
     run_id = published[0]
-    foundation, rubric = _foundation(run_id)
-    if foundation is None:
+    written = _written(run_id)
+    found = _assessment(run_id) if written else None
+    if found is None:
         return None
-    conditions = _conditions(rubric)
+    conditions = _conditions(found[0])
     starts_on = timezone.localdate()
+    pace = pace if pace in PACES else ReadinessPlan.Pace.PROGRESSIVE
     try:
         with transaction.atomic():
-            plan = ReadinessPlan.objects.create(sprint=sprint, source_run_id=run_id, starts_on=starts_on,
-                                                created_by=None)
-            dates = phase_dates(plan.pace, [g['id'] for g in foundation['goals']], starts_on)
-            for goal in foundation['goals']:
-                _add_goal(plan, goal, conditions, dates)
-            _audit(user, 'readiness_plan.created', plan,
-                   after={'run': run_id, 'goals': len(foundation['goals']), 'pace': plan.pace})
+            plan = ReadinessPlan.objects.create(sprint=sprint, source_run_id=run_id, starts_on=starts_on, pace=pace,
+                                                created_by=user if user and user.is_authenticated else None)
+            dates = stage_dates(pace, starts_on)
+            goals = 0
+            for code, pillar in (written.get('pillars') or {}).items():
+                if pillar.get('tasks'):
+                    _add_goal(plan, code, pillar, conditions, dates)
+                    goals += 1
+            _audit(user, 'readiness_plan.created', plan, after={'run': run_id, 'goals': goals, 'pace': pace})
     except IntegrityError:   # two people opened it at once: the other request made it
         return ReadinessPlan.objects.get(sprint=sprint)
     return plan
 
 
 def set_pace(plan, user, pace):
-    """Choose a pace: goals and tasks still dated by the pace move to the new phase dates; hand-set dates stay."""
+    """Choose a pace: tasks still dated by the pace move to their stage's new date (none beyond the pace); dates set
+    by hand stay. A goal still dated by the pace is due with its last dated task."""
     if pace not in PACES:
         raise ReadinessPlanError(f'pace must be one of {PACES}.')
     if pace == plan.pace:
@@ -204,62 +198,78 @@ def set_pace(plan, user, pace):
         before = plan.pace
         plan.pace = pace
         plan.save(update_fields=['pace', 'updated_at'])
-        goals = list(plan.goals.all())
-        dates = phase_dates(pace, [g.goal_key for g in goals if g.goal_key], plan.starts_on)
-        for goal in goals:
-            if goal.goal_key not in dates:
-                continue
-            phase, due = dates[goal.goal_key]
-            goal.phase = phase
-            fields = ['phase']
+        dates = stage_dates(pace, plan.starts_on)
+        for goal in plan.goals.prefetch_related('tasks'):
+            tasks = list(goal.tasks.all())
+            for task in tasks:
+                if task.dated_by_pace:
+                    task.due_date = dates.get(task.stage, (None, None))[1]
+                    task.save(update_fields=['due_date'])
             if goal.dated_by_pace:
-                goal.target_date = due
-                fields.append('target_date')
-            goal.save(update_fields=fields)
-            goal.tasks.filter(dated_by_pace=True).update(due_date=due)
+                goal.target_date = _goal_date(tasks)
+                goal.save(update_fields=['target_date'])
         _audit(user, 'readiness_plan.pace', plan, after={'from': before, 'to': pace})
     return plan
 
 
 def refresh(plan, user):
-    """Staff: add what the newest published result asks for and the plan lacks (a goal, or a practice in a goal),
-    without touching anything already in the plan. Returns what was added."""
+    """Staff: add what the newest published result's written plan has and this plan lacks (a pillar, or a task for a
+    practice no task here covers), without touching anything already in the plan. Returns what was added."""
     published = _published(plan.sprint_id)
     if published is None:
         raise ReadinessPlanError('Nothing is published for this assessment.')
-    foundation, rubric = _foundation(published[0])
-    if foundation is None:
+    written = _written(published[0])
+    if written is None:
+        raise ReadinessPlanError('The plan for the newest result has not been written yet: open a duration on '
+                                 '"Choose a pace" first.')
+    found = _assessment(published[0])
+    if found is None:
         raise ReadinessPlanError('The published result cannot be read.')
-    conditions = _conditions(rubric)
-    added = {'goals': 0, 'practices': 0}
+    conditions = _conditions(found[0])
+    added = {'goals': 0, 'tasks': 0}
     with transaction.atomic():
-        have = {g.goal_key: g for g in plan.goals.all() if g.goal_key}
-        keys = list(have) + [g['id'] for g in foundation['goals'] if g['id'] not in have]
-        dates = phase_dates(plan.pace, keys, plan.starts_on)
-        for goal in foundation['goals']:
-            ini = have.get(goal['id'])
-            if ini is None:
-                _add_goal(plan, goal, conditions, dates)
+        have = {g.goal_key: g for g in plan.goals.prefetch_related('tasks') if g.goal_key}
+        dates = stage_dates(plan.pace, plan.starts_on)
+        for code, pillar in (written.get('pillars') or {}).items():
+            if not pillar.get('tasks'):
+                continue
+            goal = have.get(code)
+            if goal is None:
+                _add_goal(plan, code, pillar, conditions, dates)
                 added['goals'] += 1
                 continue
-            new = [cid for cid in goal['target_condition_ids'] if cid not in ini.practice_ids]
-            if not new:
-                continue
-            ini.practice_ids = ini.practice_ids + new
-            ini.save(update_fields=['practice_ids'])
-            order = ini.tasks.count()
-            for cid in new:
-                words = _practice(conditions[cid])
-                Task.objects.create(initiative=ini, title=f"Put on file: {_lower_first(words['label'])}"[:300],
-                                    evidence_due=f"Complete when {words['done_when']}"[:300], practice_id=cid,
-                                    order=order, due_date=ini.target_date, dated_by_pace=ini.dated_by_pace)
-                order += 1
-            added['practices'] += len(new)
+            covered = {c for t in goal.tasks.all() for c in (t.practice_ids or [t.practice_id]) if c}
+            order = goal.tasks.count()
+            new_ids = []
+            for task in pillar['tasks']:
+                if set(task['practice_ids']) - covered:
+                    _add_task(goal, task, conditions, dates, order)
+                    order += 1
+                    added['tasks'] += 1
+                    new_ids += [c for c in task['practice_ids'] if c not in covered and c not in new_ids]
+            if new_ids:
+                goal.practice_ids = list(goal.practice_ids) + [c for c in new_ids if c not in goal.practice_ids]
+                fields = ['practice_ids']
+                if goal.dated_by_pace:
+                    goal.target_date = _goal_date(list(goal.tasks.all()))
+                    fields.append('target_date')
+                goal.save(update_fields=fields)
         _audit(user, 'readiness_plan.refreshed', plan, after={'run': published[0], **added})
     return added
 
 
 # ------------------------------------------------------------------ what the screen reads
+
+def _spell_tasks(aims, tasks):
+    """Abbreviations spelled out where first used in a pillar's goal, as on the plan page (spell_out_pillar)."""
+    from apps.scoring.capability.transformation_plan import spell_out_pillar
+    shaped = [{'action': t['title'], 'how': t['detail'], 'builds_on': t['builds_on'],
+               'owner': {'name': t['suggested_lead']}} for t in tasks]
+    spell_out_pillar(aims, shaped)
+    for t, out in zip(tasks, shaped):
+        t['title'], t['detail'], t['builds_on'] = out['action'], out['how'], out['builds_on']
+        t['suggested_lead'] = out['owner']['name']
+
 
 def _credits(found):
     """{practice id: credit} from an _assessment() tuple, or None when the run could not be read."""
@@ -275,23 +285,36 @@ def _status(credit):
     return 'shown' if credit >= 1 else 'partly' if credit > 0 else 'not_shown'
 
 
-def _task(t, today):
-    return {'id': str(t.id), 'title': t.title, 'owner': t.owner, 'due_date': t.due_date, 'status': t.status,
+def _task(t, today, in_pace):
+    from apps.scoring.capability.transformation_plan import PHASE_NAMES
+    return {'id': str(t.id), 'title': t.title, 'detail': t.detail, 'builds_on': t.builds_on,
+            'suggested_lead': t.suggested_lead, 'lead_is_suggested': t.lead_is_suggested,
+            'recommended': t.recommended, 'written': t.written, 'stage': t.stage or None,
+            'phase': PHASE_NAMES.get(t.stage) if t.stage else None,
+            'later': bool(t.stage) and t.stage not in in_pace and t.due_date is None,
+            'owner': t.owner, 'due_date': t.due_date, 'status': t.status,
             'status_label': STATUS_LABELS.get(t.status, t.status), 'evidence_due': t.evidence_due,
-            'practice_id': t.practice_id or None, 'dated_by_pace': t.dated_by_pace,
+            'practice_ids': list(t.practice_ids or ([t.practice_id] if t.practice_id else [])),
+            'dated_by_pace': t.dated_by_pace,
             'overdue': t.status != Initiative.Status.COMPLETE and t.due_date is not None and t.due_date < today}
 
 
 def payload(sprint, user):
-    """Everything the Goals and tasks screen shows, or {'has_plan': False, ...} with the reason."""
-    from apps.scoring.capability.foundation_plan import ORDERS
+    """Everything the Goals and tasks screen shows, or {'has_plan': False, ...} with the reason. Reading never makes
+    the plan: choosing a time scale does (ensure_plan, from PATCH)."""
+    from apps.scoring.capability.transformation_plan import PACES as PLAN_PACES, PHASE_NAMES
     published = _published(sprint.pk)
-    plan = ensure_plan(sprint, user)
+    plan = ReadinessPlan.objects.filter(sprint=sprint).first()
     base = {'sprint': str(sprint.pk), 'editable': can_edit(user), 'staff': is_staff(user),
-            'paces': [{'name': n, 'duration': d} for n, d, _ in ORDERS]}
+            'paces': [{'name': n, 'duration': label, 'phases': [{'stage': s, 'name': PHASE_NAMES[s], 'from': a, 'to': b}
+                                                                 for s, a, b in phases]}
+                      for n, label, _, phases in PLAN_PACES]}
     if plan is None:
-        reason = 'not_published' if published is None else 'unreadable'
-        return {**base, 'has_plan': False, 'reason': reason}
+        reason = ('not_published' if published is None else
+                  'not_written' if _written(published[0]) is None else
+                  'not_chosen' if _assessment(published[0]) is not None else 'unreadable')
+        return {**base, 'has_plan': False, 'reason': reason,
+                'published_run_id': published[0] if published else None}
 
     from apps.scoring.capability import publication
     source_stage, _ = publication._stage_of(plan.source_run_id)
@@ -308,28 +331,38 @@ def payload(sprint, user):
     start_credits = _credits(source) or {}
     conditions = _conditions(source[0]) if source else {}
     today = timezone.localdate()
+    in_pace = set(stage_dates(plan.pace, plan.starts_on))
 
-    goals = list(plan.goals.prefetch_related('tasks').order_by('phase', 'target_date', 'title'))
-    titles = {g.goal_key: g.title for g in goals}
+    goals = list(plan.goals.prefetch_related('tasks').order_by('phase', 'goal_key'))
     rows = []
-    for number, g in enumerate(goals, 1):
+    for g in goals:
         practices = []
         for cid in g.practice_ids:
             words = _practice(conditions[cid]) if cid in conditions else {'label': cid, 'looked_for': '', 'done_when': ''}
             practices.append({'id': cid, **words,
                               'status': _status(credits.get(cid) if credits is not None else None),
                               'status_at_start': _status(start_credits.get(cid))})
-        tasks = [_task(t, today) for t in g.tasks.all()]
+        tasks = []
+        for t in g.tasks.all():
+            row = _task(t, today, in_pace)
+            # What completes it, read now from the practices (never the stored line, cut at 300 characters).
+            row['completes'] = [{'id': c, 'label': _practice(conditions[c])['label'],
+                                 'done_when': _practice(conditions[c])['done_when']}
+                                for c in row['practice_ids'] if c in conditions]
+            tasks.append(row)
+        # The aims of the chosen time scale's stages only, as on the plan page.
+        aims = [{'stage': s, 'phase': PHASE_NAMES[s], 'text': (g.aims or {}).get(s)}
+                for s in ('F', 'A', 'O') if (g.aims or {}).get(s) and s in in_pace]
+        _spell_tasks(aims, tasks)
         rows.append({
-            'id': str(g.id), 'number': number, 'goal_key': g.goal_key, 'title': g.title,
-            'suggested_lead': g.suggested_lead, 'owner': g.owner, 'status': g.status,
-            'status_label': STATUS_LABELS.get(g.status, g.status), 'target_date': g.target_date, 'phase': g.phase,
-            'dated_by_pace': g.dated_by_pace, 'depends_on': [titles[k] for k in g.depends_on if k in titles],
-            'expected_evidence': g.expected_evidence, 'practices': practices,
-            'practices_shown': sum(p['status'] == 'shown' for p in practices),
+            'id': str(g.id), 'number': g.phase, 'goal_key': g.goal_key, 'title': g.title,
+            'aims': aims,
+            'owner': g.owner, 'status': g.status, 'status_label': STATUS_LABELS.get(g.status, g.status),
+            'target_date': g.target_date, 'dated_by_pace': g.dated_by_pace,
+            'practices': practices, 'practices_shown': sum(p['status'] == 'shown' for p in practices),
             'overdue': g.status != Initiative.Status.COMPLETE and g.target_date is not None and g.target_date < today,
             'tasks': tasks})
-    all_tasks = [t for r in rows for t in r['tasks']]
+    now = [t for r in rows for t in r['tasks'] if not t['later']]
     all_practices = [p for r in rows for p in r['practices']]
     return {**base, 'has_plan': True, 'id': str(plan.id), 'pace': plan.pace, 'starts_on': plan.starts_on,
             'made_automatically': plan.created_by_id is None,
@@ -339,8 +372,9 @@ def payload(sprint, user):
             'newer_result': bool(measured) and measured != str(plan.source_run_id),
             'goals': rows,
             'summary': {'goals': len(rows), 'goals_open': sum(r['status'] != Initiative.Status.COMPLETE for r in rows),
-                        'tasks': len(all_tasks), 'tasks_done': sum(t['status'] == Initiative.Status.COMPLETE for t in all_tasks),
-                        'tasks_overdue': sum(t['overdue'] for t in all_tasks),
+                        'tasks': len(now), 'tasks_done': sum(t['status'] == Initiative.Status.COMPLETE for t in now),
+                        'tasks_overdue': sum(t['overdue'] for t in now),
+                        'tasks_later': sum(1 for r in rows for t in r['tasks'] if t['later']),
                         'practices': len(all_practices),
                         'practices_shown': sum(p['status'] == 'shown' for p in all_practices),
                         'practices_partly': sum(p['status'] == 'partly' for p in all_practices)}}
