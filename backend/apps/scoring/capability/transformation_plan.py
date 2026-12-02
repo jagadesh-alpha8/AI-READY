@@ -72,6 +72,11 @@ SCOPE = {'Immediate': 'The foundations in every pillar',
          'Gradual': 'The foundations, putting them into practice, then measuring results'}
 MAX_PER_TASK = 3          # practices one task may complete
 KINDS = ('check_first', 'extend', 'start')
+# Request sizes (2 Dec 2026, run 4 on live: one pillar's reply ran past the 16,000-token allowance, which includes the
+# model's thinking, and the whole command stopped). A pillar with more practices than this is written phase by phase;
+# a truncated reply is split again (a phase in halves). Steps are asked for a few tasks at a time, halved on truncation.
+WHOLE_PILLAR = 12
+STEPS_PER_REQUEST = 8
 # What the judge found for a practice not evidenced, from its record's parts (run 4: 58 of 116 nothing, 39 something
 # related, 19 digital or general work): the per-practice signal for checking first (Harsha, 2 Dec).
 FOUND_WORDS = {'nothing': 'nothing', 'related': 'something related', 'digital_only': 'digital work, not yet AI'}
@@ -88,7 +93,7 @@ AIM_WORDS = 30
 BUILDS_ON_WORDS = 15
 TOPIC_CHARS = 5000        # passages per topic of a pillar (starting value)
 PILLAR_CHARS = 18000      # passages per pillar together (starting value)
-MAX_CALLS = 54            # nine pillars, tasks then implementation steps, three attempts each
+MAX_CALLS = 90            # nine pillars: tasks (by phase for big pillars) and steps in batches, retries included
 STEP_WORDS = 30
 MIN_STEPS, MAX_STEPS = 2, 6
 SIMILAR = 0.8             # word overlap at which two tasks' texts count as the same advice (starting value)
@@ -737,20 +742,46 @@ def needs_spending(steps):
 
 
 def write_steps(base, tasks, practices, model, take_call, skip_error=None, word='institution'):
-    """Attach 'steps' to every task (an empty list where none passed). Up to three requests: the second and third
-    ask again only for the tasks still without steps, showing the steps already written so none is repeated.
+    """Attach 'steps' to every task (an empty list where none passed). Asked a few tasks at a time
+    (STEPS_PER_REQUEST), each batch up to three requests: the second and third ask again only for the tasks still
+    without steps, showing the steps already written so none is repeated. A truncated reply halves the batch.
     Returns (calls, problems)."""
     given = steps_given(base, tasks, practices)
     ids = [t['id'] for t in given['tasks']]
     fixed = {t['id']: t['first_step'] for t in given['tasks'] if t.get('first_step')}
-    accepted, problems, calls = {}, [], 0   # accepted: {task id: {'steps', 'first_submit'}}
+    accepted, problems, state = {}, [], {'calls': 0}   # accepted: {task id: {'steps', 'first_submit'}}
+    batches = [ids[i:i + STEPS_PER_REQUEST] for i in range(0, len(ids), STEPS_PER_REQUEST)]
+    while batches:
+        batch = batches.pop(0)
+        outcome = _ask_steps(given, batch, fixed, accepted, model, take_call, skip_error, word, state)
+        if outcome == 'truncated' and len(batch) > 1:
+            half = (len(batch) + 1) // 2
+            batches[:0] = [batch[:half], batch[half:]]
+        elif outcome == 'truncated':
+            problems.append(f'{batch[0]}: steps request failed: truncated')
+        else:
+            problems += outcome
+            if outcome and outcome[0] == 'no call left':
+                break
+    for t, row in zip(tasks, given['tasks']):
+        got = accepted.get(row['id']) or {'steps': [], 'first_submit': ''}
+        # A pinned step keeps its first step even when the rest failed: it is the reports' own, already checked.
+        first = [{'step': row['first_step'], 'submit': got['first_submit']}] if row.get('first_step') else []
+        t['steps'] = first + got['steps']
+        t['spending'] = needs_spending(t['steps'])
+    return state['calls'], problems
+
+
+def _ask_steps(given, batch, fixed, accepted, model, take_call, skip_error, word, state):
+    """Steps for one batch of tasks, up to three requests; fills `accepted`. Returns the problems left, or
+    'truncated' when the first reply ran past the allowance."""
+    problems = []
     for attempt in range(3):
-        asked = [i for i in ids if i not in accepted]
+        asked = [i for i in batch if i not in accepted]
         if not asked:
             break
         if not take_call():
-            problems = problems or ['no call left']
-            break
+            return ['no call left']
         request = {**given, 'tasks': [t for t in given['tasks'] if t['id'] in asked],
                    'steps_already_written': [{'task': next(t['action'] for t in given['tasks'] if t['id'] == i),
                                               'steps': ([fixed[i]] if i in fixed else [])
@@ -759,27 +790,22 @@ def write_steps(base, tasks, practices, model, take_call, skip_error=None, word=
         if attempt and problems:
             request['your_previous_answer_had_these_problems'] = problems[:30]
             request['instruction'] = 'Write the steps again for the tasks listed, fixing every problem.'
-        calls += 1
+        state['calls'] += 1
         try:
             response = model(steps_prompt(word), json.dumps(request, ensure_ascii=False), STEPS_SCHEMA,
                              'transformation_steps')
         except Exception as exc:
+            if _truncated(exc):
+                return 'truncated' if attempt == 0 else problems
             if skip_error is None or not skip_error(exc):
                 raise
-            problems = [f'steps request failed: {type(exc).__name__}']
-            break
+            return [f'steps request failed: {type(exc).__name__}']
         passed, problems = validate_steps(given, response, asked,
                                           {i: [s['step'] for s in a['steps']] for i, a in accepted.items()})
         accepted.update(passed)
         if not problems:
             break
-    for t, row in zip(tasks, given['tasks']):
-        got = accepted.get(row['id']) or {'steps': [], 'first_submit': ''}
-        # A pinned step keeps its first step even when the rest failed: it is the reports' own, already checked.
-        first = [{'step': row['first_step'], 'submit': got['first_submit']}] if row.get('first_step') else []
-        t['steps'] = first + got['steps']
-        t['spending'] = needs_spending(t['steps'])
-    return calls, problems
+    return problems
 
 
 def fallback_task(practice, generic_owner):
@@ -831,37 +857,11 @@ def write_pillar(pillar, target, model, take_call, skip_error=None):
         college = given.get('college') or {}
         word = institution_word({'institution_type': college.get('type') or '', 'name': college.get('name') or ''})
     if to_write and model is not None:
-        content, response, best = json.dumps(given, ensure_ascii=False), None, None
-        phases = [ph['phase'] for ph in given['phases']]
-        practice_ids = [r['id'] for ph in given['phases'] for r in ph['practices']]
-        for attempt in range(3):
-            if not take_call():
-                problems = problems or ['no call left']
-                break
-            if attempt and problems:
-                content = json.dumps({**given, 'your_previous_answer': response if attempt == 2 else None,
-                                      'your_previous_answer_had_these_problems': problems[:30],
-                                      'instruction': 'Write the whole answer again, fixing every problem.'
-                                      if attempt == 1 else
-                                      'Change only what these problems name; keep everything else as it was.'},
-                                     ensure_ascii=False)
-            result['calls'] += 1
-            try:
-                response = model(prompt(word), content, schema(practice_ids, [p['id'] for p in given['passages']],
-                                                               phases), 'transformation_plan')
-            except Exception as exc:
-                if skip_error is None or not skip_error(exc):
-                    raise
-                problems = [f'request failed: {type(exc).__name__}']
-                break
-            aims, tasks, problems = validate(given, back, response)
-            # Keep the attempt that passed the most (fail small): its passing tasks and aims stay.
-            if best is None or len(tasks) + len(aims) >= len(best[1]) + len(best[0]):
-                best = (aims, tasks)
-            if not problems:
-                break
-        if best is not None:
-            result['aims'], written = best
+        state = {'calls': 0}
+        aims, written, problems = _write_tasks(given, back, model, take_call, skip_error, word, state,
+                                               whole=len(to_write) <= WHOLE_PILLAR)
+        result['calls'] += state['calls']
+        result['aims'] = aims
     result['problems'] = problems if model is not None else []
     done = {cid for t in written for cid in t['practice_ids']}
     result['tasks'] += written
@@ -882,6 +882,83 @@ def write_pillar(pillar, target, model, take_call, skip_error=None):
             task.setdefault('steps', [])
             task.setdefault('spending', False)
     return result
+
+
+def _truncated(exc):
+    from apps.extraction.exceptions import AIOutputTruncated
+    return isinstance(exc, AIOutputTruncated)
+
+
+def _part(given, phases):
+    """The packet for some of a pillar's practices: [(phase name, [practice rows])]."""
+    return {**given, 'phases': [{**ph, 'practices': rows} for ph, rows in phases]}
+
+
+def _write_tasks(given, back, model, take_call, skip_error, word, state, whole=True):
+    """(aims, tasks, problems) for a pillar packet. whole: one request for the packet; otherwise, or when a reply is
+    truncated, one per phase, and a phase that still truncates in halves (its aim from the first half that writes
+    one). Every passing task and aim is kept (fail small)."""
+    if whole:
+        outcome = _ask_tasks(given, back, model, take_call, skip_error, word, state)
+        if outcome != 'truncated':
+            return outcome
+    phases = [ph for ph in given['phases'] if ph['practices']]
+    if len(phases) > 1:
+        pieces = [_part(given, [(ph, ph['practices'])]) for ph in phases]
+    elif phases and len(phases[0]['practices']) > 1:
+        rows = phases[0]['practices']
+        half = (len(rows) + 1) // 2
+        pieces = [_part(given, [(phases[0], rows[:half])]), _part(given, [(phases[0], rows[half:])])]
+    else:   # one practice that still does not fit: its plain task
+        return {}, [], ['request failed: truncated']
+    aims, tasks, problems = {}, [], []
+    for piece in pieces:
+        a, t, p = _write_tasks(piece, back, model, take_call, skip_error, word, state)
+        for stage, text in a.items():
+            aims.setdefault(stage, text)
+        tasks += t
+        problems += p
+    return aims, tasks, problems
+
+
+def _ask_tasks(given, back, model, take_call, skip_error, word, state):
+    """(aims, tasks, problems) from up to three requests for one packet, or 'truncated' when a reply ran past the
+    allowance (repeating an identical request is no repair: the caller splits it)."""
+    content, response, best, problems = json.dumps(given, ensure_ascii=False), None, None, []
+    phases = [ph['phase'] for ph in given['phases']]
+    practice_ids = [r['id'] for ph in given['phases'] for r in ph['practices']]
+    for attempt in range(3):
+        if not take_call():
+            problems = problems or ['no call left']
+            break
+        if attempt and problems:
+            content = json.dumps({**given, 'your_previous_answer': response if attempt == 2 else None,
+                                  'your_previous_answer_had_these_problems': problems[:30],
+                                  'instruction': 'Write the whole answer again, fixing every problem.'
+                                  if attempt == 1 else
+                                  'Change only what these problems name; keep everything else as it was.'},
+                                 ensure_ascii=False)
+        state['calls'] += 1
+        try:
+            response = model(prompt(word), content, schema(practice_ids, [p['id'] for p in given['passages']],
+                                                           phases), 'transformation_plan')
+        except Exception as exc:
+            if _truncated(exc) and best is None:
+                return 'truncated'
+            if _truncated(exc):   # a retry ran long: keep what passed before
+                break
+            if skip_error is None or not skip_error(exc):
+                raise
+            problems = [f'request failed: {type(exc).__name__}']
+            break
+        aims, tasks, problems = validate(given, back, response)
+        # Keep the attempt that passed the most (fail small): its passing tasks and aims stay.
+        if best is None or len(tasks) + len(aims) >= len(best[1]) + len(best[0]):
+            best = (aims, tasks)
+        if not problems:
+            break
+    aims, tasks = best if best is not None else ({}, [])
+    return aims, tasks, problems
 
 
 def write(target, model, *, max_calls=MAX_CALLS, skip_error=None, concurrency=1):
