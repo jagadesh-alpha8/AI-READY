@@ -6,7 +6,7 @@ import { useResource } from '../hooks/useResource';
 import { pathOf } from '../navigation';
 import { getReadinessPlan, setReadinessPace } from '../services/assessments';
 import { getTransformationPlan, writeTransformationPlan } from '../services/capability';
-import type { PaceName, PlanPillarView, PlanTaskView, ReadinessPlan, Sprint, TransformationPlanResponse } from '../types/api';
+import type { DurationOption, PaceName, PlanPillarView, PlanTaskView, ReadinessPlan, Sprint, TransformationPlanResponse } from '../types/api';
 import { errorMessage } from '../utils/errors';
 import { monthsLabel, PRACTICE_WORDS, practiceTone } from '../utils/readinessPlan';
 import { Icon } from './Icon';
@@ -94,7 +94,7 @@ function Body({ sprint }: { sprint: Sprint }) {
                 <div className="duration">{d.label}</div>
                 <p>{d.scope}.</p>
                 <small>{d.practices} practice{d.practices === 1 ? '' : 's'} to work on</small>
-                <p className="route-projection">If completed: <strong>{d.projection.tier}</strong>, about {d.projection.score} out of 100</p>
+                <p className="route-projection">If completed: <ProjectionText projection={d.projection} /></p>
               </div>
             </button>
           );
@@ -222,7 +222,9 @@ function PlanTask({ task }: { task: PlanTaskView }) {
         <strong>{task.action}</strong>
         {task.recommended && <Pill tone="good" label="Recommended next step" />}
       </div>
-      {task.how && <p>{task.how}</p>}
+      {/* One layer of how-to: the steps carry out the task's brief (a recommended step's first step is their step 1),
+          so the brief shows only where a task has no steps. */}
+      {task.how && task.steps.length === 0 && <p>{task.how}</p>}
       <p className="plan-task-meta">
         {task.builds_on && <>Builds on {task.builds_on}. </>}
         Led by {task.owner.name}{task.owner.suggested ? ' (suggested)' : ''}.
@@ -231,13 +233,22 @@ function PlanTask({ task }: { task: PlanTaskView }) {
       <ul className="plan-practices">
         {task.practices.map((p) => (
           <li key={p.id}>
-            <span><b>{p.label}</b> <span className="muted">Complete when {p.done_when}</span></span>
+            <span className="muted">Complete when {p.done_when}</span>
             <Pill tone={practiceTone(p.status)} label={PRACTICE_WORDS[p.status]} />
           </li>
         ))}
       </ul>
     </li>
   );
+}
+
+/** "If completed: ..." for a time scale. The longest takes in every practice, which any college would turn into 100
+ * out of 100, so it is said in words rather than as a number (2 Dec 2026). */
+export function ProjectionText({ projection }: { projection: DurationOption['projection'] }) {
+  if (projection.every_practice || projection.score === null) {
+    return <>every practice in the assessment evidenced, the <strong>{projection.tier}</strong> tier</>;
+  }
+  return <><strong>{projection.tier}</strong>, about {projection.score} out of 100</>;
 }
 
 /** A task's suggested implementation (2 Dec 2026): the steps an administrator could follow, offered as a starting

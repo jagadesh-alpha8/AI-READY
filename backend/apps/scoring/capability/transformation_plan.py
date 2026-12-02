@@ -23,6 +23,9 @@ What the model writes (one request per pillar, at most two more only to fix the 
   college's own passages, else a role marked "suggested").
 Then, in a second request per pillar, a suggested implementation for every task (Harsha, 2 Dec: the tasks alone
 are too nebulous for a college administrator to know where to start): two to six steps an administrator could follow,
+the only how-to the reader sees (a task's "how" is the brief they carry out; the screens show it only where a task has
+no steps). A pinned recommended step's own first step is its step 1, word for word as the reports print it, and the
+writer continues from it (2 Dec, run 4: the first step and then four steps saying it again). The steps are
 how many and how detailed at the model's discretion, inside guardrails the code checks: names, offices and documents
 only from the passages, numbers only from the passages, no person, no quotations,
 at most STEP_WORDS words a step, and no step repeated across tasks. A task whose steps still fail after the retries
@@ -36,8 +39,10 @@ reordered in Goals and tasks).
 The passages come from the run's saved record only, as the next steps' (next_steps.packet): never a fresh search.
 Every field passes the next steps' checks (next_steps.field_problems: names and numbers only from the passages, the
 house style, no person, no internal words), and no quotation marks. A task that still fails after the third attempt
-is left out and its practices get a plain task built from the practice's own label and "Complete when" line (fail
-small, 1 Dec 2026): specific to that practice, never generic advice.
+is left out and its practices get a plain task built from the practice's own standard ("Make sure ...") and its
+"Complete when" line (fail small, 1 Dec 2026): specific to that practice, never generic advice.
+Every field also passes house_style.abstraction_problems: none of the framework's placeholders ("the higher body",
+"the relevant authority", "a named function") unless the college's own documents use them (2 Dec, run 4).
 
 Written once per completed result by the 'plan' second-layer job (second_layer_jobs.run_plan), the first time
 anyone opens a duration; every duration is a view of that one written plan (view()). Stored beside the run
@@ -51,7 +56,7 @@ from . import glossary
 
 logger = logging.getLogger(__name__)
 
-VERSION = 'transformation-plan-2'   # 2: suggested implementation steps under every task (2 Dec 2026)
+VERSION = 'transformation-plan-3'   # 3: one layer of how-to (the recommended step's first step is step 1), standalone wording, no framework placeholders (2 Dec 2026). 2: suggested implementation steps under every task
 STAGES = ('F', 'A', 'O')
 # The phases as the reader sees them; the model sees the keys of STAGE_KEYS.
 PHASE_NAMES = {'F': 'Foundations', 'A': 'Putting them into practice', 'O': 'Measuring results'}
@@ -141,7 +146,8 @@ def selection(rubric, records, steps_payload=None, actions=None):
 
 def projection(result, records, stages):
     """(score, tier name) if every practice of `stages` were shown in full and everything else stayed as credited:
-    presentation.basics_score's arithmetic, for any set of stages."""
+    presentation.basics_score's arithmetic, for any set of stages. With every stage it is 100 for any college, so
+    the screens say "every practice evidenced" there instead of a number (projection_view)."""
     from .next_steps import credit_of
     from .presentation import level
     total = sum(float(i.get('weight_units') or 0) for i in result['indicators'])
@@ -157,14 +163,25 @@ def projection(result, records, stages):
     return score, level(score)['name']
 
 
+def projection_view(result, records, stages):
+    """The projection as the screens show it. every_practice: the time scale takes in every stage, so its projection
+    is the whole framework, 100 out of 100 for any college (run 4, 2 Dec 2026: "Leading, about 100 out of 100" read
+    as a promise); the screens say so in words and give no number."""
+    from .presentation import whole
+    score, tier = projection(result, records, set(stages))
+    every = set(stages) >= set(STAGES)
+    return {'score': None if every else whole(score), 'tier': tier, 'every_practice': every}
+
+
 # ------------------------------------------------------------------ the writer (one request per pillar)
 
 TASK = """Your task: the institution's transformation plan for ONE pillar, built only from the practices and \
 passages you are given.
 
 You receive the pillar; its practices not yet fully evidenced, grouped by phase ("foundations": the basics; \
-"practice": putting them to work; "results": measuring what they achieve), each with an id (R1, R2, ...), what it \
-asks, when it counts as done and whether it is partly evidenced; passages from the institution's own documents; and, \
+"practice": putting them to work; "results": measuring what they achieve), each with an id (R1, R2, ...), its label \
+and standard (what it asks, in the words the reader sees), when it counts as done and whether it is partly \
+evidenced; passages from the institution's own documents; and, \
 where one is already written, the recommended next step for this pillar, whose practices are already covered by it.
 
 Each passage has an id (P1, P2, ...), the document and page it comes from, and a role:
@@ -185,7 +202,8 @@ one task per practice. For each task:
   - action: one sentence of at most 20 words, opening with a verb (Extend, Adopt, Document, Establish, Assign, \
 Introduce, Integrate ...), saying what the institution should do in its own terms: its own offices, programmes, \
 systems and documents where the passages name them. Not a copy of the practice.
-  - how: at most two sentences (45 words together): how to do it, what it builds on and the first concrete move.
+  - how: at most two sentences (45 words together): the approach in brief. The suggested implementation, written \
+next, carries it out step by step and is what the reader sees, so this is its brief, not a step.
   - builds_on: a short noun phrase of at most 15 words naming what the task builds on, as the passages name it. Empty \
 when no passage is a fair starting point.
   - owner: the office responsible. Use an office, body, committee or role NAMED in one of the passages (kind \
@@ -262,7 +280,7 @@ def pillar_packet(pillar, target, to_write):
         rows = [p for p in to_write if p['stage'] == stage]
         if rows:
             phases.append({'phase': STAGE_KEYS[stage], 'practices': [
-                {'id': short[p['id']], 'topic': p['topic'], 'practice': p['label'], 'what_it_asks': p['looked_for'],
+                {'id': short[p['id']], 'topic': p['topic'], 'label': p['label'], 'standard': p['looked_for'],
                  'done_when': 'Done when ' + p['done_when'],
                  'status': 'Partly evidenced' if p['status'] == 'partly' else 'Not evidenced'} for p in rows]})
     step = (pillar.get('step') or {}).get('text')
@@ -283,7 +301,7 @@ def validate(given, back, output):
     from .next_steps import ACTION_VERBS, PERSON, SUGGESTED_ROLE, _norm, check_context, field_problems
     problems = []
     passages = {p['id']: p for p in given['passages']}
-    lines = [r['what_it_asks'] + ' ' + r['done_when'] + ' ' + r['practice'] + ' ' + r['topic']
+    lines = [r['standard'] + ' ' + r['done_when'] + ' ' + r['label'] + ' ' + r['topic']
              for ph in given['phases'] for r in ph['practices']]
     ctx = check_context(given['college'], [given['pillar']], given['passages'], lines)
     stage_of_short = {r['id']: next(s for s, k in STAGE_KEYS.items() if k == ph['phase'])
@@ -412,13 +430,19 @@ def similar(a, b):
 STEPS_TASK = """Your task: a suggested implementation for each task of ONE pillar of the institution's transformation \
 plan: the steps an administrator could follow to carry the task out, so they know exactly where to start.
 
-You receive the pillar; its tasks, each with an id (T1, T2, ...), what to do, how, what it builds on, who leads it, \
-and the practices it completes with when each counts as done; passages from the institution's own documents (roles \
-as in the plan: credited, seen, related, ai_work; "close" marks a real starting point); and, on a later request, the \
-steps already written for other tasks.
+You receive the pillar; its tasks, each with an id (T1, T2, ...), what to do ("action"), the approach in brief \
+("approach"), what it builds on, who leads it, and the practices it completes, each with its standard and when it \
+counts as done; passages from the institution's own documents (roles as in the plan: credited, seen, related, \
+ai_work; "close" marks a real starting point); and, on a later request, the steps already written for other tasks.
+
+The reader sees each task's action, then your steps, and nothing else of how to do it: your steps carry out the \
+approach, so never restate the action or the approach as a step of its own.
 
 For each task you are asked for, write the steps, in order. How many (two to six) and how detailed is your judgment: \
 as many as a careful administrator would need, no more.
+- A task with a "first_step" already has its first step: it is the recommended next step's first step, printed word \
+for word in the report. Write only the steps that follow it (one to five), continuing from where it leaves off; never \
+repeat or reword it.
 - Each step is one sentence of at most 30 words, opening with what to do (Ask, Draft, Hold, Collect, Agree, Circulate, \
 Record, File, Review, Present, Assign, Pilot ...).
 - Concrete: who does it, through which office, committee, meeting, document, system, programme or service, and what \
@@ -459,16 +483,26 @@ STEPS_SCHEMA = {'type': 'object', 'additionalProperties': False, 'required': ['t
 
 
 def steps_given(base, tasks, practices):
-    """What the steps request is given: the pillar's passages and its tasks (short ids T1, T2 ...)."""
+    """What the steps request is given: the pillar's passages and its tasks (short ids T1, T2 ...). A pinned
+    recommended step brings its first step as "first_step" (fixed: the reports print it), not as its approach."""
     rows = []
     for n, t in enumerate(tasks, 1):
         owner = t.get('owner') or {}
-        rows.append({'id': f'T{n}', 'action': t['action'], 'how': t.get('how') or '',
-                     'builds_on': t.get('builds_on') or '',
-                     'led_by': (owner.get('name') or '') + (' (suggested)' if owner.get('suggested') else ''),
-                     'practices': [{'practice': practices[c]['label'], 'done_when': 'Done when ' + practices[c]['done_when']}
-                                   for c in t['practice_ids'] if c in practices]})
+        row = {'id': f'T{n}', 'action': t['action'], 'approach': '' if t.get('recommended') else t.get('how') or '',
+               'builds_on': t.get('builds_on') or '',
+               'led_by': (owner.get('name') or '') + (' (suggested)' if owner.get('suggested') else ''),
+               'practices': [{'standard': practices[c]['looked_for'],
+                              'done_when': 'Done when ' + practices[c]['done_when']}
+                             for c in t['practice_ids'] if c in practices]}
+        if first_step_of(t):
+            row['first_step'] = first_step_of(t)
+        rows.append(row)
     return {'college': base['college'], 'pillar': base['pillar'], 'passages': base['passages'], 'tasks': rows}
+
+
+def first_step_of(task):
+    """The fixed first implementation step: a pinned recommended step's own first step, as the reports print it."""
+    return (task.get('how') or '').strip() if task.get('recommended') else ''
 
 
 def validate_steps(given, output, asked, accepted=None):
@@ -476,9 +510,13 @@ def validate_steps(given, output, asked, accepted=None):
     written, which a new step must not repeat."""
     from .next_steps import check_context, field_problems
     accepted = dict(accepted or {})
-    lines = [' '.join([t['action'], t['how'], t['builds_on'], t['led_by']]
-                      + [p['practice'] + ' ' + p['done_when'] for p in t['practices']]) for t in given['tasks']]
+    for t in given['tasks']:   # another task's fixed first step is a step it already has
+        if t.get('first_step'):
+            accepted[t['id']] = [t['first_step']] + list(accepted.get(t['id']) or [])
+    lines = [' '.join([t['action'], t['approach'], t.get('first_step') or '', t['builds_on'], t['led_by']]
+                      + [p['standard'] + ' ' + p['done_when'] for p in t['practices']]) for t in given['tasks']]
     ctx = check_context(given['college'], [given['pillar']], given['passages'], lines)
+    by_id = {t['id']: t for t in given['tasks']}
     problems, passed, seen = [], {}, set()
     for item in (output or {}).get('tasks') or []:
         item = item or {}
@@ -492,10 +530,17 @@ def validate_steps(given, output, asked, accepted=None):
             problems.append(f'{tid}: give its steps once.')
             continue
         seen.add(tid)
-        if not MIN_STEPS <= len(steps) <= MAX_STEPS:
-            found.append(f'{tid}: give {MIN_STEPS} to {MAX_STEPS} steps.')
-        for n, step in enumerate(steps, 1):
+        task = by_id.get(tid) or {}
+        fixed = task.get('first_step') or ''
+        # A fixed first step counts towards the steps the reader sees (two to six in all).
+        least, most = (MIN_STEPS - 1, MAX_STEPS - 1) if fixed else (MIN_STEPS, MAX_STEPS)
+        if not least <= len(steps) <= most:
+            found.append(f'{tid}: give {least} to {most} steps' + (' after its first_step.' if fixed else '.'))
+        for n, step in enumerate(steps, 2 if fixed else 1):
             where = f'{tid} step {n}'
+            # One layer of how-to: a step that says again what the task, its approach or its first step say.
+            if any(similar(step, said) for said in (task.get('action'), task.get('approach'), fixed) if said):
+                found.append(f'{where} says again what the task already says; write the next thing to do.')
             if len(step.split()) > STEP_WORDS:
                 found.append(f'{where}: at most {STEP_WORDS} words.')
             if step.split()[0].lower().strip(',.') in NOT_A_VERB:
@@ -504,6 +549,8 @@ def validate_steps(given, output, asked, accepted=None):
                 found.append(f'{where}: no quotations; say it in your own words.')
             found += field_problems(where, step, ctx, recommending=True)
             for other, others in accepted.items():
+                if other == tid:
+                    continue
                 if any(similar(step, o) for o in others):
                     found.append(f"{where} repeats a step of {other}; make each task's steps its own.")
                     break
@@ -511,7 +558,7 @@ def validate_steps(given, output, asked, accepted=None):
             problems += found
             continue
         passed[tid] = steps
-        accepted[tid] = steps
+        accepted[tid] = ([fixed] if fixed else []) + steps
     missing = [t for t in asked if t not in seen]
     if missing:
         problems.append(f'tasks {missing} have no steps; give steps for every task asked for.')
@@ -534,6 +581,7 @@ def write_steps(base, tasks, practices, model, take_call, skip_error=None, word=
     Returns (calls, problems)."""
     given = steps_given(base, tasks, practices)
     ids = [t['id'] for t in given['tasks']]
+    fixed = {t['id']: t['first_step'] for t in given['tasks'] if t.get('first_step')}
     accepted, problems, calls = {}, [], 0
     for attempt in range(3):
         asked = [i for i in ids if i not in accepted]
@@ -544,7 +592,8 @@ def write_steps(base, tasks, practices, model, take_call, skip_error=None, word=
             break
         request = {**given, 'tasks': [t for t in given['tasks'] if t['id'] in asked],
                    'steps_already_written': [{'task': next(t['action'] for t in given['tasks'] if t['id'] == i),
-                                              'steps': s} for i, s in accepted.items()]}
+                                              'steps': ([fixed[i]] if i in fixed else []) + s}
+                                             for i, s in accepted.items()]}
         if attempt and problems:
             request['your_previous_answer_had_these_problems'] = problems[:30]
             request['instruction'] = 'Write the steps again for the tasks listed, fixing every problem.'
@@ -562,16 +611,22 @@ def write_steps(base, tasks, practices, model, take_call, skip_error=None, word=
         if not problems:
             break
     for t, row in zip(tasks, given['tasks']):
-        t['steps'] = accepted.get(row['id'], [])
+        written = accepted.get(row['id'], [])
+        # A pinned step keeps its first step even when the rest failed: it is the reports' own, already checked.
+        t['steps'] = ([row['first_step']] if row.get('first_step') else []) + written
         t['spending'] = needs_spending(t['steps'])
     return calls, problems
 
 
 def fallback_task(practice, generic_owner):
-    """A practice's plain task when no written one passed: its own label and "Complete when" line (specific to the
-    practice, never generic advice), owned by the pillar's generic role, marked suggested."""
-    return {'stage': practice['stage'], 'practice_ids': [practice['id']], 'action': practice['label'],
-            'how': practice['looked_for'], 'builds_on': '',
+    """A practice's plain task when no written one passed, specific to the practice, never generic advice: an
+    instruction made from its standard ("Make sure a committee or body has authority over digital or AI decisions."),
+    its "Complete when" line beside it, owned by the pillar's generic role, marked suggested. Not its short label,
+    which is a table heading ("Who the resources serve") and can read as a fragment on its own (2 Dec 2026)."""
+    from .presentation import instruction
+    return {'stage': practice['stage'], 'practice_ids': [practice['id']],
+            'action': instruction([practice.get('looked_for') or practice['label']]),
+            'how': '', 'builds_on': '',
             'owner': {'name': generic_owner, 'suggested': True, 'source': None}, 'written': False}
 
 
@@ -789,9 +844,7 @@ def view(run_id, pace_name, payload=None):
     rubric, records, result, actions, steps, _ = found
     name, label, months, phases = pace(pace_name)
     stages = [s for s, _, _ in phases]
-    score, tier = projection(result, records, set(stages))
     from .next_steps import GENERIC_OWNERS
-    from .presentation import whole
     pillars = []
     for pillar in selection(rubric, records, steps, actions):
         written = ((payload or {}).get('pillars') or {}).get(pillar['code'])
@@ -823,7 +876,7 @@ def view(run_id, pace_name, payload=None):
                         'beyond': sum(1 for p in pillar['practices'] if p['stage'] not in window)})
     return {'pace': name, 'label': label, 'months': months, 'scope': SCOPE[name],
             'phases': [{'stage': s, 'name': PHASE_NAMES[s], 'from': a, 'to': b} for s, a, b in phases],
-            'projection': {'score': whole(score), 'tier': tier},
+            'projection': projection_view(result, records, stages),
             'written': payload is not None, 'pillars': pillars,
             'counts': {'tasks': sum(len(p['tasks']) for p in pillars),
                        'practices': sum(len(t['practices']) for p in pillars for t in p['tasks'])}}
@@ -850,16 +903,14 @@ def durations(run_id):
     if found is None:
         return []
     rubric, records, result, *_ = found
-    from .presentation import whole
     out = []
     for name, label, months, phases in PACES:
         stages = {s for s, _, _ in phases}
-        score, tier = projection(result, records, stages)
         out.append({'pace': name, 'label': label, 'months': months, 'scope': SCOPE[name],
                     'practices': sum(1 for i in rubric['indicators'] for c in i['conditions']
                                      if stage_of(c['id']) in stages
                                      and _credit(records.get(c['id'])) < 1),
-                    'projection': {'score': whole(score), 'tier': tier}})
+                    'projection': projection_view(result, records, stages)})
     return out
 
 

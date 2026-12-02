@@ -11,7 +11,7 @@
     "AIQIF-C1.1.O2": {"label": "Effect of a decision", "looked_for": "A later record judges what a decision about an AI initiative changed."},
 
     "AIQIF-C1.2.F1": {"label": "A body that decides on AI", "looked_for": "A committee or body has authority over digital or AI decisions."},
-    "AIQIF-C1.2.F2": {"label": "A route for escalating", "looked_for": "There is a set route for taking a digital or AI decision to a higher level."},
+    "AIQIF-C1.2.F2": {"label": "A route for escalating decisions", "looked_for": "There is a set route for referring digital or AI decisions upwards: who refers them to whom, and which body decides."},
     "AIQIF-C1.2.A1": {"label": "A dated AI decision", "looked_for": "A dated decision of a governing body is about an actual use of AI."},
     "AIQIF-C1.2.A2": {"label": "Follow-up on actions", "looked_for": "An action a governing body assigned has a recorded follow-up."},
     "AIQIF-C1.2.O1": {"label": "Review of governance", "looked_for": "A review judges how well governance worked, using a real incident or delivery result."},

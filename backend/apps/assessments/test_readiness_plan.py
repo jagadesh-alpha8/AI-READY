@@ -102,8 +102,11 @@ class TransformationPlanFlowTests(APITestCase):
         self.assertEqual(before['status'], 'not_started')
         self.assertFalse(before['plan']['written'])
         self.assertEqual([d['label'] for d in before['durations']], ['3–6 months', '6–12 months', '12–18 months'])
-        scores = [d['projection']['score'] for d in before['durations']]
+        scores = [d['projection']['score'] for d in before['durations'][:2]]
         self.assertEqual(scores, sorted(scores))
+        # 12–18 months takes in every practice: 100 for any college, so it is said in words, never as a number.
+        self.assertEqual([d['projection']['every_practice'] for d in before['durations']], [False, False, True])
+        self.assertIsNone(before['durations'][2]['projection']['score'])
         # After: written, every pillar in order, only this duration's stages, each task with its months.
         self.assertEqual(after['status'], 'written')
         plan = after['plan']

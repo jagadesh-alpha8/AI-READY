@@ -46,7 +46,7 @@ function Body({ sprint }: { sprint: Sprint }) {
               {durations.map((d) => (
                 <div className="check-item" key={d.pace} style={{ justifyContent: 'space-between' }}>
                   <span><strong>{d.label}</strong><p>{d.scope}</p></span>
-                  <span className="muted">If completed: {d.projection.tier}</span>
+                  <span className="muted">If completed: {d.projection.every_practice ? `every practice evidenced, ${d.projection.tier}` : d.projection.tier}</span>
                 </div>
               ))}
             </div>

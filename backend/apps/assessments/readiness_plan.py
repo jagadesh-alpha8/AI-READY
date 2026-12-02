@@ -125,12 +125,16 @@ def _add_task(goal, task, conditions, dates, order):
     stage = task['stage']
     _, due = dates.get(stage, (None, None))
     owner = task.get('owner') or {}
+    steps = list(task.get('steps') or [])
     return Task.objects.create(
-        initiative=goal, title=(task.get('action') or '')[:300], detail=task.get('how') or '',
+        # One layer of how-to (2 Dec 2026): a task with suggested steps keeps them as its how-to; the plan's "how" is
+        # their brief (a recommended step's first step is their step 1), so it becomes the detail only where there
+        # are no steps. The detail stays free for the college's own notes.
+        initiative=goal, title=(task.get('action') or '')[:300], detail='' if steps else task.get('how') or '',
         builds_on=(task.get('builds_on') or '')[:200], suggested_lead=(owner.get('name') or '')[:200],
         lead_is_suggested=bool(owner.get('suggested')), recommended=bool(task.get('recommended')),
         written=bool(task.get('written')), stage=stage, practice_ids=list(task['practice_ids']),
-        steps=list(task.get('steps') or []), spending=bool(task.get('spending')),
+        steps=steps, spending=bool(task.get('spending')),
         practice_id=task['practice_ids'][0] if task['practice_ids'] else '',
         evidence_due=_evidence_line(task['practice_ids'], conditions), order=order, due_date=due,
         dated_by_pace=True)

@@ -176,7 +176,7 @@ class ProductFlowTests(APITestCase):
             rows = phase['practices']
             groups = [rows[:2]] + [[r] for r in rows[2:]] if len(rows) > 1 else [rows]
             for g in groups:
-                what = ' and '.join(r['practice'].lower() for r in g)
+                what = ' and '.join(r['label'].lower() for r in g)
                 tasks.append({'practice_ids': [r['id'] for r in g],
                               'action': f'Establish {what} as written practice.',
                               'how': f'Start {what} in one department, record what was done, and review it each term.',
@@ -186,14 +186,15 @@ class ProductFlowTests(APITestCase):
                          for ph in payload['phases']], 'tasks': tasks}
 
     def reply_transformation_steps(self, payload):
-        """Three steps a task, built from its own practices so no two tasks repeat."""
+        """Three steps a task, built from its own practices so no two tasks repeat; two after a fixed first step."""
         out = []
         for t in payload['tasks']:
-            what = (t['practices'][0]['practice'] if t['practices'] else t['action']).lower()
-            out.append({'task_id': t['id'], 'steps': [
-                f'Ask the quality office to name a lead for {what}.',
-                f'Draft a short note on how {what} works today.',
-                f'File the approved note on {what} with the quality office.']})
+            what = ' '.join((t['practices'][0]['standard'] if t['practices'] else t['action']).rstrip('.')
+                            .split()[:8]).lower()
+            steps = [f'Ask the quality office to name a lead for {what}.',
+                     f'Draft a short note on how {what} works today.',
+                     f'File the approved note on {what} with the quality office.']
+            out.append({'task_id': t['id'], 'steps': steps[1:] if t.get('first_step') else steps})
         return {'tasks': out}
 
     def reply_depth_questions(self, payload):

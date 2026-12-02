@@ -93,15 +93,15 @@ class ReadingFixesTests(SimpleTestCase):
     def test_a_done_when_line_stands_alone_and_keeps_rubric_order(self):
         from .capability.next_steps import done_when
         from .capability.engine import release
-        from .capability.presentation import _and, _standalone, step_view
+        from .capability.presentation import step_view
         by = {c['id']: c for i in release()['indicators'] for c in i['conditions']}
-        alone = _and(_standalone([{'id': 'AIQIF-C1.2.F2', 'done_when': done_when(by['AIQIF-C1.2.F2'])}]))
-        self.assertNotIn('those', alone)
-        self.assertTrue(alone.startswith('there is a set route'))
+        # The line itself names its object (done-when-3): printed alone it is the register's line, not another sentence.
+        alone = step_view({'requirements': [{'id': 'AIQIF-C1.2.F2', 'done_when': done_when(by['AIQIF-C1.2.F2'])}]})
+        self.assertEqual(alone['done_when_text'], 'a defined route exists for escalating digital or AI decisions.')
         step = step_view({'requirements': [{'id': i, 'done_when': done_when(by[i])}
                                            for i in ('AIQIF-C4.2.F2', 'AIQIF-C4.2.F1')]})
         self.assertLess(step['done_when_text'].index('directed at a named academic role'),
-                        step['done_when_text'].index('for that role'))
+                        step['done_when_text'].index('includes a practice task'))
 
 
 class UnreadableQuotationTests(SimpleTestCase):

@@ -662,7 +662,9 @@ export interface DurationPlan {
   months: number;
   scope: string;
   phases: PlanPhase[];
-  projection: { score: number; tier: string };
+  /** every_practice: the time scale takes in every practice, so the projection is the whole framework (any college
+   * would reach 100); the screens say so in words and score is null (2 Dec 2026). */
+  projection: { score: number | null; tier: string; every_practice?: boolean };
   written: boolean;
   pillars: PlanPillarView[];
   counts: { tasks: number; practices: number };
@@ -674,7 +676,9 @@ export interface DurationOption {
   months: number;
   scope: string;
   practices: number;
-  projection: { score: number; tier: string };
+  /** every_practice: the time scale takes in every practice, so the projection is the whole framework (any college
+   * would reach 100); the screens say so in words and score is null (2 Dec 2026). */
+  projection: { score: number | null; tier: string; every_practice?: boolean };
 }
 
 export type PlanWritingStatus = 'written' | 'writing' | 'waiting' | 'failed' | 'not_started' | 'unavailable';

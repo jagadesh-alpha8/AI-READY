@@ -1,4 +1,6 @@
 """The transformation plan's code side and checks (capability/transformation_plan.py), without the product flow."""
+import json
+
 from django.test import SimpleTestCase
 
 from apps.scoring.capability import transformation_plan as tp
@@ -63,12 +65,12 @@ class ValidationTests(SimpleTestCase):
     def given(self):
         given = {'college': {'name': 'Sample College'}, 'pillar': 'Pillar 2: AI Governance and Ethics',
                  'phases': [{'phase': 'foundations', 'practices': [
-                     {'id': 'R1', 'topic': 'Policy', 'practice': 'AI use policy', 'what_it_asks': 'A policy covers AI use.',
+                     {'id': 'R1', 'topic': 'Policy', 'label': 'AI use policy', 'standard': 'A policy covers AI use.',
                       'done_when': 'Done when an approved policy covers AI use.', 'status': 'Not evidenced'},
-                     {'id': 'R2', 'topic': 'Policy', 'practice': 'Policy owner', 'what_it_asks': 'The policy has an owner.',
+                     {'id': 'R2', 'topic': 'Policy', 'label': 'Policy owner', 'standard': 'The policy has an owner.',
                       'done_when': 'Done when the policy names who is responsible.', 'status': 'Not evidenced'}]},
                      {'phase': 'practice', 'practices': [
-                         {'id': 'R3', 'topic': 'Policy', 'practice': 'Policy applied', 'what_it_asks': 'The policy is applied.',
+                         {'id': 'R3', 'topic': 'Policy', 'label': 'Policy applied', 'standard': 'The policy is applied.',
                           'done_when': 'Done when records show the policy applied.', 'status': 'Partly evidenced'}]}],
                  'passages': [{'id': 'P1', 'role': 'related', 'where': 'Self-Study Report, page 141', 'close': True,
                                'text': 'The Plagiarism Policy is administered by the Internal Quality Assurance Cell.'}]}
@@ -136,13 +138,13 @@ class ValidationTests(SimpleTestCase):
         from unittest.mock import patch
         with patch.object(tp, 'pillar_packet', return_value=({'college': {'name': 'Sample College'},
                                                               'pillar': 'Pillar 2', 'passages': [], 'phases': [
-                {'phase': 'foundations', 'practices': [{'id': 'R1', 'topic': 'Policy', 'practice': 'AI use policy',
-                                                        'what_it_asks': 'x', 'done_when': 'Done when x',
+                {'phase': 'foundations', 'practices': [{'id': 'R1', 'topic': 'Policy', 'label': 'AI use policy',
+                                                        'standard': 'x', 'done_when': 'Done when x',
                                                         'status': 'Not evidenced'}]}]}, {'R1': 'AIQIF-C2.1.F1'})):
             result = tp.write_pillar(pillar, target, model, lambda: True)
         self.assertEqual([c for c in calls if c == 'transformation_plan'], ['transformation_plan'] * 3)
         self.assertEqual(result['fallbacks'], ['AIQIF-C2.1.F1'])
-        self.assertEqual(result['tasks'][0]['action'], 'AI use policy')
+        self.assertEqual(result['tasks'][0]['action'], 'Make sure a policy covers AI use.')
         self.assertFalse(result['tasks'][0]['written'])
         self.assertTrue(result['tasks'][0]['owner']['suggested'])
 
@@ -165,12 +167,14 @@ class StepsTests(SimpleTestCase):
                 'passages': [{'id': 'P1', 'role': 'related', 'where': 'Self-Study Report, page 141', 'close': True,
                               'text': 'The Plagiarism Policy is administered by the Internal Quality Assurance Cell.'}],
                 'tasks': [{'id': 'T1', 'action': 'Extend the Plagiarism Policy to cover the use of AI.',
-                           'how': 'Add a section on AI use.', 'builds_on': 'the Plagiarism Policy',
+                           'approach': 'Add a section on AI use.', 'builds_on': 'the Plagiarism Policy',
                            'led_by': 'Internal Quality Assurance Cell',
-                           'practices': [{'practice': 'AI use policy', 'done_when': 'Done when an approved policy covers AI use.'}]},
+                           'practices': [{'standard': 'An approved policy addresses the use of AI.',
+                                          'done_when': 'Done when an approved policy covers AI use.'}]},
                           {'id': 'T2', 'action': 'Record each review under the extended policy.',
-                           'how': 'Keep a short log.', 'builds_on': '', 'led_by': 'the office responsible for quality assurance (suggested)',
-                           'practices': [{'practice': 'Policy applied', 'done_when': 'Done when records show the policy applied.'}]}]}
+                           'approach': 'Keep a short log.', 'builds_on': '', 'led_by': 'the office responsible for quality assurance (suggested)',
+                           'practices': [{'standard': 'Records show the policy applied.',
+                                          'done_when': 'Done when records show the policy applied.'}]}]}
 
     def good(self):
         return {'tasks': [
@@ -222,6 +226,72 @@ class StepsTests(SimpleTestCase):
         self.assertEqual(tasks[0]['steps'], [])
         self.assertFalse(tasks[0]['spending'])
         self.assertTrue(problems)
+
+
+class OneLayerOfHowToTests(SimpleTestCase):
+    """Run 4, 2 Dec: the recommended step's first step, then four steps saying it again. The first step is now
+    step 1 and the writer continues from it; a step restating its task is sent back."""
+
+    def pinned(self):
+        return {'stage': 'F', 'practice_ids': ['AIQIF-C1.2.F2'], 'recommended': True, 'written': True,
+                'action': 'Extend the Enterprise Resource Planning complaint route to digital and AI decisions.',
+                'how': 'Document the escalation route for digital and AI decisions, naming who refers to whom.',
+                'builds_on': 'the ERP complaint route', 'owner': {'name': 'Internal Quality Assurance Cell'}}
+
+    def practices(self):
+        return {'AIQIF-C1.2.F2': {'looked_for': 'There is a set route for referring digital or AI decisions upwards.', 'done_when': 'a defined route exists for escalating digital '
+                                                                       'or AI decisions.', 'label': 'x'}}
+
+    def base(self):
+        return {'college': {'name': 'Sample College'}, 'pillar': 'Pillar 1',
+                'passages': [{'id': 'P1', 'role': 'related', 'where': 'Self-Study Report, page 9', 'close': True,
+                              'text': 'The Board of Management approves policies. The Internal Quality Assurance '
+                                      'Cell maintains the ERP complaint route.'}]}
+
+    def test_the_recommended_steps_first_step_is_step_one_and_the_writer_continues(self):
+        seen = {}
+
+        def model(system, content, schema, name):
+            seen.update(json.loads(content))
+            return {'tasks': [{'task_id': 'T1', 'steps': [
+                'Present the draft route to the Board of Management for approval at its next meeting.',
+                'File the approved route with the Internal Quality Assurance Cell records.']}]}
+        task = self.pinned()
+        calls, problems = tp.write_steps(self.base(), [task], self.practices(), model, lambda: True)
+        self.assertEqual(problems, [])
+        self.assertEqual(seen['tasks'][0]['first_step'], task['how'])
+        self.assertEqual(seen['tasks'][0]['approach'], '')
+        self.assertEqual(task['steps'][0], task['how'])
+        self.assertEqual(len(task['steps']), 3)
+
+    def test_a_step_saying_the_first_step_again_is_sent_back(self):
+        def model(system, content, schema, name):
+            return {'tasks': [{'task_id': 'T1', 'steps': [
+                'Document the escalation route for digital and AI decisions, naming who refers to whom.',
+                'File the approved route with the Internal Quality Assurance Cell records.']}]}
+        task = self.pinned()
+        _, problems = tp.write_steps(self.base(), [task], self.practices(), model, lambda: True)
+        self.assertTrue(any('says again what the task already says' in p for p in problems), problems)
+        self.assertEqual(task['steps'], [task['how']])   # the first step stays; the failed rest is left out
+
+    def test_a_framework_placeholder_is_sent_back(self):
+        def model(system, content, schema, name):
+            return {'tasks': [{'task_id': 'T1', 'steps': [
+                'Send each unresolved case to the higher body for a decision.',
+                'File the approved route with the Internal Quality Assurance Cell records.']}]}
+        task = self.pinned()
+        _, problems = tp.write_steps(self.base(), [task], self.practices(), model, lambda: True)
+        self.assertTrue(any('the higher body' in p for p in problems), problems)
+
+    def test_a_plain_task_is_an_instruction_from_the_standard(self):
+        practice = {'id': 'AIQIF-C1.3.F2', 'stage': 'F', 'label': 'Who the resources serve',
+                    'looked_for': 'A resource decision says which group or function it is meant to benefit.'}
+        task = tp.fallback_task(practice, 'the office responsible for governance')
+        self.assertEqual(task['action'], 'Make sure a resource decision says which group or function it is meant to '
+                                         'benefit.')
+        self.assertEqual(task['how'], '')
+        ai = tp.fallback_task({**practice, 'looked_for': 'AI use is covered by the policy.'}, 'x')
+        self.assertEqual(ai['action'], 'Make sure AI use is covered by the policy.')
 
 
 class RepetitionTests(SimpleTestCase):
