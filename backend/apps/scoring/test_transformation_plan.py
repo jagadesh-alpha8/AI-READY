@@ -149,6 +149,25 @@ class ValidationTests(SimpleTestCase):
         answer['tasks'][1].update(kind='check_first', action='Check the review log.')
         _, _, problems = tp.validate(given, back, answer)
         self.assertTrue(any('a partly evidenced one is extend' in p for p in problems), problems)
+        # Check first only where nothing was found, and never on a final result (the follow-ups already asked).
+        check = self.answer()
+        check['tasks'][0].update(kind='check_first', action='Confirm whether an approved policy covers the use of AI.',
+                                 how='Ask the Internal Quality Assurance Cell whether the Plagiarism Policy covers AI.')
+        related = json.loads(json.dumps(given))
+        related['phases'][0]['practices'][0]['found'] = 'something related'
+        _, _, problems = tp.validate(related, back, check)
+        self.assertTrue(any('only for practices where nothing was found' in p for p in problems), problems)
+        _, _, problems = tp.validate({**given, 'result': 'final result'}, back, check)
+        self.assertTrue(any('this is the final result' in p for p in problems), problems)
+
+    def test_what_the_judge_found_for_a_practice_without_credit(self):
+        part = lambda *kinds: [{'id': f'p{n}', 'credited_as': k} for n, k in enumerate(kinds, 1)]
+        self.assertEqual(tp.found_in({'parts': part('not_found', 'not_found'), 'citations': []}), 'nothing')
+        self.assertEqual(tp.found_in(None), 'nothing')
+        self.assertEqual(tp.found_in({'parts': part('related', 'not_found')}), 'related')
+        self.assertEqual(tp.found_in({'parts': part('digital_only', 'not_found')}), 'digital_only')
+        self.assertEqual(tp.found_in({'parts': part('full', 'not_found')}), 'related')
+        self.assertEqual(tp.found_in({'parts': part('not_found'), 'citations': [{'quote': 'x'}]}), 'related')
 
     def test_a_pillar_whose_answers_keep_failing_gets_plain_tasks(self):
         pillar = {'code': 'AIQIF-C2', 'number': 2, 'name': 'AI Governance and Ethics', 'step': None, 'practices': [
