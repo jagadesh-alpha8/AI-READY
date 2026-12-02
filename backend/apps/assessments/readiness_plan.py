@@ -130,6 +130,7 @@ def _add_task(goal, task, conditions, dates, order):
         builds_on=(task.get('builds_on') or '')[:200], suggested_lead=(owner.get('name') or '')[:200],
         lead_is_suggested=bool(owner.get('suggested')), recommended=bool(task.get('recommended')),
         written=bool(task.get('written')), stage=stage, practice_ids=list(task['practice_ids']),
+        steps=list(task.get('steps') or []), spending=bool(task.get('spending')),
         practice_id=task['practice_ids'][0] if task['practice_ids'] else '',
         evidence_due=_evidence_line(task['practice_ids'], conditions), order=order, due_date=due,
         dated_by_pace=True)
@@ -264,11 +265,11 @@ def _spell_tasks(aims, tasks):
     """Abbreviations spelled out where first used in a pillar's goal, as on the plan page (spell_out_pillar)."""
     from apps.scoring.capability.transformation_plan import spell_out_pillar
     shaped = [{'action': t['title'], 'how': t['detail'], 'builds_on': t['builds_on'],
-               'owner': {'name': t['suggested_lead']}} for t in tasks]
+               'owner': {'name': t['suggested_lead']}, 'steps': t['steps']} for t in tasks]
     spell_out_pillar(aims, shaped)
     for t, out in zip(tasks, shaped):
         t['title'], t['detail'], t['builds_on'] = out['action'], out['how'], out['builds_on']
-        t['suggested_lead'] = out['owner']['name']
+        t['suggested_lead'], t['steps'] = out['owner']['name'], out['steps']
 
 
 def _credits(found):
@@ -290,6 +291,7 @@ def _task(t, today, in_pace):
     return {'id': str(t.id), 'title': t.title, 'detail': t.detail, 'builds_on': t.builds_on,
             'suggested_lead': t.suggested_lead, 'lead_is_suggested': t.lead_is_suggested,
             'recommended': t.recommended, 'written': t.written, 'stage': t.stage or None,
+            'steps': list(t.steps or []), 'spending': t.spending,
             'phase': PHASE_NAMES.get(t.stage) if t.stage else None,
             'later': bool(t.stage) and t.stage not in in_pace and t.due_date is None,
             'owner': t.owner, 'due_date': t.due_date, 'status': t.status,

@@ -224,3 +224,8 @@
 .ws .plan-practices li { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
 .ws .goal-aims { margin: 4px 0 8px; padding: 0; list-style: none; font-size: 13px; display: grid; gap: 4px; }
 @media (max-width: 760px) { .ws .plan-pillar-body { padding-left: 20px; } }
+
+/* A task's suggested implementation (2 Dec 2026), folded by default. */
+.ws .plan-steps { margin-top: 8px; font-size: 13px; }
+.ws .plan-steps > summary { cursor: pointer; color: var(--green); font-weight: 600; }
+.ws .plan-steps ol { margin: 6px 0 0; padding-left: 20px; display: grid; gap: 4px; }
