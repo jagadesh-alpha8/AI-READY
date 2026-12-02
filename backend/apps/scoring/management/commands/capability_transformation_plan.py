@@ -98,13 +98,19 @@ class Command(BaseCommand):
                 a, b = window[t['stage']]
                 owner = t['owner']['name'] + (' (suggested)' if t['owner'].get('suggested') else '')
                 mark = '' if t['written'] else ' [plain]'
-                lines.append(f"  - Months {a}-{b}: {t['action']}{mark}")
+                kind = {'check_first': ' [check first]'}.get(t.get('kind') or '', '')
+                lines.append(f"  - Months {a}-{b}: {t['action']}{mark}{kind}")
                 if t['how']:
-                    lines.append(f"      {t['how']}")
+                    lines.append(f"      Brief: {t['how']}")
+                if t.get('scope'):
+                    lines.append(f"      Suggested scope, to confirm: {t['scope']}")
                 lines.append(f"      Builds on: {t['builds_on'] or '-'}. Led by: {owner}.")
                 if t.get('steps'):
                     lines.append('      Suggested implementation' + (' (may need spending approval)' if t.get('spending') else '') + ':')
-                    lines += [f'        {n}. {step}' for n, step in enumerate(t['steps'], 1)]
+                    for n, step in enumerate(t['steps'], 1):
+                        lines.append(f'        {n}. {tp.step_text(step)}')
+                        if isinstance(step, dict) and step.get('submit'):
+                            lines.append(f"           To submit: {step['submit']}")
                 for cid in t['practice_ids']:
                     if cid in practices:
                         lines.append(f"      * {practices[cid]['label']}: complete when {practices[cid]['done_when']}")

@@ -175,10 +175,15 @@ class ProductFlowTests(APITestCase):
         for phase in payload['phases']:
             rows = phase['practices']
             groups = [rows[:2]] + [[r] for r in rows[2:]] if len(rows) > 1 else [rows]
-            for g in groups:
+            for n, g in enumerate(groups):
                 what = ' and '.join(r['label'].lower() for r in g)
-                tasks.append({'practice_ids': [r['id'] for r in g],
-                              'action': f'Establish {what} as written practice.',
+                # Some tasks check first (nothing in them partly evidenced) and some propose a scope, so the flow
+                # carries every field the writer can give.
+                check = n % 2 == 1 and all(r['status'] == 'Not evidenced' for r in g)
+                tasks.append({'practice_ids': [r['id'] for r in g], 'kind': 'check_first' if check else 'start',
+                              'scope': 'one department, in the next semester' if n % 3 == 0 else '',
+                              'action': (f'Confirm whether {what} is already in place.' if check
+                                         else f'Establish {what} as written practice.'),
                               'how': f'Start {what} in one department, record what was done, and review it each term.',
                               'builds_on': '', 'owner': {'name': 'the office responsible for quality assurance',
                                                          'kind': 'suggested_role', 'passage_id': ''}})
@@ -191,10 +196,12 @@ class ProductFlowTests(APITestCase):
         for t in payload['tasks']:
             what = ' '.join((t['practices'][0]['standard'] if t['practices'] else t['action']).rstrip('.')
                             .split()[:8]).lower()
-            steps = [f'Ask the quality office to name a lead for {what}.',
-                     f'Draft a short note on how {what} works today.',
-                     f'File the approved note on {what} with the quality office.']
-            out.append({'task_id': t['id'], 'steps': steps[1:] if t.get('first_step') else steps})
+            steps = [{'step': f'Ask the quality office to name a lead for {what}.', 'submit': f'the named lead for {what}'},
+                     {'step': f'Draft a short note on how {what} works today.', 'submit': f'the draft note on {what}'},
+                     {'step': f'File the approved note on {what} with the quality office.',
+                      'submit': f'the approved note on {what}'}]
+            out.append({'task_id': t['id'], 'first_step_submit': 'the written record of it' if t.get('first_step') else '',
+                        'steps': steps[1:] if t.get('first_step') else steps})
         return {'tasks': out}
 
     def reply_depth_questions(self, payload):

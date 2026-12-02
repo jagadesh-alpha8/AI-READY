@@ -3,7 +3,7 @@ import { RequireSprint } from '../components/RequireSprint';
 import { ActionDialog, Empty, ErrorState, Loading, Notice, PageHeading, PageLink, Pill, Stat } from '../components/ui';
 import { useAccess } from '../hooks/useAccess';
 import { useCycle } from '../hooks/useCycle';
-import { SuggestedSteps } from '../workspace/PacePage';
+import { DimensionStandings, SuggestedSteps } from '../workspace/PacePage';
 import { useResource } from '../hooks/useResource';
 import {
   addTask, getPlan, getReadinessPlan, refreshReadinessPlan, setReadinessPace, updateInitiative, updateTask,
@@ -11,7 +11,7 @@ import {
 import type { ImprovementPlan, PaceName, PlanInitiative, PlanStatus, ReadinessGoal, ReadinessPlan, ReadinessTask, Sprint } from '../types/api';
 import { errorMessage } from '../utils/errors';
 import { date, initials } from '../utils/format';
-import { monthsLabel, PLAN_STATUSES, PRACTICE_WORDS, practicesLine, practiceTone, stageName, tasksByPhase, whoLeads } from '../utils/readinessPlan';
+import { afterLine, monthsLabel, PLAN_STATUSES, PRACTICE_WORDS, practicesLine, practiceTone, stageName, tasksByPhase, whoLeads } from '../utils/readinessPlan';
 
 export function GoalsTasks() {
   return <RequireSprint>{(sprint) => <GoalsBody sprint={sprint} />}</RequireSprint>;
@@ -155,6 +155,7 @@ function GoalsBody({ sprint }: { sprint: Sprint }) {
                         Name who is responsible for this pillar, or change its due date
                       </button>
                     )}
+                    {g.dimensions && g.dimensions.length > 0 && <DimensionStandings dimensions={g.dimensions} />}
                     {tasksByPhase(g.tasks).map((group) => (
                       <section key={group.key}>
                         <strong style={{ display: 'block', marginTop: 10 }}>{group.title}</strong>
@@ -164,12 +165,15 @@ function GoalsBody({ sprint }: { sprint: Sprint }) {
                             <div key={t.id} className="task-row">
                               <span>
                                 <b>{t.title}</b>{t.recommended && <> <Pill tone="good" label="Recommended next step" /></>}
+                                {t.kind === 'check_first' && <> <Pill tone="neutral" label="Check first" /></>}
                                 {t.detail && <small className="cell-sub">{t.detail}</small>}
+                                {t.scope && <small className="cell-sub">Suggested scope, to confirm: {t.scope}</small>}
                                 <small className="cell-sub">
                                   {t.owner ? `Responsible: ${t.owner}` : `Suggested lead: ${lead.name}${lead.suggested ? ' (suggested)' : ''}`}
                                   {' · '}{t.due_date ? `due ${date(t.due_date)}` : 'no date yet'}
                                   {t.overdue && ' · overdue'}
                                   {t.builds_on && <> · builds on {t.builds_on}</>}
+                                  {t.after && t.after.length > 0 && <> · {afterLine(t.after).replace(/^After/, 'after')}</>}
                                   {t.completes.length > 0
                                     ? t.completes.map((c) => <span key={c.id}><br />Complete when {c.done_when}</span>)
                                     : t.evidence_due && <><br />{t.evidence_due}</>}

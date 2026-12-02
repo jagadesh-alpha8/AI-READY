@@ -611,6 +611,27 @@ export type PlanStage = 'F' | 'A' | 'O';
 /** A practice's standing: evidenced in full, partly, not yet, or no published result to read. */
 export type PracticeStatus = 'shown' | 'partly' | 'not_shown' | 'unknown';
 
+/** A suggested implementation step and what it leaves on record (2 Dec 2026); plans written before that hold plain
+ * strings. */
+export type PlanStep = string | { step: string; submit: string };
+/** How a task starts: check whether it is already done, build on what exists, or start a first version. */
+export type PlanTaskKind = 'check_first' | 'extend' | 'start' | '';
+
+/** Where one dimension stands: the stage reached (strictly in order) and its practices' standing. */
+export interface DimensionStanding {
+  code: string;
+  name: string;
+  reached: PlanStage | null;
+  reached_name: string;
+  next: PlanStage | null;
+  next_name: string;
+  stages: Record<PlanStage, 'evidenced' | 'partly' | 'not_evidenced'>;
+  evidenced: number;
+  partly: number;
+  not_evidenced: number;
+  practices: number;
+}
+
 export interface PlanPractice {
   id: string;
   label: string;
@@ -636,9 +657,14 @@ export interface PlanTaskView {
   /** The pillar's recommended next step, as the reports print it. */
   recommended?: boolean;
   /** Suggested implementation: the steps an administrator could follow (none where the writer's failed its checks). */
-  steps: string[];
+  steps: PlanStep[];
   /** A step spends money or takes on people: the task may need spending approval. */
   spending: boolean;
+  kind?: PlanTaskKind;
+  /** The proposed size of a first version, for the college to confirm. */
+  scope?: string;
+  /** The earlier-stage tasks of the same dimensions this one comes after. */
+  after?: string[];
   practices: PlanPractice[];
 }
 
@@ -647,6 +673,7 @@ export interface PlanPillarView {
   number: number;
   name: string;
   aims: { stage: PlanStage; phase: string; text: string }[];
+  dimensions?: DimensionStanding[];
   tasks: PlanTaskView[];
   /** Practices not yet evidenced in this pillar, at every time scale. */
   open: number;
@@ -708,8 +735,11 @@ export interface ReadinessTask {
   recommended: boolean;
   written: boolean;
   /** Suggested implementation, as on the plan page. */
-  steps: string[];
+  steps: PlanStep[];
   spending: boolean;
+  kind?: PlanTaskKind;
+  scope?: string;
+  after?: string[];
   stage: PlanStage | null;
   phase: string | null;
   /** Its stage lies beyond the chosen pace: no due date until the pace takes it in. */
@@ -740,6 +770,8 @@ export interface ReadinessGoal {
   dated_by_pace: boolean;
   practices: ReadinessPractice[];
   practices_shown: number;
+  /** Where each of the pillar's dimensions stands, against the newest published result. */
+  dimensions?: DimensionStanding[];
   overdue: boolean;
   tasks: ReadinessTask[];
 }
