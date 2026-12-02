@@ -7,7 +7,8 @@ from .views import (
 )
 
 from .views_plan import (
-    CyclePlanView, GapView, InitiativeView, SprintDocumentsView, TaskView, TemplateDetailView, TemplateListView,
+    CyclePlanView, GapView, InitiativeView, ReadinessPlanRefreshView, ReadinessPlanView, SprintDocumentsView, TaskView,
+    TemplateDetailView, TemplateListView,
 )
 
 _routes = [
@@ -30,6 +31,8 @@ _routes = [
     ('/initiatives/<uuid:pk>', InitiativeView, 'assessment-initiative'),
     ('/initiatives/<uuid:pk>/tasks', InitiativeView, 'assessment-initiative-tasks'),
     ('/tasks/<uuid:pk>', TaskView, 'assessment-task'),
+    ('/sprints/<uuid:sprint_id>/readiness-plan', ReadinessPlanView, 'readiness-plan'),
+    ('/sprints/<uuid:sprint_id>/readiness-plan/refresh', ReadinessPlanRefreshView, 'readiness-plan-refresh'),
     ('/templates', TemplateListView, 'assessment-templates'),
     ('/templates/<uuid:pk>', TemplateDetailView, 'assessment-template'),
     ('/score-rules', ScoreRuleView, 'assessment-score-rules'),

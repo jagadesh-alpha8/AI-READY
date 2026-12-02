@@ -51,7 +51,10 @@ function Body({ sprint }: { sprint: Sprint }) {
       </div>
       <div className="spacer" />
       <div className="section-head"><div><h2>Your foundation goals</h2><p>The first goals on the way up, built on what you already have</p></div>
-        <Link className="text-btn" to={pathOf('plancompare')}>Check your own plan against them <Icon name="chevron" size={14} /></Link></div>
+        <span style={{ display: 'flex', gap: 16 }}>
+          <Link className="text-btn" to={pathOf('goals')}>Assign and track them <Icon name="chevron" size={14} /></Link>
+          <Link className="text-btn" to={pathOf('plancompare')}>Check your own plan against them <Icon name="chevron" size={14} /></Link>
+        </span></div>
       {goals.length === 0 ? <p className="muted">No foundation goals: the foundations are already shown.</p> : (
         <div className="ws-cards">
           {goals.map((g, i) => (

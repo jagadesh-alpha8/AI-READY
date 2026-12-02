@@ -4,36 +4,253 @@ import { ActionDialog, Empty, ErrorState, Loading, Notice, PageHeading, PageLink
 import { useAccess } from '../hooks/useAccess';
 import { useCycle } from '../hooks/useCycle';
 import { useResource } from '../hooks/useResource';
-import { addTask, getPlan, updateInitiative, updateTask } from '../services/assessments';
-import type { ImprovementPlan, PlanInitiative, PlanStatus, Sprint } from '../types/api';
+import {
+  addTask, getPlan, getReadinessPlan, refreshReadinessPlan, setReadinessPace, updateInitiative, updateTask,
+} from '../services/assessments';
+import type { ImprovementPlan, PaceName, PlanInitiative, PlanStatus, ReadinessGoal, ReadinessPlan, ReadinessTask, Sprint } from '../types/api';
 import { errorMessage } from '../utils/errors';
 import { date, initials } from '../utils/format';
-
-const STATUSES: PlanStatus[] = ['planned', 'active', 'blocked', 'complete'];
-const today = () => new Date().toISOString().slice(0, 10);
+import { orderedTasks, PLAN_STATUSES, PRACTICE_WORDS, practicesLine, practiceTone, stageName, whoLeads } from '../utils/readinessPlan';
 
 export function GoalsTasks() {
   return <RequireSprint>{(sprint) => <GoalsBody sprint={sprint} />}</RequireSprint>;
 }
 
-/** Programme → goal (initiative) → task → closure evidence. Completing a task never changes the CRI by itself. */
+type Msg = { tone: 'success' | 'error'; text: string } | null;
+type Editing = { kind: 'goal'; goal: ReadinessGoal } | { kind: 'task'; task: ReadinessTask } | { kind: 'add'; goal: ReadinessGoal } | null;
+
+/**
+ * Goals and tasks (2 Dec 2026): the college's working plan, made from its published AI readiness result
+ * (backend apps/assessments/readiness_plan.py). The gap is a practice the result does not show; the goal is the
+ * foundation goal that groups those practices; the tasks are the work. A practice counts as evidenced only when a
+ * newer published result finds its record: completing tasks never changes the score.
+ */
 function GoalsBody({ sprint }: { sprint: Sprint }) {
+  const plan = useResource<ReadinessPlan>(() => getReadinessPlan(sprint.id), `readiness-plan:${sprint.id}`);
+  const [open, setOpen] = useState<string | null>(null);
+  const [editing, setEditing] = useState<Editing>(null);
+  const [msg, setMsg] = useState<Msg>(null);
+  const [busy, setBusy] = useState(false);
+
+  if (plan.loading) return <Loading label="Loading goals and tasks…" />;
+  if (plan.error) return <ErrorState error={plan.error} onRetry={() => void plan.refetch()} />;
+  const data = plan.data!;
+
+  if (!data.has_plan) {
+    return (
+      <>
+        <PageHeading page="goals" />
+        <Empty title="Your goals appear once your result is published" action={<PageLink to="plan">Choose a pace</PageLink>}>
+          {data.reason === 'unreadable'
+            ? 'The published result could not be read. InGage staff have been shown this message too.'
+            : data.staff
+              ? 'The plan is made from the published result. Publish a result under Assessment, Run and publish.'
+              : 'The plan is made from your published result: its foundation goals become goals here, with tasks you can assign and track.'}
+        </Empty>
+        {data.staff && <BenchmarkGoals sprint={sprint} />}
+      </>
+    );
+  }
+
+  const save = async (fn: () => Promise<unknown>, ok: string) => {
+    setMsg(null);
+    setBusy(true);
+    try { await fn(); await plan.refetch(); setMsg({ tone: 'success', text: ok }); } catch (e) { setMsg({ tone: 'error', text: errorMessage(e) }); }
+    finally { setBusy(false); }
+  };
+  const s = data.summary;
+  const pace = data.paces.find((p) => p.name === data.pace);
+
+  return (
+    <>
+      <PageHeading page="goals" />
+      {msg && <Notice tone={msg.tone} onClose={() => setMsg(null)}>{msg.text}</Notice>}
+      <Notice tone="info">
+        Completing a task does not change your score. A practice counts as evidenced when a new assessment finds its
+        record in your documents and that result is published.
+      </Notice>
+      {data.newer_result && data.measured_against && (
+        <Notice tone="info">
+          These goals were made from an earlier result. Progress is measured against your newest published
+          {' '}{stageName(data.measured_against.stage)}, from {date(data.measured_against.published_at)}.
+          {data.staff && (
+            <> {' '}<button className="text-btn" disabled={busy}
+              onClick={() => void save(async () => {
+                const r = await refreshReadinessPlan(sprint.id);
+                const a = r.data.has_plan ? r.data.added : undefined;
+                if (a && !a.goals && !a.practices) throw new Error('The newest result asks for nothing the plan lacks.');
+              }, 'Added what the newest result asks for.')}>Add anything new from that result</button></>
+          )}
+        </Notice>
+      )}
+
+      <div className="section-head">
+        <div>
+          <p className="muted" style={{ margin: 0 }}>
+            Made from your {stageName(data.source.stage)}. Pace: <strong>{data.pace}</strong>{pace ? ` (${pace.duration})` : ''},
+            counted from {date(data.starts_on)}.
+          </p>
+        </div>
+        {data.editable && (
+          <label className="field" style={{ minWidth: 280 }}>
+            <span className="sr-only">Pace</span>
+            <select aria-label="Pace" value={data.pace} disabled={busy}
+              onChange={(e) => void save(() => setReadinessPace(sprint.id, e.target.value as PaceName), 'Pace changed. Dates you set yourself are kept.')}>
+              {data.paces.map((p) => <option key={p.name} value={p.name}>{p.name} ({p.duration})</option>)}
+            </select>
+          </label>
+        )}
+      </div>
+
+      <div className="stat-grid">
+        <Stat label="Goals not yet complete" value={`${s.goals_open} of ${s.goals}`} note="Set a goal to Complete when its work is done" />
+        <Stat label="Tasks complete" value={`${s.tasks_done} of ${s.tasks}`} note={s.tasks ? `${Math.round((s.tasks_done / s.tasks) * 100)}% done` : 'No tasks yet'} />
+        <Stat label="Overdue tasks" value={s.tasks_overdue} note="Past their due date, not complete" />
+        <Stat label="Practices evidenced" value={`${s.practices_shown} of ${s.practices}`}
+          note={data.measured_against ? `In your published ${stageName(data.measured_against.stage)}` : 'No result is published now'} />
+      </div>
+
+      {data.goals.length === 0 ? (
+        <Empty title="Your foundations are in place" action={<PageLink to="actions">See your steps</PageLink>}>
+          Your published result already shows every foundation practice. The recommended next step in each pillar is under Steps.
+        </Empty>
+      ) : (
+        <div className="action-list">
+          {data.goals.map((g) => {
+            const lead = whoLeads(g);
+            return (
+              <article key={g.id} className="action-row-wrap">
+                <div className="action-row">
+                  <span title={`Goal ${g.number}`}>{g.number}</span>
+                  <button className="action-title" aria-expanded={open === g.id} onClick={() => setOpen(open === g.id ? null : g.id)}>
+                    <strong>{g.title}</strong>
+                    <small>{practicesLine(g)}{g.phase ? ` · phase ${g.phase} of the ${data.pace.toLowerCase()} pace` : ''}</small>
+                  </button>
+                  <span className="owner" title={lead.suggested ? 'Suggested lead: name the person responsible' : 'Responsible'}>
+                    <i>{lead.suggested ? '?' : initials(lead.name)}</i>
+                    {lead.suggested ? <em>{lead.name} (suggested)</em> : lead.name}
+                  </span>
+                  <span className={`due ${g.overdue ? 'text-danger' : ''}`}>Due {date(g.target_date)}</span>
+                  {data.editable ? (
+                    <select aria-label={`Status of goal ${g.number}`} value={g.status} disabled={busy}
+                      onChange={(e) => void save(() => updateInitiative(g.id, { status: e.target.value as PlanStatus }), 'Goal updated.')}>
+                      {PLAN_STATUSES.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                    </select>
+                  ) : <Pill status={g.status} label={g.status_label} />}
+                </div>
+                {open === g.id && (
+                  <div className="task-list">
+                    {data.editable && (
+                      <button className="text-btn" onClick={() => setEditing({ kind: 'goal', goal: g })}>
+                        Name who is responsible, or change the due date
+                      </button>
+                    )}
+                    {g.depends_on.length > 0 && <p className="muted" style={{ margin: 0 }}>Builds on: {g.depends_on.join('; ')}</p>}
+
+                    <strong style={{ marginTop: 6 }}>What this goal asks you to show</strong>
+                    {g.practices.map((p) => (
+                      <div key={p.id} className="task-row">
+                        <span><b>{p.label}</b><small className="cell-sub">Complete when {p.done_when}</small></span>
+                        <Pill tone={practiceTone(p.status)} label={PRACTICE_WORDS[p.status]} />
+                      </div>
+                    ))}
+
+                    <strong style={{ marginTop: 10 }}>Tasks</strong>
+                    {g.tasks.length === 0 && <p className="muted">No tasks yet.</p>}
+                    {orderedTasks(g.tasks).map((t) => (
+                      <div key={t.id} className="task-row">
+                        <span>
+                          <b>{t.title}</b>
+                          <small className="cell-sub">
+                            {t.owner ? `Responsible: ${t.owner}` : 'No one named yet'} · due {date(t.due_date)}
+                            {t.overdue && ' · overdue'}
+                            {t.evidence_due && <><br />{t.evidence_due}</>}
+                          </small>
+                          {data.editable && <button className="text-btn" onClick={() => setEditing({ kind: 'task', task: t })}>Edit</button>}
+                        </span>
+                        {data.editable ? (
+                          <select aria-label={`Status of ${t.title}`} value={t.status} disabled={busy}
+                            onChange={(e) => void save(() => updateTask(t.id, { status: e.target.value as PlanStatus }), 'Task updated.')}>
+                            {PLAN_STATUSES.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                          </select>
+                        ) : <Pill status={t.status} label={t.status_label} />}
+                      </div>
+                    ))}
+                    {data.editable && <button className="secondary-button" onClick={() => setEditing({ kind: 'add', goal: g })}>Add a task</button>}
+                  </div>
+                )}
+              </article>
+            );
+          })}
+        </div>
+      )}
+
+      {editing?.kind === 'goal' && (
+        <ActionDialog
+          title={`Goal ${editing.goal.number}: ${editing.goal.title}`}
+          description={editing.goal.suggested_lead ? `Suggested lead: ${editing.goal.suggested_lead}. Name the person who is responsible.` : undefined}
+          fields={[{ name: 'owner', label: 'Responsible', initial: editing.goal.owner },
+            { name: 'target_date', label: 'Due date', type: 'date', initial: editing.goal.target_date || '' }]}
+          confirmLabel="Save"
+          onSubmit={async (v) => {
+            await updateInitiative(editing.goal.id, { owner: v.owner, target_date: v.target_date || null });
+            await plan.refetch();
+            setMsg({ tone: 'success', text: 'Goal updated.' });
+          }}
+          onClose={() => setEditing(null)}
+        />
+      )}
+      {editing?.kind === 'task' && (
+        <ActionDialog
+          title={editing.task.title}
+          fields={[{ name: 'owner', label: 'Responsible', initial: editing.task.owner },
+            { name: 'due_date', label: 'Due date', type: 'date', initial: editing.task.due_date || '' }]}
+          confirmLabel="Save"
+          onSubmit={async (v) => {
+            await updateTask(editing.task.id, { owner: v.owner, due_date: v.due_date || null });
+            await plan.refetch();
+            setMsg({ tone: 'success', text: 'Task updated.' });
+          }}
+          onClose={() => setEditing(null)}
+        />
+      )}
+      {editing?.kind === 'add' && (
+        <ActionDialog
+          title={`Add a task to goal ${editing.goal.number}`}
+          fields={[{ name: 'title', label: 'Task', required: true }, { name: 'owner', label: 'Responsible' },
+            { name: 'due_date', label: 'Due date', type: 'date', initial: editing.goal.target_date || '' }]}
+          confirmLabel="Add task"
+          onSubmit={async (v) => {
+            await addTask(editing.goal.id, { title: v.title, owner: v.owner || undefined, due_date: v.due_date || undefined });
+            await plan.refetch();
+            setOpen(editing.goal.id);
+            setMsg({ tone: 'success', text: 'Task added.' });
+          }}
+          onClose={() => setEditing(null)}
+        />
+      )}
+
+      {data.staff && <BenchmarkGoals sprint={sprint} />}
+    </>
+  );
+}
+
+/**
+ * InGage staff: the benchmark improvement plan (apps/assessments/plan.py), made from a finalized benchmark
+ * assessment cycle. Separate from the college's readiness goals above; shown only when such a plan exists.
+ */
+function BenchmarkGoals({ sprint }: { sprint: Sprint }) {
   const { can, role } = useAccess();
   const { cycleId } = useCycle(sprint.institution_id);
   const plan = useResource<ImprovementPlan>(() => getPlan(cycleId), `plan:${cycleId}`, !!cycleId);
   const [open, setOpen] = useState<string | null>(null);
   const [adding, setAdding] = useState<PlanInitiative | null>(null);
-  const [msg, setMsg] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
-  const editable = can('facts.review') && !!role; // the server lets staff and the college (not viewers) edit
+  const [msg, setMsg] = useState<Msg>(null);
+  const editable = can('facts.review') && !!role;
 
-  if (!cycleId) return <><PageHeading page="goals" /><Empty title="No transformation plan yet" action={<PageLink to="plan">Transformation plan</PageLink>}>Goals come from the plan generated after a finalized assessment.</Empty></>;
-  if (plan.loading) return <Loading label="Loading goals and tasks…" />;
-  if (plan.error) return <ErrorState error={plan.error} onRetry={() => void plan.refetch()} />;
-
-  const items = plan.data!.gaps.flatMap((g) => g.initiatives.map((i) => ({ gap: g, i })));
-  const tasks = items.flatMap(({ i }) => i.tasks);
-  const overdue = tasks.filter((t) => t.status !== 'complete' && t.due_date && t.due_date < today()).length;
-  const closed = plan.data!.gaps.filter((g) => g.status === 'closed' || g.status === 'validated').length;
+  if (!cycleId || plan.loading || plan.error || !plan.data?.has_plan) return null;
+  const items = plan.data.gaps.flatMap((g) => g.initiatives.map((i) => ({ gap: g, i })));
+  if (items.length === 0) return null;
 
   const save = async (fn: () => Promise<unknown>, ok: string) => {
     setMsg(null);
@@ -42,57 +259,50 @@ function GoalsBody({ sprint }: { sprint: Sprint }) {
 
   return (
     <>
-      <PageHeading page="goals" />
+      <div className="spacer" />
+      <div className="section-head"><div><h2>Benchmark improvement plan</h2>
+        <p>InGage staff only. From the finalized benchmark assessment cycle; separate from the goals above.</p></div></div>
       {msg && <Notice tone={msg.tone} onClose={() => setMsg(null)}>{msg.text}</Notice>}
-      <Notice tone="info">Completing a task does not change the CRI. Verified closure evidence and a reassessment do.</Notice>
-      <div className="stat-grid">
-        <Stat label="Active goals" value={items.filter(({ i }) => i.status !== 'complete').length} note={`${items.length} in the plan`} />
-        <Stat label="Tasks complete" value={`${plan.data!.summary.tasks_done} / ${plan.data!.summary.tasks}`} note={plan.data!.summary.tasks ? `${Math.round((plan.data!.summary.tasks_done / plan.data!.summary.tasks) * 100)}% delivered` : 'No tasks yet'} />
-        <Stat label="Overdue" value={overdue} note="Past due, not complete" />
-        <Stat label="Closure evidence" value={`${closed} / ${plan.data!.gaps.length}`} note="Gaps validated with evidence" />
-      </div>
-      {items.length === 0 ? <Empty title="No goals in the plan yet" /> : (
-        <div className="action-list">
-          {items.map(({ gap, i }, idx) => (
-            <article key={i.id} className="action-row-wrap">
-              <div className="action-row">
-                <span>G{idx + 1}</span>
-                <button className="action-title" aria-expanded={open === i.id} onClick={() => setOpen(open === i.id ? null : i.id)}>
-                  <strong>{i.title}</strong>
-                  <small>{gap.benchmark_code} · closure evidence: {i.expected_evidence || gap.closing_evidence_title || 'to be defined'}</small>
-                </button>
-                <span className="owner"><i>{initials(i.owner || '?')}</i>{i.owner || 'Unassigned'}</span>
-                <span className="due">Due {date(i.target_date)}</span>
-                {editable ? (
-                  <select aria-label={`Status of ${i.title}`} value={i.status} onChange={(e) => void save(() => updateInitiative(i.id, { status: e.target.value as PlanStatus }), 'Goal updated.')}>
-                    {STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
-                  </select>
-                ) : <Pill status={i.status} label={i.status_label} />}
+      <div className="action-list">
+        {items.map(({ gap, i }, idx) => (
+          <article key={i.id} className="action-row-wrap">
+            <div className="action-row">
+              <span>{idx + 1}</span>
+              <button className="action-title" aria-expanded={open === i.id} onClick={() => setOpen(open === i.id ? null : i.id)}>
+                <strong>{i.title}</strong>
+                <small>{gap.benchmark_code} · evidence that closes it: {i.expected_evidence || gap.closing_evidence_title || 'to be defined'}</small>
+              </button>
+              <span className="owner"><i>{initials(i.owner || '?')}</i>{i.owner || 'Unassigned'}</span>
+              <span className="due">Due {date(i.target_date)}</span>
+              {editable ? (
+                <select aria-label={`Status of ${i.title}`} value={i.status} onChange={(e) => void save(() => updateInitiative(i.id, { status: e.target.value as PlanStatus }), 'Initiative updated.')}>
+                  {PLAN_STATUSES.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                </select>
+              ) : <Pill status={i.status} label={i.status_label} />}
+            </div>
+            {open === i.id && (
+              <div className="task-list">
+                {i.tasks.length === 0 && <p className="muted">No tasks yet.</p>}
+                {i.tasks.map((t) => (
+                  <div key={t.id} className="task-row">
+                    <span><b>{t.title}</b><small className="cell-sub">Responsible {t.owner || '—'} · due {date(t.due_date)}{t.evidence_due && ` · evidence: ${t.evidence_due}`}</small></span>
+                    {editable ? (
+                      <select aria-label={`Status of ${t.title}`} value={t.status} onChange={(e) => void save(() => updateTask(t.id, { status: e.target.value as PlanStatus }), 'Task updated.')}>
+                        {PLAN_STATUSES.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                      </select>
+                    ) : <Pill status={t.status} label={t.status_label} />}
+                  </div>
+                ))}
+                {editable && <button className="secondary-button" onClick={() => setAdding(i)}>Add task</button>}
               </div>
-              {open === i.id && (
-                <div className="task-list">
-                  {i.tasks.length === 0 && <p className="muted">No tasks yet.</p>}
-                  {i.tasks.map((t) => (
-                    <div key={t.id} className="task-row">
-                      <span><b>{t.title}</b><small className="cell-sub">Owner {t.owner || '—'} · due {date(t.due_date)}{t.evidence_due && ` · evidence: ${t.evidence_due}`}</small></span>
-                      {editable ? (
-                        <select aria-label={`Status of ${t.title}`} value={t.status} onChange={(e) => void save(() => updateTask(t.id, { status: e.target.value as PlanStatus }), 'Task updated.')}>
-                          {STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
-                        </select>
-                      ) : <Pill status={t.status} label={t.status_label} />}
-                    </div>
-                  ))}
-                  {editable && <button className="secondary-button" onClick={() => setAdding(i)}>Add task</button>}
-                </div>
-              )}
-            </article>
-          ))}
-        </div>
-      )}
+            )}
+          </article>
+        ))}
+      </div>
       {adding && (
         <ActionDialog
           title={`Add task to "${adding.title}"`}
-          fields={[{ name: 'title', label: 'Action', required: true }, { name: 'owner', label: 'Owner' }, { name: 'due_date', label: 'Due date', type: 'date' }]}
+          fields={[{ name: 'title', label: 'Action', required: true }, { name: 'owner', label: 'Responsible' }, { name: 'due_date', label: 'Due date', type: 'date' }]}
           confirmLabel="Add task"
           onSubmit={async (v) => {
             await addTask(adding.id, { title: v.title, owner: v.owner || undefined, due_date: v.due_date || undefined });
