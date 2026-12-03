@@ -27,6 +27,8 @@ class Command(BaseCommand):
         parser.add_argument('--save', action='store_true', help='Store the plan for the run (not with --export).')
         parser.add_argument('--packets', action='store_true', help='Print what each pillar is given; no model call.')
         parser.add_argument('--out', help='Write the JSON here instead of printing it.')
+        parser.add_argument('--concurrency', type=int, default=3,
+                            help='pillars written side by side (default 3; run 4 took 34 minutes one at a time)')
         parser.add_argument('--max-calls', type=int, default=None)
         parser.add_argument('--pace', choices=['Immediate', 'Progressive', 'Gradual'],
                             help='With --text: the time scale to print.')
@@ -68,6 +70,7 @@ class Command(BaseCommand):
         # As the job does: a failed request leaves its pillar's tasks on their plain form instead of ending the
         # command (2 Dec 2026, run 4: one truncated reply stopped the whole plan); an empty account still stops it.
         written = tp.write(target, default_model(writing=True), max_calls=options['max_calls'] or tp.MAX_CALLS,
+                           concurrency=options['concurrency'],
                            skip_error=lambda exc: recoverable_failure(exc) and not isinstance(exc, ProviderQuotaExhausted))
         tasks = sum(len(p['tasks']) for p in written['pillars'].values())
         self.stdout.write(f"{written['calls']} calls; {tasks} tasks; {len(written['fallbacks'])} practices on their "
