@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { afterLine, monthsLabel, orderedTasks, practicesLine, practiceTone, stageName, standingLine, stageStatus, stepParts, tasksByPhase, whoLeads, PRACTICE_WORDS } from './readinessPlan.ts';
+import { afterLine, monthsLabel, orderedTasks, practicesLine, tasksLine, practiceTone, stageName, standingLine, stageStatus, stepParts, tasksByPhase, whoLeads, PRACTICE_WORDS } from './readinessPlan.ts';
 
 const task = (id: string, status: 'planned' | 'active' | 'blocked' | 'complete', phase: string | null = 'Foundations', later = false) => ({
   id, title: id, detail: '', builds_on: '', suggested_lead: '', lead_is_suggested: false, recommended: false,
@@ -74,4 +74,12 @@ test('what a task comes after', () => {
   assert.equal(afterLine([]), '');
   assert.equal(afterLine(['Adopt a policy.']), 'After: Adopt a policy');
   assert.equal(afterLine(['Adopt a policy.', 'Apply it.', 'Name a lead.']), 'After: Adopt a policy, and 2 more');
+});
+
+test('a pillar line counts tasks out of its tasks, and practices out of the whole pillar', () => {
+  const t = (status: string, later = false) => ({ status, later }) as never;
+  const dim = (evidenced: number) => ({ practices: 6, evidenced }) as never;
+  const goal = { tasks: [t('complete'), t('planned'), t('complete', true)], dimensions: [dim(1), dim(1), dim(2), dim(1)] };
+  assert.equal(tasksLine(goal as never, 2), "1 of 2 tasks done · at the last assessment, 5 of this pillar's 24 practices were in place");
+  assert.equal(tasksLine({ tasks: [], dimensions: [] } as never, 1), '0 of 1 task done');
 });
