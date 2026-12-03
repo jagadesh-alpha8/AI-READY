@@ -16,15 +16,15 @@
 <section class="pb x"><div class="run" data-doc="{{ v.institution }}  ·  AI Readiness Assessment  ·  {{ stage }}" data-foot="{{ exported|date:'F Y' }}{% if v.standard_version %}  ·  Assessment standard, version {{ v.standard_version }}{% endif %}"></div>
 <div class="kicker">Executive summary</div><h1 class="title">{{ v.title }}</h1>
 <div class="rating"><div class="num"><div class="big">{{ v.confirmed_whole }}<small>out of 100</small></div><div class="tier">{{ v.level.name }}</div>
-{% if v.stage1 and v.held_whole %}<div class="more">Up to {{ v.held_whole }} further point{{ v.held_whole|pluralize }} can be added if documents support the follow-up answers.</div>{% elif not v.stage1 %}<div class="more">Final result, after the follow-up questions.</div>{% endif %}</div>
+{% if v.stage1 and v.held_whole %}<div class="more">Answers to the follow-up questions, with a document for each, can add up to {{ v.held_whole }} point{{ v.held_whole|pluralize }}.</div>{% elif not v.stage1 %}<div class="more">Final result, after the follow-up questions.</div>{% endif %}</div>
 <div class="scale"><div class="axis"><i class="c" style="width:{{ v.score|pct }}%"></i>{% if v.stage1 and v.held_whole %}<i class="h" style="left:{{ v.score|pct }}%;width:{{ v.held_points|pct }}%"></i>{% endif %}</div>
 <div class="cells">{% for l in v.levels %}<div class="cell{% if forloop.counter0 == v.level_index %} on{% endif %}"><div class="n">{{ l.name }}</div><div class="r">{{ l.from }} to {% if l.to is not None %}{{ l.to }}{% else %}100{% endif %}</div><div class="d">{{ l.meaning }}</div></div>{% endfor %}</div></div></div>
 {% if v.executive and v.executive.finding_refs %}<div class="sec"><div class="kicker">{% term "key_findings" %}</div><div class="findings">{% for f in v.executive.finding_refs %}<div class="finding"><div class="n">{{ forloop.counter }}</div><p>{{ f.text }}</p>{% if f.pillars %}<div class="ref">{{ f.pillars }}</div>{% endif %}</div>{% endfor %}</div></div>{% endif %}
 <div class="sec"><div class="ex-h"><span class="no">Exhibit 1</span><span class="t">{{ v.tier_spread }}</span></div>
 <div class="chart"><div class="crow head"><div class="no"></div><div class="nm">Pillar</div><div class="bars">{% for l in v.levels %}<span>{{ l.name }}</span>{% endfor %}</div><div class="sc">Score</div><div class="tr">Rating tier</div></div>
-{% for a in v.pillars %}<div class="crow"><div class="no">{{ a.number }}</div><div class="nm">{{ a.name }}</div><div class="bars"><i class="c" style="width:{{ a.score|pct }}%"></i>{% if v.stage1 and a.to_confirm %}<i class="h" style="width:{{ a.to_confirm|pct }}%"></i>{% endif %}</div><div class="sc">{{ a.score|whole }}{% if v.stage1 and a.to_confirm %}<small>+{{ a.to_confirm|whole }}</small>{% endif %}</div><div class="tr">{{ a.level.name }}</div></div>
+{% for a in v.pillars %}<div class="crow"><div class="no">{{ a.number }}</div><div class="nm">{{ a.name }}</div><div class="bars"><i class="c" style="width:{{ a.score|pct }}%"></i></div><div class="sc">{{ a.score|whole }}</div><div class="tr">{{ a.level.name }}</div></div>
 {% endfor %}</div>
-<div class="src"><span class="key c"></span>Evidenced in the documents reviewed{% if v.stage1 and v.held_whole %} &nbsp;&nbsp; <span class="key h"></span>Can be added at follow-up, where documents support the answers{% endif %} &nbsp;&nbsp; Scores are out of 100.</div></div>
+<div class="src">Scores are out of 100 and count what the documents show.</div></div>
 <div class="basis"><div class="kicker">{% term "how_to_read" %}</div><p>This assessment is based on {{ v.documents|thousands }} document{{ v.documents|pluralize }} submitted by {{ v.institution }}, reviewed against {{ v.requirements }} practices in nine pillars of AI readiness. Scores reflect documented evidence only: a practice in operation but not documented is not credited. Approach and limitations are on <a class="pref" href="#approach"></a>.</p></div>
 </section>
 
@@ -34,7 +34,7 @@
 <div class="sec"><div class="ex-h"><span class="no">Exhibit 2</span><span class="t">{% term "path_to_next" %}, and the immediate next step on each priority</span></div>
 <div class="prio"><div class="prow head"><div style="flex:0 0 7mm"></div><div style="flex:0 0 78mm">Priority</div><div style="flex:1">Immediate next step</div></div>
 {% for p in v.executive.priorities %}<div class="prow"><div class="n">{{ forloop.counter }}</div><div class="p"><p>{{ p.text }}</p><div class="tag">Pillar {{ p.number }}  ·  {{ p.pillar_name }}  ·  <a class="pref" href="#pillar-{{ p.number }}"></a></div></div>
-<div class="s">{% if p.step %}<p><b>{{ p.step.title }}</b></p>{% if p.step.lead %}<div class="tag">Lead: {{ p.step.lead|capfirst }}</div>{% endif %}{% endif %}</div></div>{% endfor %}</div>
+<div class="s">{% if p.step %}<p><b>{{ p.step.title }}</b></p>{% if p.step.lead %}<div class="tag">Suggested lead: {{ p.step.lead|capfirst }}</div>{% endif %}{% endif %}</div></div>{% endfor %}</div>
 <p class="note">{% term "foundations_line" word=v.word_title score=v.executive.basics_whole %}</p></div>
 {% if v.other_steps %}<div class="sec"><div class="kicker">{% term "other_steps" %}</div><div class="others">{% for o in v.other_steps %}<div class="orow"><div class="no">{{ o.number }}</div><div class="nm">{{ o.name }}</div><div class="st">{{ o.step.title }}</div><div class="pg"><a class="pref" href="#pillar-{{ o.number }}"></a></div></div>{% endfor %}</div></div>{% endif %}
 {% else %}<h1 class="title n">Recommended next steps, one in each pillar</h1>

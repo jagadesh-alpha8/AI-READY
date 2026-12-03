@@ -491,9 +491,15 @@ class NextStepsFlowTests(APITestCase):
         for _ in range(2):
             self.detail(run)
         html = self.client.get(f'{self.base}/{run.pk}/report', {'file': 'html', 'audience': 'summary'})
-        # The v5 card prints the step's title, what it builds on, who leads it and when it is done.
-        self.assertIn('to put this in place', html.content.decode())
-        self.assertIn('<em>Complete when</em>', html.content.decode())
+        # The pillar block prints the step's title, what it builds on, who leads it and when it is done, as whole
+        # sentences (3 Dec 2026): never "Lead:" or "Complete when" as labels inside the paragraph.
+        page = html.content.decode()
+        self.assertIn('to put this in place', page)
+        self.assertIn('The step is complete when', page)
+        self.assertIn('should lead it.', page)
+        self.assertNotIn('<em>Lead:</em>', page)
+        self.assertNotIn('<em>Complete when</em>', page)
+        self.assertNotIn('no other office is designated', page)
         self.assertEqual(CapabilityNextSteps.objects.filter(run=run).count(), 1)
         self.assertEqual(SecondLayerJob.objects.filter(run=run, operation='next_steps').count(), 1)
 

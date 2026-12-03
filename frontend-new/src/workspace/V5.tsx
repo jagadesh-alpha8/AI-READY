@@ -88,7 +88,7 @@ export function ChartV5({ v, areasLink = true }: { v: ScreenView; areasLink?: bo
     <section className="surface surface-pad v5-chart" aria-label="Where you stand">
       <div className="section-head">
         <div><h2>Where you stand, overall and in each of the nine areas</h2>
-          <p>{held ? 'The lighter part of each bar is to be confirmed by your follow-up answers.' : 'One star for every 20 points.'}</p></div>
+          <p>{held ? 'The lighter part of the overall bar is what the follow-up answers can add.' : 'One star for every 20 points.'}</p></div>
         {areasLink && <Link className="text-btn" to={pathOf('areas')}>Open the areas</Link>}
       </div>
       <div className="v5-gx">
@@ -104,8 +104,8 @@ export function ChartV5({ v, areasLink = true }: { v: ScreenView; areasLink?: bo
         {v.cards.map((a) => (
           <div className="v5-gx-row" key={a.code}>
             <div className="l"><strong>{a.name}</strong><span>{a.definition}</span></div>
-            <div className="b"><BarV5 score={a.score} extra={held ? a.to_confirm : 0} /></div>
-            <div className="n">{round(a.score)}{held && a.to_confirm >= 0.5 && <span className="plus">+{round(a.to_confirm)}</span>}</div>
+            <div className="b"><BarV5 score={a.score} /></div>
+            <div className="n">{round(a.score)}</div>
           </div>
         ))}
       </div>

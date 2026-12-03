@@ -21,9 +21,9 @@ import { dateTime, num, pct, tidyText, valueText } from '../utils/format';
 /** The two reports for the institution (23 Nov): a short leadership report and the full detail. */
 const REPORTS = [
   { audience: 'summary' as const, icon: 'file', title: 'Leadership report',
-    text: 'Your level and stars, the nine areas at a glance, where you are strong, where to focus and what to do next.', meta: 'Six pages · for leadership and the board' },
+    text: 'The rating and the score, the nine pillars at a glance, the three priorities with a first step on each, then each pillar with its strengths, gaps and next step.', meta: 'For the governing body' },
   { audience: 'detailed' as const, icon: 'assessment', title: 'Detailed report',
-    text: 'Every practice in all nine areas: what your documents show, the document and page it was found on, and the next step.', meta: 'Every practice · for the teams doing the work' },
+    text: 'Every practice in all nine pillars: what the documents show, the document and page it was found on, and what to do next.', meta: 'For the teams doing the work' },
 ];
 
 /** Handoff outputs (6.17) and which ones the backend produces today. */
@@ -134,7 +134,7 @@ function ReportsBody({ sprint }: { sprint: Sprint }) {
             {rows.map((row) => (
               <section key={row.runId} className="ws-report-group">
                 <h2 className="ws-report-group-title">{row.final ? 'Final result' : STAGE_ONE}{row.when && <small>{row.when}</small>}</h2>
-                <ReportCards sprintId={sprint.id} runId={row.runId} staff={staff} download={download} />
+                <ReportCards sprintId={sprint.id} runId={row.runId} staff={staff} />
                 {staff && <details className="ws-technical">
                   <summary>Technical appendix (for InGage)</summary>
                   <p className="muted">Every requirement, model decision and source page, for review and audit.</p>
@@ -197,13 +197,18 @@ function ReportsBody({ sprint }: { sprint: Sprint }) {
  * download them (the draft gate, capability/publication.py): until then the college is told they are being written,
  * and InGage staff can open them marked Draft, with the reasons.
  */
-function ReportCards({ sprintId, runId, staff, download }: {
-  sprintId: string; runId: string; staff: boolean; download: (fn: () => Promise<void>) => Promise<void>;
-}) {
+function ReportCards({ sprintId, runId, staff }: { sprintId: string; runId: string; staff: boolean }) {
   const readiness = useResource<ReportReadiness>(() => getReportReadiness(sprintId, runId), `ws-ready:${runId}`);
   const ready = !!readiness.data?.ready;
   const draft = !!readiness.data && !ready;
   const open = staff || ready;
+  // Which button is waiting, and a failure to show (3 Dec 2026, Harsha: "clicking open or download does nothing").
+  const [busy, setBusy] = useState('');
+  const [failed, setFailed] = useState('');
+  const run = async (key: string, fn: () => Promise<void>) => {
+    setBusy(key); setFailed('');
+    try { await fn(); } catch { setFailed(key); } finally { setBusy(''); }
+  };
   return (
     <>
       {draft && (staff
@@ -217,9 +222,15 @@ function ReportCards({ sprintId, runId, staff, download }: {
             <p>{r.text}</p>
             <small className="ws-source">{r.meta}</small>
             <div className="ws-row">
-              <button className="primary-action" disabled={!open || (readiness.loading && !readiness.data)} onClick={() => void download(() => openCapabilityReport(sprintId, runId, r.audience))}>Open</button>
-              <button className="secondary-button" disabled={!open || (readiness.loading && !readiness.data)} onClick={() => void download(() => downloadCapabilityReport(sprintId, runId, 'pdf', r.audience))}>Download PDF</button>
+              <button className="primary-action" disabled={!open || !!busy || (readiness.loading && !readiness.data)}
+                onClick={() => void run(`open:${r.audience}`, () => openCapabilityReport(sprintId, runId, r.audience))}>
+                {busy === `open:${r.audience}` ? 'Preparing the report…' : 'Open'}</button>
+              <button className="secondary-button" disabled={!open || !!busy || (readiness.loading && !readiness.data)}
+                onClick={() => void run(`pdf:${r.audience}`, () => downloadCapabilityReport(sprintId, runId, 'pdf', r.audience))}>
+                {busy === `pdf:${r.audience}` ? 'Preparing the PDF…' : 'Download PDF'}</button>
             </div>
+            {busy.endsWith(`:${r.audience}`) && <p className="muted" role="status" style={{ fontSize: 13 }}>The first time a report is opened it can take up to a minute to prepare.</p>}
+            {failed.endsWith(`:${r.audience}`) && <p role="alert" style={{ fontSize: 13 }}>The report could not be prepared. Please try again; if it fails again, tell InGage.</p>}
           </article>
         ))}
       </div>

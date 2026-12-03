@@ -168,7 +168,7 @@ function OverviewV5({ v, sprint, runId, final, closed, left }: {
           <TitleV6 v={v} kicker={final ? 'Final result' : 'Stage 1 result · from the documents'} />
           <ScaleV6 v={v} />
           <FindingsV6 v={v} />
-          <p className="muted v6-docs">Read from the {v.documents.toLocaleString('en-IN')} documents{v.pages ? ` (${v.pages.toLocaleString('en-IN')} pages)` : ''} you sent, against {v.requirements} practices in nine pillars. A practice counts only where a document shows it.</p>
+          <p className="muted v6-docs"><strong>How this was reached.</strong> InGage read the {v.documents.toLocaleString('en-IN')} document{v.documents === 1 ? '' : 's'}{v.pages ? ` (${v.pages.toLocaleString('en-IN')} pages)` : ''} the {v.word_title || v.institution_word} sent, and looked for {v.requirements} practices of an AI-ready institution, grouped into nine pillars. A practice counts only where a document shows it.</p>
         </div>
         <div className="v6-page"><PillarChartV6 v={v} /></div>
         {v.level.next && v.executive?.priorities.length ? <div className="v6-page"><PathV6 v={v} /></div> : <NextLevelV5 v={v} />}
@@ -273,8 +273,8 @@ function NextStepBox({ v, sprintId, runId, final, closed, left, step }: {
   return (
     <section className="v5-next" aria-label="Your next step">
       <div className="eb">{eb}</div>
-      <h2>Answer the follow-up questions, with a document for each{more > 0 ? `, to confirm up to ${more} more point${more === 1 ? '' : 's'}` : ''}.</h2>
-      <p>An answer counts when a document supports it. Your final result follows once the questions are closed.{left !== null && left > 0 ? ` ${left} question${left === 1 ? '' : 's'} left.` : ''}</p>
+      <h2>Answer the follow-up questions, and attach a document to each answer.</h2>
+      <p>{more > 0 ? `The answers can add up to ${more} point${more === 1 ? '' : 's'} to this result. ` : ''}An answer counts only when a document supports it. The final result follows once the questions are closed.{left !== null && left > 0 ? ` ${left} question${left === 1 ? '' : 's'} left.` : ''}</p>
       <div className="row"><Link className="btn-ol" to={pathOf('questionnaire')}>Answer the questions</Link></div>
     </section>
   );

@@ -515,13 +515,32 @@ def instruction(standards):
     return ('Make sure ' + ', and '.join(lower(s) for s in parts) + '.') if parts else ''
 
 
+_LEADING_ARTICLE = re.compile(r'^(The|A|An)\s+(?=\S)')
+
+
+def follows(phrase):
+    """A noun phrase that follows "This builds on" mid-sentence: a leading article in lower case ("The IQAC's online
+    appraisal system" -> "the IQAC's ..."), names and abbreviations untouched (3 Dec 2026, Harsha: "This builds on The
+    list ...")."""
+    phrase = (phrase or '').strip().rstrip('.')
+    return _LEADING_ARTICLE.sub(lambda m: m.group(1).lower() + ' ', phrase)
+
+
+def with_the(office):
+    """An office as a sentence's subject: "the IT Manager", "the Internal Quality Assurance Cell (IQAC)", "the office
+    responsible for ...". Every lead is an office, body or role (never a person: next_steps.PERSON), so each takes "the"."""
+    office = (office or '').strip()
+    if not office or re.match(r'(?i)the\s', office):
+        return office[:1].lower() + office[1:] if office[:4] == 'The ' else office
+    return 'the ' + office
+
+
 def step_view(action):
     """A step as the reports print it: the title, its kind, what it builds on, who leads it and when it is done."""
     owner = action.get('owner') or {}
+    # The office as named; lead_suggested says it is a generic role (3 Dec 2026: screens print "Suggested lead", the
+    # reports "Where no office is designated, ... should lead it"). Never a bracket glued to the name.
     lead = owner.get('name') or ''
-    if lead:
-        # House style (30 Nov 2026): no "(suggested)"; a generic role is offered as the natural home for the step.
-        lead += ' (where no other office is designated)' if owner.get('suggested') else ''
     standards = [practice_label(r['id'])[1] for r in sorted(action.get('requirements') or [], key=lambda r: r['id'])]
     written = bool(action.get('generated'))
     title = action.get('action') if written else (instruction(standards) or action.get('title', ''))
@@ -529,12 +548,15 @@ def step_view(action):
         builds = NOTHING_YET
     else:
         builds = action.get('builds_on') or ''
-    return {'title': title, 'kind': KIND_LABELS.get(action.get('kind') or '', ''), 'builds_on': builds, 'lead': lead,
-            'done_when': [r['done_when'] for r in action.get('requirements') or [] if r.get('done_when')],
+    lines = [r['done_when'] for r in sorted((r for r in action.get('requirements') or [] if r.get('done_when')),
+                                            key=lambda r: r['id'])]
+    return {'title': title, 'kind': KIND_LABELS.get(action.get('kind') or '', ''), 'builds_on': follows(builds),
+            'lead': lead, 'lead_suggested': bool(lead and owner.get('suggested')), 'lead_the': with_the(lead),
+            # One line per practice, in rubric order: the screens print each as its own "Done when" row.
+            'done_when': lines,
             # In rubric order (F1 before F2), whatever order the step was chosen in. Every line stands alone
             # (done-when-3, 2 Dec 2026), so none is swapped for another sentence here.
-            'done_when_text': _and([r['done_when'] for r in sorted(
-                (r for r in action.get('requirements') or [] if r.get('done_when')), key=lambda r: r['id'])]),
+            'done_when_text': _and(lines),
             'start': action.get('kind') == 'start', 'written': written, 'first_step': action.get('first_step') or '',
             'have': action.get('have') or [], 'related': action.get('related') or []}
 
@@ -914,8 +936,8 @@ def for_screens(view):
     """What the website's Overview, Readiness areas and practices screens print: the same pieces as the reports
     (build brief: one set of pieces, so the reports and the website can't drift apart), trimmed to what they show."""
     def step(s):
-        return None if not s else {k: s[k] for k in ('title', 'kind', 'builds_on', 'lead', 'done_when_text', 'start',
-                                                    'written', 'first_step')}
+        return None if not s else {k: s.get(k) for k in ('title', 'kind', 'builds_on', 'lead', 'lead_suggested', 'lead_the',
+                                                        'done_when', 'done_when_text', 'start', 'written', 'first_step')}
     cards = []
     # The v6 layout (1 Dec 2026): the pillars in rubric order, numbered 1 to 9, as in the reports.
     for a in view.get('pillars') or view['cards']:

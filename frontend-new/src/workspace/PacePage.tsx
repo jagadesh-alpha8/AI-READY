@@ -9,6 +9,7 @@ import { getTransformationPlan, writeTransformationPlan } from '../services/capa
 import type { DimensionStanding, DurationOption, PaceName, PlanPillarView, PlanStep, PlanTaskView, ReadinessPlan, Sprint, TransformationPlanResponse } from '../types/api';
 import { errorMessage } from '../utils/errors';
 import { afterLine, monthsLabel, PRACTICE_WORDS, practiceTone, stageStatus, standingLine, stepParts } from '../utils/readinessPlan';
+import { asLine, countWords, FactRows } from './FactRows';
 import { Icon } from './Icon';
 import { NoResult } from './NoResult';
 import { useResultView } from './useResult';
@@ -130,14 +131,15 @@ function Body({ sprint }: { sprint: Sprint }) {
               )}
               {plan.written && (
                 <p className="muted" style={{ fontSize: 13 }}>
-                  Each task has a suggested implementation: steps written from your own documents as a starting point.
-                  Adapt them to how your institution works; they are suggestions, not part of the assessment.
+                  Each task has suggested steps, written from your own documents as a starting point. Adapt them to how
+                  your institution works; they are suggestions, not part of the assessment.
                 </p>
               )}
               <div className="plan-pillars">
                 {plan.pillars.map((p) => <PillarPlan key={`${plan.pace}:${p.code}`} pillar={p}
                   open={p.code === plan.pillars.find((x) => x.tasks.length)?.code} />)}
               </div>
+              <RecordsNote />
             </>
           )}
         </>
@@ -150,6 +152,16 @@ function Body({ sprint }: { sprint: Sprint }) {
         <Link className="text-btn" to={pathOf('plancompare')}>Check your own plan <Icon name="chevron" size={14} /></Link>
       </div>
     </>
+  );
+}
+
+/** How a plan's work comes to count (3 Dec 2026, Harsha: "it says submit; is there a way to submit?"). Nothing is
+ * submitted between assessments: the records are what the next assessment reads. */
+export function RecordsNote() {
+  return (
+    <p className="plan-records"><strong>Keep the records these steps produce.</strong> Completing a task here does not
+      change the score. A practice counts when a document shows it, so the records are what the next assessment reads.
+      Send them with your documents then.</p>
   );
 }
 
@@ -216,32 +228,34 @@ function PillarPlan({ pillar, open }: { pillar: PlanPillarView; open: boolean })
   );
 }
 
+/** Why a task says "Check first": on a Stage 1 result, a practice not found in the documents may exist without having
+ * been sent; one partly found may have the rest on file. Either way, check before starting new work. */
+export function checkFirstWhy(statuses: string[]) {
+  return statuses.every((s) => s === 'not_shown')
+    ? 'Nothing on this was found in the documents. It may exist without having been sent, so check before starting new work.'
+    : 'Part of this was found in the documents. The rest may already exist, so check and put it on record before starting new work.';
+}
+
 function PlanTask({ task }: { task: PlanTaskView }) {
   return (
     <li className="plan-task">
       <div className="plan-task-head">
-        <strong>{task.action}</strong>
-        {task.recommended && <Pill tone="good" label="Recommended next step" />}
+        {task.recommended && <Pill tone="good" label="Start here" />}
         {task.kind === 'check_first' && <Pill tone="neutral" label="Check first" />}
       </div>
+      <strong className="v6-step-title">{asLine(task.action)}</strong>
+      {task.kind === 'check_first' && <p className="plan-check-why">{checkFirstWhy(task.practices.map((p) => p.status))}</p>}
       {/* One layer of how-to: the steps carry out the task's brief (a recommended step's first step is their step 1),
           so the brief shows only where a task has no steps. */}
       {task.how && task.steps.length === 0 && <p>{task.how}</p>}
-      {task.scope && <p className="plan-task-scope"><span className="muted">Suggested scope, to confirm:</span> {task.scope}</p>}
-      <p className="plan-task-meta">
-        {task.builds_on && <>Builds on {task.builds_on}. </>}
-        Led by {task.owner.name}{task.owner.suggested ? ' (suggested)' : ''}.
-        {task.after && task.after.length > 0 && <> {afterLine(task.after)}.</>}
-      </p>
+      <FactRows rows={[
+        { label: 'Suggested size', text: asLine(task.scope) },
+        { label: 'Builds on', text: asLine(task.builds_on) },
+        { label: 'Suggested lead', text: asLine(task.owner.name) },
+        { label: 'Comes after', text: task.after?.length ? asLine(afterLine(task.after).replace(/^After: /, '')) : '' },
+        ...task.practices.map((p) => ({ label: 'Done when', text: <>{asLine(p.done_when)} <Pill tone={practiceTone(p.status)} label={PRACTICE_WORDS[p.status]} /></> })),
+      ]} />
       {task.steps.length > 0 && <SuggestedSteps steps={task.steps} spending={task.spending} />}
-      <ul className="plan-practices">
-        {task.practices.map((p) => (
-          <li key={p.id}>
-            <span className="muted">Complete when {p.done_when}</span>
-            <Pill tone={practiceTone(p.status)} label={PRACTICE_WORDS[p.status]} />
-          </li>
-        ))}
-      </ul>
     </li>
   );
 }
@@ -261,13 +275,13 @@ export function SuggestedSteps({ steps, spending }: { steps: PlanStep[]; spendin
   return (
     <details className="plan-steps">
       <summary>
-        Suggested implementation ({steps.length} step{steps.length === 1 ? '' : 's'})
+        How to do it: {countWords(steps.length, 'suggested step')}
         {spending && <> <Pill tone="warn" label="May need spending approval" /></>}
       </summary>
       <ol>
         {steps.map((s, i) => {
           const { step, submit } = stepParts(s);
-          return <li key={i}>{step}{submit && <small className="plan-step-submit">To submit: {submit}</small>}</li>;
+          return <li key={i}>{step}{submit && <small className="plan-step-submit">Record to keep: {submit}</small>}</li>;
         })}
       </ol>
     </details>
