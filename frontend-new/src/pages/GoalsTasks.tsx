@@ -4,6 +4,7 @@ import { ActionDialog, Empty, ErrorState, Loading, Notice, PageHeading, PageLink
 import { useAccess } from '../hooks/useAccess';
 import { useCycle } from '../hooks/useCycle';
 import { DimensionStandings, SuggestedSteps } from '../workspace/PacePage';
+import { asLine, FactRows } from '../workspace/FactRows';
 import { useResource } from '../hooks/useResource';
 import {
   addTask, getPlan, getReadinessPlan, refreshReadinessPlan, setReadinessPace, updateInitiative, updateTask,
@@ -164,20 +165,20 @@ function GoalsBody({ sprint }: { sprint: Sprint }) {
                           return (
                             <div key={t.id} className="task-row">
                               <span>
-                                <b>{t.title}</b>{t.recommended && <> <Pill tone="good" label="Recommended next step" /></>}
+                                {t.recommended && <Pill tone="good" label="Start here" />}
                                 {t.kind === 'check_first' && <> <Pill tone="neutral" label="Check first" /></>}
-                                {t.detail && <small className="cell-sub">{t.detail}</small>}
-                                {t.scope && <small className="cell-sub">Suggested scope, to confirm: {t.scope}</small>}
-                                <small className="cell-sub">
-                                  {t.owner ? `Responsible: ${t.owner}` : `Suggested lead: ${lead.name}${lead.suggested ? ' (suggested)' : ''}`}
-                                  {' · '}{t.due_date ? `due ${date(t.due_date)}` : 'no date yet'}
-                                  {t.overdue && ' · overdue'}
-                                  {t.builds_on && <> · builds on {t.builds_on}</>}
-                                  {t.after && t.after.length > 0 && <> · {afterLine(t.after).replace(/^After/, 'after')}</>}
-                                  {t.completes.length > 0
-                                    ? t.completes.map((c) => <span key={c.id}><br />Complete when {c.done_when}</span>)
-                                    : t.evidence_due && <><br />{t.evidence_due}</>}
-                                </small>
+                                <b style={{ display: 'block' }}>{t.title}</b>
+                                {t.detail && t.steps.length === 0 && <small className="cell-sub">{t.detail}</small>}
+                                <FactRows rows={[
+                                  t.owner ? { label: 'Responsible', text: asLine(t.owner) } : { label: 'Suggested lead', text: asLine(lead.name) },
+                                  { label: 'Due', text: t.due_date ? `${date(t.due_date)}${t.overdue ? ' (overdue)' : ''}` : 'No date yet' },
+                                  { label: 'Suggested size', text: asLine(t.scope) },
+                                  { label: 'Builds on', text: asLine(t.builds_on) },
+                                  { label: 'Comes after', text: t.after?.length ? asLine(afterLine(t.after).replace(/^After: /, '')) : '' },
+                                  ...(t.completes.length > 0
+                                    ? t.completes.map((c) => ({ label: 'Done when', text: asLine(c.done_when) }))
+                                    : [{ label: 'Done when', text: t.evidence_due ? asLine(t.evidence_due) : '' }]),
+                                ]} />
                                 {t.steps.length > 0 && <SuggestedSteps steps={t.steps} spending={t.spending} />}
                                 {data.editable && <button className="text-btn" onClick={() => setEditing({ kind: 'task', task: t })}>Edit</button>}
                               </span>

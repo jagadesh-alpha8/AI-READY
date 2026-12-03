@@ -104,6 +104,38 @@ class ReadingFixesTests(SimpleTestCase):
                         step['done_when_text'].index('includes a practice task'))
 
 
+class StepFieldTests(SimpleTestCase):
+    """A step's parts as the screens (labelled rows) and the reports (whole sentences) take them (3 Dec 2026)."""
+
+    def test_what_a_step_builds_on_reads_mid_sentence(self):
+        self.assertEqual(p.follows("The IQAC's online faculty appraisal system"), "the IQAC's online faculty appraisal system")
+        self.assertEqual(p.follows('An ERP complaints route.'), 'an ERP complaints route')
+        self.assertEqual(p.follows('Learning Management System (LMS) and Moodle'), 'Learning Management System (LMS) and Moodle')
+        self.assertEqual(p.follows('Theory of Change workshops'), 'Theory of Change workshops')
+        self.assertEqual(p.follows(''), '')
+
+    def test_a_lead_takes_the_as_a_sentence_subject(self):
+        self.assertEqual(p.with_the('IT Manager'), 'the IT Manager')
+        self.assertEqual(p.with_the('Internal Quality Assurance Cell (IQAC)'), 'the Internal Quality Assurance Cell (IQAC)')
+        self.assertEqual(p.with_the('the office responsible for academic policy'), 'the office responsible for academic policy')
+        self.assertEqual(p.with_the('The Board of Management'), 'the Board of Management')
+        self.assertEqual(p.with_the(''), '')
+
+    def test_a_suggested_lead_is_a_flag_never_a_bracket_on_the_name(self):
+        step = p.step_view({'generated': True, 'action': 'Extend the policy.', 'builds_on': 'The Plagiarism Policy',
+                            'owner': {'name': 'the office responsible for academic policy', 'suggested': True},
+                            'requirements': [{'id': 'AIQIF-C2.1.F2', 'done_when': 'b holds.'},
+                                             {'id': 'AIQIF-C2.1.F1', 'done_when': 'a holds.'}]})
+        self.assertEqual(step['lead'], 'the office responsible for academic policy')
+        self.assertTrue(step['lead_suggested'])
+        self.assertEqual(step['builds_on'], 'the Plagiarism Policy')
+        self.assertEqual(step['done_when'], ['a holds.', 'b holds.'])   # one line per practice, rubric order
+        named = p.step_view({'generated': True, 'action': 'x', 'owner': {'name': 'IT Manager', 'suggested': False},
+                             'requirements': []})
+        self.assertFalse(named['lead_suggested'])
+        self.assertEqual(named['lead_the'], 'the IT Manager')
+
+
 class UnreadableQuotationTests(SimpleTestCase):
     """The kinds of shard extraction leaves in a record's quotations (test 13, 26 Nov), and rows that read fine."""
 

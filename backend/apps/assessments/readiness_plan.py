@@ -297,7 +297,8 @@ def _status(credit):
 
 def _task(t, today, in_pace):
     from apps.scoring.capability.transformation_plan import PHASE_NAMES
-    return {'id': str(t.id), 'title': t.title, 'detail': t.detail, 'builds_on': t.builds_on,
+    from apps.scoring.capability.presentation import follows
+    return {'id': str(t.id), 'title': t.title, 'detail': t.detail, 'builds_on': follows(t.builds_on),
             'suggested_lead': t.suggested_lead, 'lead_is_suggested': t.lead_is_suggested,
             'recommended': t.recommended, 'written': t.written, 'stage': t.stage or None,
             'steps': list(t.steps or []), 'spending': t.spending, 'kind': t.kind, 'scope': t.scope,

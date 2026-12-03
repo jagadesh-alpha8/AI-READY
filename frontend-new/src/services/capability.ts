@@ -77,6 +77,10 @@ export type ReportAudience = 'summary' | 'detailed' | 'leadership' | 'evidence';
 /** Opens a report's web page in a new tab. The tab is opened before the request so the browser does not block it. */
 export async function openCapabilityReport(sprint: string, run: string, audience: ReportAudience) {
   const tab = window.open('', '_blank');
+  // The tab opens at once (a popup blocker allows it only inside the click); say what it is waiting for.
+  try {
+    tab?.document.write('<!doctype html><title>Preparing the report</title><p style="font:16px system-ui,sans-serif;margin:40px;color:#26332c">Preparing the report… This can take up to a minute the first time.</p>');
+  } catch { /* a tab we cannot write to still receives the report below */ }
   try {
     const res = await http.get<Blob>(`${root(sprint)}/${run}/report`, { params: { file: 'html', audience }, responseType: 'blob' });
     const url = URL.createObjectURL(new Blob([res.data], { type: 'text/html' }));

@@ -1191,6 +1191,9 @@ def spell_out_pillar(aims, tasks):
     slots = [(h, k) for h, k in slots if isinstance(h[k] if isinstance(h, list) else h.get(k), str) and h[k]]
     for (holder, key), text in zip(slots, spell_out([h[k] for h, k in slots])):
         holder[key] = text
+    from .presentation import follows
+    for t in tasks:
+        t['builds_on'] = follows(t.get('builds_on'))   # "Builds on the IQAC's ...", never "Builds on The ..."
 
 
 def durations(run_id):
