@@ -115,8 +115,10 @@ def publish(sprint, run_id, user, note=''):
             raise PublicationError('Only a completed assessment can be published.')
         if now is not None and str(now.run_id) == str(run_id):
             return now, False
-        return CapabilityPublication.objects.create(sprint=sprint, run=execution.run, published_by=user,
-                                                    note=note), True
+        row = CapabilityPublication.objects.create(sprint=sprint, run=execution.run, published_by=user, note=note)
+    from .report_views import schedule_prepare
+    schedule_prepare(run_id)   # the college's reports, made before its first click (after the commit)
+    return row, True
 
 
 def history(sprint_id, limit=20):

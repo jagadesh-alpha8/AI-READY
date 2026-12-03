@@ -141,127 +141,219 @@ class CapabilityReportView(RunView):
             if draft and not staff:
                 raise ReportDraft()
         advice_id = request.query_params.get('recommendation_id')
-        recommendation = None
-        snapshot = completed = None
-        if advice_id:
-            advice_id = serializers.UUIDField().run_validation(advice_id)
-            ledger = get_object_or_404(RecommendationExecution.objects.select_related('snapshot'),
-                                      run=run, snapshot_id=advice_id)
-            snapshot = ledger.snapshot
-            completed = snapshot.events.filter(payload__kind='completed').last()
-            recommendation = {'id': str(snapshot.pk), 'status': ledger.status, 'inputs_hash': snapshot.inputs_hash,
-                'plan': snapshot.inputs, 'tailoring': completed.payload if completed else None,
-                'workflow_at_export': list(snapshot.action_states.order_by('condition_id').values(
-                    'condition_id', 'owner', 'feasibility', 'status'))}
-        validate_report_identity(run, event, snapshot, completed)
-        from .explanations import attach, latest
-        explanations = latest(run)   # beside the run, never in it: the integrity hashes above read event.payload
-        stage = assessment_stage(run, event)
-        from . import next_steps
-        steps_id, steps = next_steps.stored(run.pk, event.pk)
-        not_started = sorted(next_steps.not_started(run))
-        pdf_key = (pdf_cache_key(run, event, audience, stage, recommendation, [str(steps_id), not_started, draft])
-                   if file_format == 'pdf' else None)
-        cached = cache_get(pdf_key)
-        if cached is not None:
-            return report_response(cached['content'], 'pdf', run, cached['audience'], cache='hit',
-                                   draft=cached.get('draft', False))
-        payload = {'format_version': 'AIQIF-REPORT-0.2', 'exported_at': timezone.now(),
-            'run_id': str(run.pk), 'assessment_event_id': event.pk, 'inputs_hash': run.inputs_hash,
-            'profile': run.inputs['profile'], 'population': run.inputs['population'], 'rubric': run.inputs['rubric'],
-            'reference_period': run.inputs['reference_period'], 'scope': run.inputs.get('scope'),
-            'reviewed_evidence': run.inputs.get('reviewed_evidence'),
-            'refines_run_id': run.inputs.get('refines_run_id'), 'source_manifest': run.inputs['manifest'],
-            'assessment_protocol': run.inputs.get('assessment_protocol'),
-            'retrieval_policy': run.inputs.get('retrieval_policy'),
-            'assessment': attach(event.payload, explanations, closed=stage['closed']),
-            'explanations_version': (explanations or {}).get('version'),
-            'assessment_stage': stage, 'recommendation': recommendation,
-            'next_steps': steps, 'not_started': not_started,
-            'deterministic_plan': snapshot.inputs if recommendation else build_inputs(run, event, {}),
-            'notice': 'Experimental internal methodology, not an external accreditation standard. Unknown evidence is not failure. '
-                      'Tier pathways are conditional sufficient scenarios, not optimal or guaranteed. Workflow completion does not change scores; reassessment is required.'}
-        from .diagnostics import explain
-        payload['diagnostics'] = explain(run.inputs, event.payload)
-        # From the copy with the explanations attached (payload['assessment']), so the evidence report can print each
-        # requirement's and key indicator's explanation; the stored event is unchanged.
-        attached = payload['assessment']
-        records = {r['condition_id']: r for r in attached['records']}
-        indicators = [{**i, 'requirements': [{**c, 'decision': records[c['id']]} for c in i['conditions']]}
-                      for i in attached['result']['indicators']]
-        result_view = event.payload['result']
-        if result_view.get('score') is not None:
-            # A single-score (part-credit) run: each key indicator's part-credit score and each requirement's credit
-            # label, as the PDF prints them, instead of the strict ranges and states; and the tier as a score band.
-            from .action_plan import stars_text, tier_for, tiers
-            from .report_projection import CREDIT_LABELS, credit_status
-            scores = {i['code']: i['score'] for i in (result_view.get('documented') or {}).get('indicators') or []}
-            for indicator in indicators:
-                indicator['part_score'] = scores.get(indicator['code'])
-                for requirement in indicator['requirements']:
-                    decision = requirement['decision']
-                    requirement['credit_label'] = (f"{CREDIT_LABELS[credit_status(decision)]} "
-                                                   f"(credit {decision.get('credit') or 0:g})")
-            band = tier_for(result_view['score'])
-            payload['tier_band'] = {**band, 'stars_text': stars_text(band['stars']),
-                                    'points_to_next': round(band['points_to_next'], 2),
-                                    'bands': ', '.join(f'{name} {value:g}' for name, value in tiers())}
-        plan_actions = payload['deterministic_plan']['actions']
-        enriched = {a['condition_id']: a for a in (completed.payload['advice'] if completed else [])}
-        actions = [{**a, 'advice': enriched.get(a['id'])} for a in plan_actions]
-        payload['report_view'] = build_report_view(payload, actions)
-        if audience in {'summary', 'detailed'}:
-            from .presentation import build
-            from .quote_context import for_run as sentences_for
-            try:
-                view = build(payload, sentences_for(run, None, event.pk))
-                payload['presentation'] = view
-            except Exception:   # a run shaped in a way the new reports don't expect: serve the older report instead
-                logger.exception('presentation failed for run %s; serving the older %s report', run.pk, audience)
-                if not staff:   # the older reports are the technical appendix, never a college's
-                    raise ReportUnavailable('This report could not be prepared. InGage has been told.')
-                audience = 'leadership' if audience == 'summary' else 'evidence'
-        from apps.demo_mask import mask
-        if mask.active():
-            # Demo display mask (apps/demo_mask): the report is rendered from masked data, so its PDF never holds the
-            # institution's names either. Stored data is unchanged; the integrity checks above read the stored run.
-            payload, indicators, actions = mask.data(payload), mask.data(indicators), mask.data(actions)
-            if 'presentation' in payload:
-                view = payload['presentation']
-        if file_format == 'json':
-            content = json.dumps(payload, cls=DjangoJSONEncoder, ensure_ascii=False, indent=2)
-        elif audience in {'summary', 'detailed'}:
-            template = 'scoring/report_leadership.html' if audience == 'summary' else 'scoring/report_detailed.html'
-            from .presentation import NOTHING_YET
-            content = render_to_string(template, {'v': view, 'exported': payload['exported_at'], 'draft': draft,
-                                                  'nothing_yet': NOTHING_YET})
-            if file_format == 'pdf':
-                pdf = html_to_pdf(content)
-                if pdf is None and audience == 'summary':
-                    from .leadership_pdf import render_leadership_pdf
-                    pdf = render_leadership_pdf(payload['report_view'])
-                elif pdf is None:
-                    from .pdf_report import render_pdf
-                    pdf = render_pdf(payload, indicators, actions)
-                content = pdf
-        else:
-            # Django autoescape handles all institution/source/model text; no raw HTML is marked safe.
-            if file_format == 'pdf':
-                if audience == 'leadership':
-                    from .leadership_pdf import render_leadership_pdf
-                    content = render_leadership_pdf(payload['report_view'])
-                else:
-                    from .pdf_report import render_pdf
-                    content = render_pdf(payload, indicators, actions)
-            else:
-                template = 'scoring/leadership_report.html' if audience == 'leadership' else 'scoring/capability_report.html'
-                content = render_to_string(template, {'report': payload, 'view': payload['report_view'],
-                    'result': event.payload['result'], 'indicators': indicators, 'actions': actions,
-                    'held_note': held_note(event.payload['result'].get('depth_reserve'), closed=stage['closed'])})
-        if pdf_key:
-            cache_set(pdf_key, {'content': content, 'audience': audience, 'draft': draft})
-        return report_response(content, file_format, run, audience, cache='miss' if pdf_key else None, draft=draft)
+        content, audience, kept = produce(run, event, audience, file_format, staff, draft, advice_id)
+        return report_response(content, file_format, run, audience, cache=kept, draft=draft)
 
+
+
+#: The formats kept on the server once made (3 Dec 2026): the page a college opens with "Open", not only the PDF.
+#: Rebuilt on every request, run 4's page took over 90 s on live, so "Open" seemed to do nothing. JSON is staff-only
+#: and holds every model packet: never kept.
+KEPT_FORMATS = ('pdf', 'html')
+
+
+class _Timer:
+    """How long each part of making a report took, logged when the whole is slow, so a slow report names its slow part
+    in the logs."""
+    SLOW_MS = 5000
+
+    def __init__(self, run_id, audience, file_format):
+        import time
+        self.now, self.run_id, self.what = time.monotonic, run_id, f'{audience} {file_format}'
+        self.start = self.last = self.now()
+        self.parts = []
+
+    def mark(self, part):
+        t = self.now()
+        self.parts.append(f'{part} {int((t - self.last) * 1000)} ms')
+        self.last = t
+
+    def done(self):
+        total = int((self.now() - self.start) * 1000)
+        if total >= self.SLOW_MS:
+            logger.warning('report slow: run %s %s took %d ms (%s)', self.run_id, self.what, total, ', '.join(self.parts))
+
+
+def produce(run, event, audience, file_format, staff, draft, advice_id=None):
+    """(content, audience served, 'hit' | 'miss' | None): one report, from the server's kept copy where there is one.
+    Shared by the report view and prepare_reports, so a prepared report is exactly the one a click would make."""
+    recommendation = None
+    snapshot = completed = None
+    if advice_id:
+        advice_id = serializers.UUIDField().run_validation(advice_id)
+        ledger = get_object_or_404(RecommendationExecution.objects.select_related('snapshot'),
+                                  run=run, snapshot_id=advice_id)
+        snapshot = ledger.snapshot
+        completed = snapshot.events.filter(payload__kind='completed').last()
+        recommendation = {'id': str(snapshot.pk), 'status': ledger.status, 'inputs_hash': snapshot.inputs_hash,
+            'plan': snapshot.inputs, 'tailoring': completed.payload if completed else None,
+            'workflow_at_export': list(snapshot.action_states.order_by('condition_id').values(
+                'condition_id', 'owner', 'feasibility', 'status'))}
+    validate_report_identity(run, event, snapshot, completed)
+    from .explanations import attach, latest
+    explanations = latest(run)   # beside the run, never in it: the integrity hashes above read event.payload
+    stage = assessment_stage(run, event)
+    from . import next_steps
+    steps_id, steps = next_steps.stored(run.pk, event.pk)
+    not_started = sorted(next_steps.not_started(run))
+    key = (pdf_cache_key(run, event, audience, stage, recommendation, [str(steps_id), not_started, draft], file_format)
+           if file_format in KEPT_FORMATS else None)
+    cached = cache_get(key)
+    if cached is not None:
+        return cached['content'], cached['audience'], 'hit'
+    timer = _Timer(run.pk, audience, file_format)
+    payload = {'format_version': 'AIQIF-REPORT-0.2', 'exported_at': timezone.now(),
+        'run_id': str(run.pk), 'assessment_event_id': event.pk, 'inputs_hash': run.inputs_hash,
+        'profile': run.inputs['profile'], 'population': run.inputs['population'], 'rubric': run.inputs['rubric'],
+        'reference_period': run.inputs['reference_period'], 'scope': run.inputs.get('scope'),
+        'reviewed_evidence': run.inputs.get('reviewed_evidence'),
+        'refines_run_id': run.inputs.get('refines_run_id'), 'source_manifest': run.inputs['manifest'],
+        'assessment_protocol': run.inputs.get('assessment_protocol'),
+        'retrieval_policy': run.inputs.get('retrieval_policy'),
+        'assessment': attach(event.payload, explanations, closed=stage['closed']),
+        'explanations_version': (explanations or {}).get('version'),
+        'assessment_stage': stage, 'recommendation': recommendation,
+        'next_steps': steps, 'not_started': not_started,
+        'deterministic_plan': snapshot.inputs if recommendation else build_inputs(run, event, {}),
+        'notice': 'Experimental internal methodology, not an external accreditation standard. Unknown evidence is not failure. '
+                  'Tier pathways are conditional sufficient scenarios, not optimal or guaranteed. Workflow completion does not change scores; reassessment is required.'}
+    from .diagnostics import explain
+    payload['diagnostics'] = explain(run.inputs, event.payload)
+    timer.mark('diagnostics')
+    # From the copy with the explanations attached (payload['assessment']), so the evidence report can print each
+    # requirement's and key indicator's explanation; the stored event is unchanged.
+    attached = payload['assessment']
+    records = {r['condition_id']: r for r in attached['records']}
+    indicators = [{**i, 'requirements': [{**c, 'decision': records[c['id']]} for c in i['conditions']]}
+                  for i in attached['result']['indicators']]
+    result_view = event.payload['result']
+    if result_view.get('score') is not None:
+        # A single-score (part-credit) run: each key indicator's part-credit score and each requirement's credit
+        # label, as the PDF prints them, instead of the strict ranges and states; and the tier as a score band.
+        from .action_plan import stars_text, tier_for, tiers
+        from .report_projection import CREDIT_LABELS, credit_status
+        scores = {i['code']: i['score'] for i in (result_view.get('documented') or {}).get('indicators') or []}
+        for indicator in indicators:
+            indicator['part_score'] = scores.get(indicator['code'])
+            for requirement in indicator['requirements']:
+                decision = requirement['decision']
+                requirement['credit_label'] = (f"{CREDIT_LABELS[credit_status(decision)]} "
+                                               f"(credit {decision.get('credit') or 0:g})")
+        band = tier_for(result_view['score'])
+        payload['tier_band'] = {**band, 'stars_text': stars_text(band['stars']),
+                                'points_to_next': round(band['points_to_next'], 2),
+                                'bands': ', '.join(f'{name} {value:g}' for name, value in tiers())}
+    plan_actions = payload['deterministic_plan']['actions']
+    enriched = {a['condition_id']: a for a in (completed.payload['advice'] if completed else [])}
+    actions = [{**a, 'advice': enriched.get(a['id'])} for a in plan_actions]
+    payload['report_view'] = build_report_view(payload, actions)
+    timer.mark('report view')
+    if audience in {'summary', 'detailed'}:
+        from .presentation import build
+        from .quote_context import for_run as sentences_for
+        try:
+            view = build(payload, sentences_for(run, None, event.pk))
+            payload['presentation'] = view
+            timer.mark('presentation')
+        except Exception:   # a run shaped in a way the new reports don't expect: serve the older report instead
+            logger.exception('presentation failed for run %s; serving the older %s report', run.pk, audience)
+            if not staff:   # the older reports are the technical appendix, never a college's
+                raise ReportUnavailable('This report could not be prepared. InGage has been told.')
+            audience = 'leadership' if audience == 'summary' else 'evidence'
+    from apps.demo_mask import mask
+    if mask.active():
+        # Demo display mask (apps/demo_mask): the report is rendered from masked data, so its PDF never holds the
+        # institution's names either. Stored data is unchanged; the integrity checks above read the stored run.
+        payload, indicators, actions = mask.data(payload), mask.data(indicators), mask.data(actions)
+        if 'presentation' in payload:
+            view = payload['presentation']
+    if file_format == 'json':
+        content = json.dumps(payload, cls=DjangoJSONEncoder, ensure_ascii=False, indent=2)
+    elif audience in {'summary', 'detailed'}:
+        template = 'scoring/report_leadership.html' if audience == 'summary' else 'scoring/report_detailed.html'
+        from .presentation import NOTHING_YET
+        content = render_to_string(template, {'v': view, 'exported': payload['exported_at'], 'draft': draft,
+                                              'nothing_yet': NOTHING_YET})
+        timer.mark('page')
+        if file_format == 'pdf':
+            pdf = html_to_pdf(content)
+            timer.mark('pdf')
+            if pdf is None and audience == 'summary':
+                from .leadership_pdf import render_leadership_pdf
+                pdf = render_leadership_pdf(payload['report_view'])
+            elif pdf is None:
+                from .pdf_report import render_pdf
+                pdf = render_pdf(payload, indicators, actions)
+            content = pdf
+    else:
+        # Django autoescape handles all institution/source/model text; no raw HTML is marked safe.
+        if file_format == 'pdf':
+            if audience == 'leadership':
+                from .leadership_pdf import render_leadership_pdf
+                content = render_leadership_pdf(payload['report_view'])
+            else:
+                from .pdf_report import render_pdf
+                content = render_pdf(payload, indicators, actions)
+        else:
+            template = 'scoring/leadership_report.html' if audience == 'leadership' else 'scoring/capability_report.html'
+            content = render_to_string(template, {'report': payload, 'view': payload['report_view'],
+                'result': event.payload['result'], 'indicators': indicators, 'actions': actions,
+                'held_note': held_note(event.payload['result'].get('depth_reserve'), closed=stage['closed'])})
+    if key:
+        cache_set(key, {'content': content, 'audience': audience, 'draft': draft})
+    timer.done()
+    return content, audience, 'miss' if key else None
+
+
+
+def prepare(run_id):
+    """Make and keep a run's two reports for the college, page and PDF, once their text is written and checked, so
+    the first "Open" or "Download PDF" is served from the kept copy. Returns how many were made afresh."""
+    from apps.scoring.models import CapabilityExecution
+    from .publication import readiness
+    execution = (CapabilityExecution.objects.filter(run_id=run_id).select_related('run').first())
+    if execution is None or not readiness(execution)['ready']:
+        return 0
+    run = execution.run
+    event = run.events.filter(state='completed', payload__result__isnull=False).last()
+    if event is None:
+        return 0
+    made = 0
+    for audience in ('summary', 'detailed'):
+        for file_format in KEPT_FORMATS:
+            try:
+                made += produce(run, event, audience, file_format, staff=False, draft=False)[2] == 'miss'
+            except Exception:   # one report that cannot be made never stops the others; a click will say so
+                logger.exception('could not prepare the %s %s report of run %s', audience, file_format, run_id)
+    return made
+
+
+def schedule_prepare(run_id):
+    """Ask a worker to prepare a run's reports (prepare), at most once every few minutes per run. Never raises: a
+    report that was not prepared is made on its first click, as before."""
+    from django.conf import settings
+    from django.core.cache import cache
+    from django.db import transaction
+    if not getattr(settings, 'CAPABILITY_PREPARE_REPORTS', True):
+        return False
+    try:
+        if not cache.add(f'capability-report-prepare:{run_id}', 1, PREPARE_EVERY_SECONDS):
+            return False
+    except Exception:
+        return False
+
+    def send():
+        try:
+            from apps.scoring.tasks import prepare_reports
+            prepare_reports.apply_async(args=[str(run_id)], retry=False)
+        except Exception:
+            logger.warning('could not ask for run %s reports to be prepared', run_id, exc_info=True)
+    transaction.on_commit(send)
+    return True
+
+
+#: How often one run's reports may be asked for again (a page that keeps checking readiness asks at most this often).
+PREPARE_EVERY_SECONDS = 300
 
 def report_response(content, file_format, run, audience, cache=None, draft=False):
     response = HttpResponse(content, content_type={'json': 'application/json; charset=utf-8',
@@ -289,10 +381,14 @@ def report_response(content, file_format, run, audience, cache=None, draft=False
 PDF_CACHE_SECONDS = 7 * 24 * 3600
 
 
-def pdf_cache_key(run, event, audience, stage, recommendation, next_steps=None):
+def pdf_cache_key(run, event, audience, stage, recommendation, next_steps=None, file_format='pdf'):
+    """The kept report's key: everything it is made from that can change, its format, and whether the demo name mask
+    is on (a masked copy must never be served unmasked, or the reverse)."""
+    from apps.demo_mask import mask
     from .run_view import _explanation_id, code_fingerprint
-    return 'capability-report-pdf:' + digest([str(run.pk), event.pk, audience, str(_explanation_id(run.pk, event.pk)),
-                                              stage, recommendation, next_steps, code_fingerprint()])
+    return f'capability-report-{file_format}:' + digest([str(run.pk), event.pk, audience,
+                                                          str(_explanation_id(run.pk, event.pk)), stage, recommendation,
+                                                          next_steps, code_fingerprint(), bool(mask.active())])
 
 
 def cache_get(key):
