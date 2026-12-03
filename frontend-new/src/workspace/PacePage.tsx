@@ -9,7 +9,7 @@ import { getTransformationPlan, writeTransformationPlan } from '../services/capa
 import type { DimensionStanding, DurationOption, PaceName, PlanPillarView, PlanStep, PlanTaskView, ReadinessPlan, Sprint, TransformationPlanResponse } from '../types/api';
 import { errorMessage } from '../utils/errors';
 import { date } from '../utils/format';
-import { afterLine, monthsLabel, PRACTICE_WORDS, practiceTone, stageStatus, standingLine, stepParts } from '../utils/readinessPlan';
+import { afterLine, monthsLabel, PRACTICE_WORDS, practiceTone, stageStatus, stepParts } from '../utils/readinessPlan';
 import { asLine, countWords, FactRows } from './FactRows';
 import { Icon } from './Icon';
 import { NoResult } from './NoResult';
@@ -119,15 +119,16 @@ function Body({ sprint }: { sprint: Sprint }) {
               <div className="route-content">
                 <div className="duration">{d.label}</div>
                 <p>{d.scope}.</p>
-                <small>{d.practices} practice{d.practices === 1 ? '' : 's'} to work on</small>
-                <p className="route-projection">If completed: <ProjectionText projection={d.projection} /></p>
+                <small>{d.practices} practice{d.practices === 1 ? '' : 's'} to put in place</small>
+                <p className="route-projection">If all are found in place: <ProjectionText projection={d.projection} /></p>
               </div>
             </button>
           );
         })}
       </div>
       <p className="muted" style={{ fontSize: 13, margin: '14px 0 0' }}>
-        The projection assumes every practice in the time scale is evidenced in a new assessment. It is an estimate, not a promise; confirm staff time, budget and purchasing before you commit.
+        The scores are estimates: they assume every practice in the plan is found in place at the next assessment.
+        Confirm staff time, budget and purchasing before committing.
       </p>
 
       {selected && (
@@ -243,14 +244,11 @@ function PillarPlan({ pillar, open }: { pillar: PlanPillarView; open: boolean })
             : `The ${pillar.beyond} practice${pillar.beyond === 1 ? '' : 's'} still open here come${pillar.beyond === 1 ? 's' : ''} in a longer time scale.`}</p>
         )}
         {pillar.dimensions && pillar.dimensions.length > 0 && <DimensionStandings dimensions={pillar.dimensions} />}
-        {pillar.aims.length > 0 && (
-          <ul className="plan-aims">
-            {pillar.aims.map((a) => <li key={a.stage}><span className="muted">{a.phase}:</span> {a.text}</li>)}
-          </ul>
-        )}
         {phases.map((phase) => (
           <section key={phase.name} className="plan-phase">
-            <h4>{monthsLabel(phase.months[0], phase.months[1])}: {phase.name}</h4>
+            <h4>{monthsLabel(phase.months[0], phase.months[1])} · {phase.name}</h4>
+            {/* What the phase leaves the institution with, under its own heading (3 Dec 2026). */}
+            {pillar.aims.filter((a) => a.phase === phase.name).map((a) => <p key={a.stage} className="plan-aim">By the end: {aimText(a.text)}</p>)}
             <ol className="plan-tasks">
               {phase.tasks.map((t) => <PlanTask key={t.practice_ids.join('+')} task={t} />)}
             </ol>
@@ -296,13 +294,21 @@ function PlanTask({ task }: { task: PlanTaskView }) {
   );
 }
 
-/** "If completed: ..." for a time scale. The longest takes in every practice, which any college would turn into 100
+/** An aim after "By the end:": "The institution will have a named office ..." reads "a named office ..."; a
+ * sentence in another form is kept whole. */
+export function aimText(text: string) {
+  const t = (text || '').trim();
+  const m = t.match(/^The (?:institution|college|university) will (?:have )?(.+)$/i);
+  return m ? m[1] : t;
+}
+
+/** "If all are found in place: ..." for a time scale. The longest takes in every practice, which any college would turn into 100
  * out of 100, so it is said in words rather than as a number (2 Dec 2026). */
 export function ProjectionText({ projection }: { projection: DurationOption['projection'] }) {
   if (projection.every_practice || projection.score === null) {
-    return <>every practice in the assessment evidenced, the <strong>{projection.tier}</strong> tier</>;
+    return <>the <strong>{projection.tier}</strong> tier</>;
   }
-  return <><strong>{projection.tier}</strong>, about {projection.score} out of 100</>;
+  return <>about {projection.score} out of 100, the <strong>{projection.tier}</strong> tier</>;
 }
 
 /** A task's suggested implementation (2 Dec 2026): the steps an administrator could follow, offered as a starting
@@ -327,25 +333,37 @@ export function SuggestedSteps({ steps, spending }: { steps: PlanStep[]; spendin
 /** Where each of a pillar's dimensions stands (Harsha, 2 Dec 2026): the stage reached, strictly in order, and each
  * stage's standing. The stages are the framework's own: two practices each. */
 export function DimensionStandings({ dimensions }: { dimensions: DimensionStanding[] }) {
+  // A table, not a line per dimension (3 Dec 2026, Harsha: "foundation evidence, not one of this many requirements
+  // evidenced is just confusing"): each level is a column with what it means, each cell says the result in words.
+  const levels = [
+    { key: 'F' as const, name: 'Foundations', gloss: 'it is set up' },
+    { key: 'A' as const, name: 'In practice', gloss: 'it is being used' },
+    { key: 'O' as const, name: 'Results', gloss: 'its results are reviewed' },
+  ];
   return (
     <div className="plan-standing">
-      <h4>Where each dimension stands</h4>
-      <ul>
-        {dimensions.map((d) => (
-          <li key={d.code}>
-            <span><strong>{d.name}</strong><small className="muted">{standingLine(d)} · {d.evidenced} of {d.practices} practices evidenced</small></span>
-            <span className="plan-standing-stages">
-              {(['F', 'A', 'O'] as const).map((s) => (
-                <Pill key={s} tone={practiceTone(stageStatus(d.stages[s]))}
-                  label={{ F: 'Foundations', A: 'In practice', O: 'Results' }[s]} />
-              ))}
-            </span>
-          </li>
-        ))}
-      </ul>
-      <p className="muted" style={{ fontSize: 12, margin: '6px 0 0' }}>
-        A stage counts as reached once its practices, and those of every stage before it, are evidenced in full.
-      </p>
+      <h4>Where this pillar stands</h4>
+      <p className="muted plan-standing-note">Each of the pillar's dimensions is assessed at three levels. The plan
+        starts with the earliest level not yet in place.</p>
+      <div className="plan-standing-scroll">
+        <table className="plan-standing-table">
+          <thead>
+            <tr><th scope="col"><span className="sr-only">Dimension</span></th>
+              {levels.map((l) => <th key={l.key} scope="col"><strong>{l.name}</strong><small>{l.gloss}</small></th>)}</tr>
+          </thead>
+          <tbody>
+            {dimensions.map((d) => (
+              <tr key={d.code}>
+                <th scope="row">{d.name}</th>
+                {levels.map((l) => {
+                  const status = stageStatus(d.stages[l.key]);
+                  return <td key={l.key}><span className={`mark ${status}`} aria-hidden="true" />{PRACTICE_WORDS[status]}</td>;
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }

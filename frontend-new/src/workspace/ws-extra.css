@@ -256,3 +256,16 @@
 .pace-chosen p { font-size: 14px; line-height: 1.55; margin: 0; }
 .pace-confirm { background: #fff; border: 2px solid #0c4320; border-radius: 8px; padding: 18px 20px; margin: 0 0 16px; display: grid; gap: 8px; }
 .pace-confirm p { font-size: 14px; line-height: 1.55; margin: 0; }
+.plan-standing-note { font-size: 13px; margin: 2px 0 8px; }
+.plan-standing-scroll { overflow-x: auto; }
+.plan-standing-table { border-collapse: collapse; width: 100%; min-width: 560px; font-size: 13.5px; }
+.plan-standing-table th, .plan-standing-table td { text-align: left; padding: 8px 10px 8px 0; border-top: 1px solid #e9eee9; vertical-align: middle; font-weight: 400; }
+.plan-standing-table thead th { border-top: 0; font-size: 12.5px; color: #5a665e; }
+.plan-standing-table thead strong { display: block; color: #26332c; font-weight: 600; }
+.plan-standing-table thead small { font-size: 12px; }
+.plan-standing-table tbody th { font-weight: 500; color: #26332c; }
+.plan-standing-table .mark { display: inline-block; width: 11px; height: 11px; border-radius: 50%; border: 2px solid #0c4320; box-sizing: border-box; margin-right: 7px; vertical-align: -1px; }
+.plan-standing-table .mark.shown { background: #0c4320; }
+.plan-standing-table .mark.partly { background: linear-gradient(90deg, #0c4320 50%, #fff 50%); }
+.plan-standing-table .mark.not_shown { background: #fff; }
+.plan-aim { font-size: 14px; line-height: 1.55; margin: 2px 0 10px; }

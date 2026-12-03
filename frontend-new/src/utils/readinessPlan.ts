@@ -30,6 +30,18 @@ export function practicesLine(goal: Pick<ReadinessGoal, 'practices' | 'practices
   return `${goal.practices_shown} of ${n} practice${n === 1 ? '' : 's'} evidenced`;
 }
 
+/** A pillar's line on Goals and tasks (3 Dec 2026): its tasks done out of the plan's tasks for it, and how many of
+ * the pillar's practices were in place at the last assessment, out of all of them (24), never out of those still
+ * open. */
+export function tasksLine(goal: Pick<ReadinessGoal, 'tasks' | 'dimensions'>, inPace: number): string {
+  const done = goal.tasks.filter((t) => !t.later && t.status === 'complete').length;
+  const dims = goal.dimensions || [];
+  const total = dims.reduce((n, d) => n + d.practices, 0);
+  const inPlace = dims.reduce((n, d) => n + d.evidenced, 0);
+  const tasks = `${done} of ${inPace} task${inPace === 1 ? '' : 's'} done`;
+  return total ? `${tasks} · at the last assessment, ${inPlace} of this pillar's ${total} practices were in place` : tasks;
+}
+
 /** Tasks first that are not complete, in the plan's order; finished tasks last. */
 export function orderedTasks(tasks: ReadinessTask[]): ReadinessTask[] {
   return [...tasks].sort((a, b) => Number(a.status === 'complete') - Number(b.status === 'complete'));
