@@ -254,6 +254,8 @@ class TransformationPlanFlowTests(APITestCase):
         when = (start + timedelta(days=45)).isoformat()
         r = self.client.patch(f"/api/v1/assessments/tasks/{pinned['id']}", {'due_date': when}, format='json')
         self.assertEqual(r.status_code, 200, r.data)
+        # Fixed once chosen: staff reset it, then the college chooses again.
+        self.assertEqual(self.staff_client.post(self.goals_url + '/reset').status_code, 200)
         r = self.client.patch(self.goals_url, {'pace': 'Immediate'}, format='json')
         self.assertEqual(r.status_code, 200, r.data)
         after = {t['id']: t for g in r.data['goals'] for t in g['tasks']}
@@ -270,6 +272,44 @@ class TransformationPlanFlowTests(APITestCase):
         self.assertGreater(r.data['summary']['tasks_later'], 0)
         self.assertTrue(all(a['stage'] == 'F' for g in r.data['goals'] for a in g['aims']))
         self.assertEqual(self.client.patch(self.goals_url, {'pace': 'Fast'}, format='json').status_code, 400)
+
+    def test_the_time_scale_is_chosen_once_and_fixed_until_staff_reset_it(self):
+        self.ready('Progressive')
+        data = self.goals()
+        self.assertEqual(data['pace'], 'Progressive')
+        self.assertTrue(data['chosen_at'])
+        self.assertTrue(data['chosen_by'])
+        # Fixed: the college can't change it, nor choose the same one again to move its dates.
+        for pace in ('Gradual', 'Progressive'):
+            r = self.client.patch(self.goals_url, {'pace': pace}, format='json')
+            self.assertEqual((r.status_code, r.data['code']), (409, 'pace_locked'))
+            self.assertIn('fixed until the next assessment', r.data['detail'])
+        self.assertEqual(self.goals()['pace'], 'Progressive')
+        # Only staff reset it; the goals and the college's work stay, and are hidden until it is chosen again.
+        goal = data['goals'][0]
+        self.client.patch(f"/api/v1/assessments/initiatives/{goal['id']}", {'owner': 'Ms Iyer'}, format='json')
+        self.assertEqual(self.client.post(self.goals_url + '/reset').status_code, 403)
+        r = self.staff_client.post(self.goals_url + '/reset')
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual((r.data['has_plan'], r.data['reason']), (False, 'not_chosen'))
+        r = self.client.patch(self.goals_url, {'pace': 'Gradual'}, format='json')
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual(r.data['pace'], 'Gradual')
+        self.assertEqual(next(g for g in r.data['goals'] if g['id'] == goal['id'])['owner'], 'Ms Iyer')
+        self.assertEqual(ReadinessPlan.objects.count(), 1)
+        from apps.benchmarks.models import SourceAuditEvent
+        self.assertTrue(SourceAuditEvent.objects.filter(action='readiness_plan.pace_reset').exists())
+
+    def test_a_plan_made_before_the_choice_was_recorded_counts_as_not_chosen(self):
+        self.ready('Progressive')
+        plan = ReadinessPlan.objects.get()
+        ReadinessPlan.objects.filter(pk=plan.pk).update(pace_chosen_at=None, pace_chosen_by=None,
+                                                        starts_on=date(2026, 11, 1))
+        self.assertEqual(self.goals()['reason'], 'not_chosen')
+        r = self.client.patch(self.goals_url, {'pace': 'Immediate'}, format='json')
+        self.assertEqual(r.status_code, 200, r.data)
+        from django.utils import timezone
+        self.assertEqual(str(r.data['starts_on']), str(timezone.localdate()))   # dates count from the day it is chosen
 
     def test_the_college_runs_the_work_and_only_a_published_assessment_shows_a_practice(self):
         run = self.ready()

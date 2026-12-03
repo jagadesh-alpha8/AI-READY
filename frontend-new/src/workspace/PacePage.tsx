@@ -4,10 +4,11 @@ import { RequireSprint } from '../components/RequireSprint';
 import { ErrorState, Loading, Notice, Pill } from '../components/ui';
 import { useResource } from '../hooks/useResource';
 import { pathOf } from '../navigation';
-import { getReadinessPlan, setReadinessPace } from '../services/assessments';
+import { getReadinessPlan, resetReadinessPace, setReadinessPace } from '../services/assessments';
 import { getTransformationPlan, writeTransformationPlan } from '../services/capability';
 import type { DimensionStanding, DurationOption, PaceName, PlanPillarView, PlanStep, PlanTaskView, ReadinessPlan, Sprint, TransformationPlanResponse } from '../types/api';
 import { errorMessage } from '../utils/errors';
+import { date } from '../utils/format';
 import { afterLine, monthsLabel, PRACTICE_WORDS, practiceTone, stageStatus, standingLine, stepParts } from '../utils/readinessPlan';
 import { asLine, countWords, FactRows } from './FactRows';
 import { Icon } from './Icon';
@@ -35,7 +36,11 @@ function Body({ sprint }: { sprint: Sprint }) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState<string | null>(null);
-  const chosen = working.data?.has_plan ? working.data.pace : null;
+  // The time scale is chosen once and fixed until the next assessment (Harsha, 3 Dec 2026): `asking` holds the one
+  // waiting for the "are you sure" answer.
+  const [asking, setAsking] = useState<PaceName | null>(null);
+  const chosenPlan = working.data?.has_plan ? working.data : null;
+  const chosen = chosenPlan ? chosenPlan.pace : null;
 
   const load = useCallback(async (pace: PaceName | null, write: boolean | 'retry') => {
     if (!runId) return;
@@ -69,8 +74,16 @@ function Body({ sprint }: { sprint: Sprint }) {
     try {
       working.setData((await setReadinessPace(sprint.id, pace, runId)).data);
       setSaved(pace);
+      setAsking(null);
     } catch (e) { setError(errorMessage(e)); } finally { setBusy(false); }
   };
+  const resetPace = async () => {
+    setError(null);
+    setBusy(true);
+    try { working.setData((await resetReadinessPace(sprint.id)).data); setSaved(null); }
+    catch (e) { setError(errorMessage(e)); } finally { setBusy(false); }
+  };
+  const staff = !!working.data?.staff;
 
   if (cap.loading) return <Loading label="Loading the time scales…" />;
   if (cap.error) return <ErrorState error={cap.error} onRetry={() => void cap.runs.refetch()} />;
@@ -83,14 +96,26 @@ function Body({ sprint }: { sprint: Sprint }) {
   return (
     <>
       {error && <Notice tone="error" onClose={() => setError(null)}>{error}</Notice>}
-      <p className="muted" style={{ margin: '0 0 14px' }}>Choose a time scale to see its plan for every pillar. A longer time scale takes in more of the work.</p>
+      {chosenPlan ? (
+        <div className="pace-chosen" role="status">
+          <strong>The plan: {data.durations.find((d) => d.pace === chosenPlan.pace)?.label || chosenPlan.pace}</strong>
+          <p>Chosen on {date(chosenPlan.chosen_at)}{chosenPlan.chosen_by ? ` by ${chosenPlan.chosen_by}` : ''}. Due dates in Goals and
+            tasks count from that day. The choice stays fixed until the next assessment; if it was made by mistake,
+            ask InGage to reset it. The other time scales can still be looked at.</p>
+          {staff && <button className="text-btn" disabled={busy} onClick={() => void resetPace()}>Reset the time scale (InGage staff)</button>}
+        </div>
+      ) : (
+        <p style={{ margin: '0 0 14px', maxWidth: 820, lineHeight: 1.55 }}>These are three versions of the same plan: a
+          longer one takes in more of the work. Look at each, then choose one. <strong>The choice sets the due dates in
+          Goals and tasks and stays fixed until the next assessment.</strong></p>
+      )}
       <div className="route-grid" role="tablist" aria-label="Time scale">
         {data.durations.map((d) => {
           const isSelected = selected === d.pace;
           return (
             <button key={d.pace} type="button" role="tab" aria-selected={isSelected}
               className={`route route-button ${isSelected ? 'recommended' : ''}`} onClick={() => setSelected(d.pace)}>
-              {chosen === d.pace && <div className="route-band">Your pace</div>}
+              {chosen === d.pace && <div className="route-band">The plan</div>}
               <div className="route-content">
                 <div className="duration">{d.label}</div>
                 <p>{d.scope}.</p>
@@ -116,17 +141,28 @@ function Body({ sprint }: { sprint: Sprint }) {
                   <h2>Your {plan.label} plan</h2>
                   <p>{plan.phases.map((p) => `${monthsLabel(p.from, p.to)}: ${p.name.toLowerCase()}`).join(' · ')}</p>
                 </div>
-                {editable && (
-                  chosen === plan.pace
-                    ? <Link className="text-btn" to={pathOf('goals')}>Track this plan in Goals and tasks <Icon name="chevron" size={14} /></Link>
-                    : <button className="primary-action" disabled={busy || !plan.written}
-                        title={plan.written ? '' : 'Available once the plan has been written'}
-                        onClick={() => void adoptPace(plan.pace)}>Use this pace</button>
-                )}
+                {chosen === plan.pace
+                  ? <Link className="text-btn" to={pathOf('goals')}>Track this plan in Goals and tasks <Icon name="chevron" size={14} /></Link>
+                  : editable && !chosen && (
+                    <button className="primary-action" disabled={busy || !plan.written}
+                      title={plan.written ? '' : 'Available once the plan has been written'}
+                      onClick={() => setAsking(plan.pace)}>Choose this plan</button>
+                  )}
               </div>
+              {asking === plan.pace && !chosen && (
+                <div className="pace-confirm" role="alertdialog" aria-label="Choose this plan">
+                  <strong>Choose the {plan.label} plan?</strong>
+                  <p>Goals and tasks will follow this plan, with due dates counted from today. It cannot be changed
+                    until the next assessment.</p>
+                  <div className="ws-row">
+                    <button className="primary-action" disabled={busy} onClick={() => void adoptPace(plan.pace)}>Yes, choose it</button>
+                    <button className="secondary-button" disabled={busy} onClick={() => setAsking(null)}>Go back</button>
+                  </div>
+                </div>
+              )}
               {saved === plan.pace && chosen === plan.pace && (
                 <Notice tone="success" onClose={() => setSaved(null)}>
-                  Goals and tasks now follows the {plan.label} plan. Dates you set yourself are kept.
+                  Goals and tasks now follows the {plan.label} plan, with due dates counted from today.
                 </Notice>
               )}
               {plan.written && (
