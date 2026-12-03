@@ -93,7 +93,8 @@ AIM_WORDS = 30
 BUILDS_ON_WORDS = 15
 TOPIC_CHARS = 5000        # passages per topic of a pillar (starting value)
 PILLAR_CHARS = 18000      # passages per pillar together (starting value)
-MAX_CALLS = 90            # nine pillars: tasks (by phase for big pillars) and steps in batches, retries included
+PER_PILLAR = 20           # each pillar's own share, so one pillar's retries never starve another (run 4: 8 and 9)
+MAX_CALLS = 9 * PER_PILLAR   # nine pillars: tasks (by phase for big pillars) and steps in batches, retries included
 STEP_WORDS = 30
 MIN_STEPS, MAX_STEPS = 2, 6
 SIMILAR = 0.8             # word overlap at which two tasks' texts count as the same advice (starting value)
@@ -300,7 +301,8 @@ next, carries it out step by step and is what the reader sees, so this is its br
 when no passage is a fair starting point.
   - owner: the office responsible. Use an office, body, committee or role NAMED in one of the passages (kind \
 "named_in_documents", with the passage id and the name copied exactly as written). Where no named office fits, a \
-generic role of the form "the office responsible for ..." (kind "suggested_role", passage_id empty). Never a person.
+generic role of the form "the office responsible for ..." (kind "suggested_role", passage_id empty), or the \
+"generic_owner" given. Never a person.
 
 Further rules:
 - Build on what the institution has wherever a passage marked "close" shows a real starting point; never claim it has \
@@ -380,7 +382,9 @@ def pillar_packet(pillar, target, to_write):
                  **({'found': FOUND_WORDS[p.get('found') or 'nothing']} if p['status'] != 'partly' else {})}
                 for p in rows]})
     step = (pillar.get('step') or {}).get('text')
+    from .next_steps import GENERIC_OWNERS
     return {'college': target['college'],
+            'generic_owner': GENERIC_OWNERS.get(pillar['code'], 'the office responsible for this area'),
             'result': ('final result' if target.get('final') else
                        'Stage 1 result, before the follow-up questions'),
             'pillar': f"Pillar {pillar['number']}: {pillar['name']}",
@@ -489,20 +493,9 @@ def validate(given, back, output):
             found.append(f'{where}: how: at most {HOW_WORDS} words.')
         if len(builds_on.split()) > BUILDS_ON_WORDS:
             found.append(f'{where}: builds_on: at most {BUILDS_ON_WORDS} words.')
-        if owner['kind'] == 'named_in_documents':
-            passage = passages.get(owner['passage_id'])
-            if passage is None:
-                found.append(f'{where}: owner: give the id of the passage that names the office.')
-            elif not owner['name'] or _norm(owner['name']) not in _norm(passage['text']):
-                found.append(f'{where}: owner: the name must be copied exactly from the passage that names it.')
-        elif owner['kind'] == 'suggested_role':
-            if not SUGGESTED_ROLE.match(owner['name']):
-                found.append(f'{where}: owner: a suggested role must read "the office responsible for ..." in plain '
-                             'lower-case words, with no names.')
-        else:
-            found.append(f'{where}: owner: kind must be named_in_documents or suggested_role.')
-        if PERSON.search(owner['name']):
-            found.append(f'{where}: owner: never name a person.')
+        # Who leads it is repaired, never a reason to send the task back (3 Dec 2026, run 4: the owner line was most
+        # of the problems left after the retries, and the retries spent the calls pillars 8 and 9 needed).
+        owner = repaired_owner(owner, passages, given.get('generic_owner') or 'the office responsible for this area')
         found += text_problems(f'{where} action', action, True)
         found += text_problems(f'{where} how', how, True)
         if builds_on:
@@ -537,6 +530,30 @@ def validate(given, back, output):
     if left:
         problems.append(f'practices {left} are in no task; every practice given belongs to exactly one.')
     return aims, tasks, problems
+
+
+ROLE = re.compile(r'^the [a-z][a-z\- ]*? responsible for \S.*$')
+
+
+def repaired_owner(owner, passages, generic):
+    """A usable owner: a name copied from its passage (or from any passage that has it), a plain role ("the office
+    responsible for the ERP system": capitalised words only where the passages use them), or else the pillar's
+    generic role, marked suggested. Never a person."""
+    from .next_steps import PERSON, _norm
+    name, kind = owner.get('name') or '', owner.get('kind')
+    if name and not PERSON.search(name):
+        if kind == 'named_in_documents':
+            if owner.get('passage_id') in passages and _norm(name) in _norm(passages[owner['passage_id']]['text']):
+                return owner
+            for pid, passage in passages.items():
+                if _norm(name) in _norm(passage['text']):
+                    return {**owner, 'passage_id': pid}
+        elif kind == 'suggested_role' and ROLE.match(name):
+            own = ' '.join(p['text'] for p in passages.values())
+            capitals = [w for w in re.findall(r"\b[A-Z][\w'&\-]*", name) if w not in ('IT', 'AI')]
+            if all(re.search(rf'\b{re.escape(w)}\b', own) for w in capitals):
+                return owner
+    return {'name': generic, 'kind': 'suggested_role', 'passage_id': ''}
 
 
 def scope_context(ctx):
@@ -977,8 +994,22 @@ def write(target, model, *, max_calls=MAX_CALLS, skip_error=None, concurrency=1)
             return True
 
     pillars = target['selection']
+    share = max(1, (max_calls or MAX_CALLS) // max(1, len([p for p in pillars if p['practices']])))
+
+    def pillar_calls():
+        """A pillar's own allowance within the overall cap (3 Dec 2026, run 4: pillars 1 to 7 used the 90 calls and
+        pillars 8 and 9 got almost no steps)."""
+        mine = [0]
+
+        def take():
+            if mine[0] >= share or not take_call():
+                return False
+            mine[0] += 1
+            return True
+        return take
+
     if concurrency <= 1 or model is None:
-        results = [write_pillar(p, target, model, take_call, skip_error) for p in pillars]
+        results = [write_pillar(p, target, model, pillar_calls(), skip_error) for p in pillars]
     else:
         import contextvars
         from concurrent.futures import ThreadPoolExecutor
@@ -986,7 +1017,7 @@ def write(target, model, *, max_calls=MAX_CALLS, skip_error=None, concurrency=1)
 
         def run_in_thread(p):
             try:
-                return write_pillar(p, target, model, take_call, skip_error)
+                return write_pillar(p, target, model, pillar_calls(), skip_error)
             finally:
                 connections.close_all()
         executor = ThreadPoolExecutor(max_workers=concurrency, thread_name_prefix='capability-plan')

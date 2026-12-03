@@ -272,6 +272,39 @@ class ExplanationTests(SimpleTestCase):
         self.assertNotIn(everything[0], asked)
         self.assertEqual(out['fallbacks'], [])
 
+    def test_what_the_whole_pillar_left_out_twice_is_asked_for_dimension_by_dimension(self):
+        """Run 4 (3 Dec 2026): Pillar 7's answer left out most of its rows on both attempts, and the pillar and its
+        card fell back to plain wording. What is still missing is now asked for one dimension at a time."""
+        def most_left_out(area):
+            answer = writer(area)
+            answer['requirements'] = answer['requirements'][:2]
+            return answer
+        model = self.model(most_left_out, most_left_out, writer)
+        out = explanations.explain(self.target, model)
+        self.assertEqual(out['fallbacks'], [])
+        self.assertFalse(out['areas']['AIQIF-C1'].get('from_evidence'))   # the card was written
+        third = json.loads(model.calls[2])
+        self.assertEqual(len(third['indicators']), 1)   # one dimension, its missing practices only
+        first = self.area['indicators'][0]
+        self.assertEqual([r['condition_id'] for r in third['indicators'][0]['requirements']],
+                         [r['condition_id'] for r in first['requirements']][2:])
+
+    def test_a_truncated_pillar_answer_is_asked_for_dimension_by_dimension(self):
+        from apps.extraction.exceptions import AIOutputTruncated
+        sizes = []
+
+        def model(system, content, schema, name):
+            if name in ('score_explanations_card', 'executive_summary'):
+                return stand_in(system, content, schema, name)
+            payload = json.loads(content)
+            sizes.append(len(payload['indicators']))
+            if len(payload['indicators']) > 1:
+                raise AIOutputTruncated('truncated')
+            return writer(payload)
+        out = explanations.explain(self.target, model)
+        self.assertEqual(sizes, [4, 1, 1, 1, 1])
+        self.assertEqual(out['fallbacks'], [])
+
     def test_a_recommendation_may_be_wider_than_the_quotations(self):
         """Run 4 (1 Dec 2026): "each faculty member" in a next step, or "fully" in the standard looked for, is not a
         claim about the institution; in what was found it still is."""
