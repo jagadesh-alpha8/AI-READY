@@ -552,10 +552,12 @@ def step_view(action):
         builds = action.get('builds_on') or ''
     lines = [r['done_when'] for r in sorted((r for r in action.get('requirements') or [] if r.get('done_when')),
                                             key=lambda r: r['id'])]
+    # A plain title is made from the practices' standards, which are also the "done when" lines (3 Dec 2026): the
+    # screens and the pillar pages then print the title alone rather than the same words twice ('done_when' is empty).
     return {'title': title, 'kind': KIND_LABELS.get(action.get('kind') or '', ''), 'builds_on': follows(builds),
             'lead': lead, 'lead_suggested': bool(lead and owner.get('suggested')), 'lead_the': with_the(lead),
             # One line per practice, in rubric order: the screens print each as its own "Done when" row.
-            'done_when': lines,
+            'done_when': lines if written else [],
             # In rubric order (F1 before F2), whatever order the step was chosen in. Every line stands alone
             # (done-when-3, 2 Dec 2026), so none is swapped for another sentence here.
             'done_when_text': _and(lines),

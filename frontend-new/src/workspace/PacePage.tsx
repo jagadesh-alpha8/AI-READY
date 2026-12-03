@@ -289,7 +289,10 @@ function PlanTask({ task }: { task: PlanTaskView }) {
         { label: 'Builds on', text: asLine(task.builds_on) },
         { label: 'Suggested lead', text: asLine(task.owner.name) },
         { label: 'Comes after', text: task.after?.length ? asLine(afterLine(task.after).replace(/^After: /, '')) : '' },
-        ...task.practices.map((p) => ({ label: 'Done when', text: <>{asLine(p.done_when)} <Pill tone={practiceTone(p.status)} label={PRACTICE_WORDS[p.status]} /></> })),
+        // A plain task's title is its practice's standard, which is also its "done when" line: then only the result.
+        ...task.practices.map((p) => (task.written
+          ? { label: 'Done when', text: <>{asLine(p.done_when)} <Pill tone={practiceTone(p.status)} label={PRACTICE_WORDS[p.status]} /></> }
+          : { label: 'At present', text: <Pill tone={practiceTone(p.status)} label={PRACTICE_WORDS[p.status]} /> })),
       ]} />
       {task.steps.length > 0 && <SuggestedSteps steps={task.steps} spending={task.spending} />}
     </li>

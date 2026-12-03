@@ -38,7 +38,7 @@ export function Login() {
     <AuthLayout>
       <AuthCard
         title={resetMode ? 'Reset your password' : 'Welcome back'}
-        lead={resetMode ? 'Enter your account email and we will send a reset link.' : 'Sign in to continue your audit sprint.'}
+        lead={resetMode ? 'Enter your account email and we will send a reset link.' : 'Sign in to continue your assessment.'}
         note={resetMode ? 'The link works once and expires after an hour.' : "Your institution's data is visible only to its own team and InGage."}>
         <form className="auth-form" onSubmit={submit}>
           <label className="field">
