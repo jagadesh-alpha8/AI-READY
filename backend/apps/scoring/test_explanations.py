@@ -93,6 +93,16 @@ def stand_in(system, content, schema, name):
     return card_from_input(payload) if name == 'score_explanations_card' else writer(payload)
 
 
+def empty_enums(schema):
+    """The paths of every empty enum in a schema: the API refuses a request whose schema allows no value."""
+    if isinstance(schema, dict):
+        own = ['enum'] if schema.get('enum') == [] else []
+        return own + [f'{k}.{p}' for k, v in schema.items() for p in empty_enums(v)]
+    if isinstance(schema, list):
+        return [p for v in schema for p in empty_enums(v)]
+    return []
+
+
 class ExplanationTests(SimpleTestCase):
     def setUp(self):
         rubric = release()
@@ -288,6 +298,41 @@ class ExplanationTests(SimpleTestCase):
         first = self.area['indicators'][0]
         self.assertEqual([r['condition_id'] for r in third['indicators'][0]['requirements']],
                          [r['condition_id'] for r in first['requirements']][2:])
+
+    def test_a_missing_summary_alone_is_asked_for_with_its_practices_and_no_empty_enum(self):
+        """Run 4 (3 Dec 2026): every practice of a dimension passed and only its summary was missing; the repair sent
+        a schema with an empty list of practice ids, the API rejected it (400 Bad Request) and the job failed. The
+        stand-in refuses such a schema as the API does."""
+        second = self.area['indicators'][1]['code']
+
+        def no_summary(area):
+            answer = writer(area)
+            answer['indicators'] = [i for i in answer['indicators'] if i['code'] != second]
+            return answer
+        sent = []
+
+        def model(system, content, schema, name):
+            self.assertFalse(empty_enums(schema), f'{name}: the API refuses an empty enum')
+            if name in ('score_explanations_card', 'executive_summary'):
+                return stand_in(system, content, schema, name)
+            sent.append((json.loads(content), schema))
+            return (no_summary if len(sent) <= 2 else writer)(json.loads(content))
+        out = explanations.explain(self.target, model)
+        self.assertEqual(out['fallbacks'], [])
+        repair, repair_schema = sent[2]
+        self.assertEqual([i['code'] for i in repair['indicators']], [second])
+        shown = repair['indicators'][0]
+        self.assertEqual(shown['requirements'], [])
+        self.assertEqual([r['condition_id'] for r in shown['accepted_practices']],
+                         [r['condition_id'] for r in self.area['indicators'][1]['requirements']])
+        self.assertNotIn('requirements', repair_schema['properties'])
+        self.assertIn('summary', repair['instruction'])
+
+    def test_the_schema_leaves_out_a_list_with_nothing_to_write(self):
+        self.assertEqual(sorted(explanations.schema([], ['X'])['properties']), ['area', 'indicators'])
+        self.assertEqual(sorted(explanations.schema([], ['X'])['required']), ['area', 'indicators'])
+        self.assertFalse(empty_enums(explanations.schema([], [])))
+        self.assertIn('requirements', explanations.schema(['a'], ['X'])['properties'])
 
     def test_a_truncated_pillar_answer_is_asked_for_dimension_by_dimension(self):
         from apps.extraction.exceptions import AIOutputTruncated
