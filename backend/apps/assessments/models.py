@@ -328,6 +328,11 @@ class ReadinessPlan(models.Model):
                                    help_text='The published result the goals were made from.')
     pace = models.CharField(max_length=20, choices=Pace.choices, default=Pace.PROGRESSIVE)
     starts_on = models.DateField(help_text='Goal dates count from this day.')
+    # The time scale is the college's choice, made once and fixed until the next assessment (Harsha, 3 Dec 2026).
+    # Empty: not chosen yet (plans made before 3 Dec 2026 count as not chosen). InGage staff can reset it.
+    pace_chosen_at = models.DateTimeField(null=True, blank=True)
+    pace_chosen_by = models.ForeignKey('accounts.User', on_delete=models.SET_NULL, null=True, blank=True,
+                                       related_name='+')
     created_by = models.ForeignKey('accounts.User', on_delete=models.SET_NULL, null=True, blank=True, related_name='+',
                                    help_text='Empty when made automatically on first opening.')
     created_at = models.DateTimeField(auto_now_add=True)

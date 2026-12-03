@@ -7,13 +7,12 @@
 import { Link } from 'react-router-dom';
 import { pathOf } from '../navigation';
 import type { ScreenCard, ScreenStep, ScreenView } from '../types/capability';
-import { label } from '../utils/glossary';
+import { label, status } from '../utils/glossary';
 
 export const round = (n: number | null | undefined) => Math.round(n ?? 0);
 const clamp = (n: number) => Math.max(0, Math.min(100, n));
 const cap = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 const stop = (s: string) => (s && !/[.!?]$/.test(s.trim()) ? `${s.trim()}.` : s);
-const lowerFirst = (s: string) => (s && !/^[A-Z]{2}/.test(s) ? s[0].toLowerCase() + s.slice(1) : s);
 
 /** The nine pillars in their order, 1 to 9 (an older result without numbers keeps its own order). */
 export function inOrder(cards: ScreenCard[]) {
@@ -50,7 +49,7 @@ export function PracticeStrip({ a }: { a: ScreenCard }) {
         {Array.from({ length: partly }, (_, i) => <i key={`p${i}`} className="p" />)}
         {Array.from({ length: none }, (_, i) => <i key={`n${i}`} />)}
       </span>
-      <span>Of {total} practices: {a.in_place} evidenced, {partly} partly evidenced, {none} not evidenced</span>
+      <span>Of {total} practices: {a.in_place} {status('shown').toLowerCase()}, {partly} {status('partly').toLowerCase()}, {none} {status('missing').toLowerCase()}</span>
     </div>
   );
 }
@@ -73,7 +72,7 @@ export function ScaleV6({ v }: { v: ScreenView }) {
       <div className="num">
         <div className="big">{v.confirmed_whole}<small>out of 100</small></div>
         <div className="tier">{v.level.name}</div>
-        <p className="more">{held ? `Up to ${v.held_whole} further point${v.held_whole === 1 ? '' : 's'} can be added if documents support the follow-up answers.`
+        <p className="more">{held ? `Answers to the follow-up questions, with a document for each, can add up to ${v.held_whole} point${v.held_whole === 1 ? '' : 's'}.`
           : v.stage1 ? 'Stage 1 result, from the documents alone.' : 'Final result, after the follow-up questions.'}</p>
       </div>
       <div className="v6-scale">
@@ -106,12 +105,14 @@ export function FindingsV6({ v }: { v: ScreenView }) {
   );
 }
 
-/** Exhibit 1: the nine pillars, numbered, on one 0-100 scale with the tiers as columns. */
+/** The nine pillars, numbered, on one 0-100 scale with the tiers as columns. A screen has no exhibit numbers (those are
+ * the PDF's), and no per-pillar follow-up figures: what follow-up can add is said once, beside the overall score
+ * (3 Dec 2026, Harsha: "why does it say +3 for each pillar?"). */
 export function PillarChartV6({ v, link = true }: { v: ScreenView; link?: boolean }) {
-  const held = v.stage1 && v.held_whole > 0;
   return (
     <section className="v6-exhibit" aria-label="The nine pillars">
-      <div className="v6-ex-h"><span className="no">Exhibit 1</span><span className="t">{v.tier_spread || 'The nine pillars'}</span>
+      <div className="v6-kicker">The nine pillars</div>
+      <div className="v6-ex-h"><span className="t">{v.tier_spread || 'The nine pillars'}</span>
         {link && <Link className="text-btn" to={pathOf('areas')}>Open the pillars</Link>}</div>
       <div className="v6-chart">
         <div className="crow head"><span className="no" /><span className="nm">Pillar</span>
@@ -119,29 +120,41 @@ export function PillarChartV6({ v, link = true }: { v: ScreenView; link?: boolea
         {inOrder(v.cards).map((a) => (
           <Link key={a.code} className="crow" to={`${pathOf('areas')}?area=${a.code}`}>
             <span className="no">{a.number}</span><span className="nm">{a.name}</span>
-            <span className="bars"><BarV6 score={a.score} extra={held ? a.to_confirm : 0} /></span>
-            <span className="sc">{round(a.score)}{held && a.to_confirm >= 0.5 && <small>+{round(a.to_confirm)}</small>}</span>
+            <span className="bars"><BarV6 score={a.score} /></span>
+            <span className="sc">{round(a.score)}</span>
             <span className="tr">{a.level}</span>
           </Link>
         ))}
       </div>
-      <p className="v6-src"><span className="key c" />Evidenced in the documents reviewed
-        {held && <><span className="key h" />Can be added at follow-up, where documents support the answers</>}</p>
+      <p className="v6-src">Each score is out of 100 and counts what the documents show. Select a pillar to see what was found.</p>
     </section>
   );
 }
 
-/** A step as one paragraph: the action, what it builds on, who leads it, and when it is complete. */
-export function StepText({ s }: { s: ScreenStep }) {
-  const builds = s.builds_on && !s.start ? ` This builds on ${s.builds_on}.` : '';
+/** A step's "Done when" lines: one per practice (the server's done_when list), else the older joined line. */
+export function doneLines(s: Pick<ScreenStep, 'done_when' | 'done_when_text'>): string[] {
+  const lines = (s.done_when || []).filter(Boolean);
+  return lines.length ? lines : (s.done_when_text ? [s.done_when_text] : []);
+}
+
+/** A step on a screen (3 Dec 2026): the action as its title, then labelled rows: what it builds on, who should lead
+ * it, and when it is done. A screen is used, not read: never the report's paragraph with "Lead:" inside it.
+ * showTitle false: the title is printed by the caller (a priority's first step). */
+export function StepRows({ s, showTitle = true }: { s: ScreenStep; showTitle?: boolean }) {
+  const builds = s.builds_on && !s.start ? s.builds_on : '';
   return (
-    <p className="v6-steptext"><b>{stop(cap(s.title))}</b>{builds}
-      {s.lead && <> <em>Lead:</em> {stop(s.lead)}</>}
-      {s.done_when_text && <> <em>Complete when</em> {stop(lowerFirst(s.done_when_text))}</>}</p>
+    <div className="v6-step">
+      {showTitle && <p className="v6-step-title">{stop(cap(s.title))}</p>}
+      <dl className="v6-step-rows">
+        {builds && <div className="row"><dt>Builds on</dt><dd>{stop(cap(builds))}</dd></div>}
+        {s.lead && <div className="row"><dt>Suggested lead</dt><dd>{stop(cap(s.lead))}</dd></div>}
+        {doneLines(s).map((line, i) => <div key={i} className="row"><dt>Done when</dt><dd>{stop(cap(line))}</dd></div>)}
+      </dl>
+    </div>
   );
 }
 
-/** Exhibit 2: the three priorities beside the first step on each, then the other pillars' steps. */
+/** The path to the next rating tier: the three priorities beside the first step on each, then the other pillars' steps. */
 export function PathV6({ v, full = false }: { v: ScreenView; full?: boolean }) {
   const e = v.executive;
   if (!v.level.next || !e?.priorities.length) return null;
@@ -150,14 +163,17 @@ export function PathV6({ v, full = false }: { v: ScreenView; full?: boolean }) {
   return (
     <section className="v6-path" aria-label={label('path_to_next')}>
       <h2 className="v6-h">{label('priorities_title', { count: v.priorities_lead || `${['No', 'One', 'Two', 'Three'][e.priorities.length] ?? 'The'} priorit${e.priorities.length === 1 ? 'y stands' : 'ies stand'}`, word: v.word_title || v.institution_word })}</h2>
-      <p className="muted">The next rating tier is {v.level.next}, which begins at {e.next_from} out of 100. Each priority groups foundational practices that are not yet evidenced; the step beside it is where to begin.</p>
-      <div className="v6-ex-h"><span className="no">Exhibit 2</span><span className="t">{label('path_to_next')}, and the immediate next step on each priority</span></div>
+      <p className="muted">The next rating tier, {v.level.next}, begins at {e.next_from} out of 100. Each priority is a gap in the foundations, with its first step beside it.</p>
       <div className="v6-prio">
         {e.priorities.map((p, i) => (
           <div key={i} className="prow">
             <b className="n">{i + 1}</b>
-            <div className="p"><p>{p.text}</p><small>Pillar {p.number || ''} · {p.area}</small></div>
-            <div className="s">{p.step && (full ? <StepText s={p.step} /> : <><p><strong>{p.step.title}</strong></p>{p.step.lead && <small>Lead: {cap(p.step.lead)}</small>}</>)}</div>
+            <div className="p">{p.title ? <><p>{p.title}</p><p className="gap">{p.text}</p></> : <p>{p.text}</p>}<small>Pillar {p.number || ''} · {p.area}</small></div>
+            <div className="s">{p.step && <>
+              <div className="v6-kicker g">First step</div>
+              <p><strong>{stop(cap(p.step.title))}</strong></p>
+              {full ? <StepRows s={p.step} showTitle={false} /> : p.step.lead && <small>Suggested lead: {cap(p.step.lead)}</small>}
+            </>}</div>
           </div>
         ))}
       </div>
@@ -168,7 +184,7 @@ export function PathV6({ v, full = false }: { v: ScreenView; full?: boolean }) {
           <div className="v6-others">
             {others.map((a) => (
               <div key={a.code} className="orow"><b>{a.number}</b><span className="nm">{a.name}</span>
-                <span className="st">{full && a.step ? <StepText s={a.step} /> : a.step?.title}</span></div>
+                <span className="st">{full && a.step ? <StepRows s={a.step} /> : a.step?.title}</span></div>
             ))}
           </div>
         </>
@@ -179,12 +195,12 @@ export function PathV6({ v, full = false }: { v: ScreenView; full?: boolean }) {
 
 /** One pillar as the leadership report prints it: number, name, practices, score and tier, its conclusion, verdict,
  * strengths beside gaps, and the recommended next step. */
-export function PillarHeadV6({ a, stage1 }: { a: ScreenCard; stage1: boolean }) {
+export function PillarHeadV6({ a }: { a: ScreenCard; stage1?: boolean }) {
   return (
     <div className="v6-phead">
       <b className="gut">{a.number}</b>
       <div className="pt"><strong>{a.name}</strong><span className="df">{a.definition}</span><PracticeStrip a={a} /></div>
-      <div className="pr"><div className="sc">{round(a.score)}<small>{stage1 && a.to_confirm >= 0.5 ? `up to ${round(a.to_confirm)} more at follow-up` : 'out of 100'}</small></div>
+      <div className="pr"><div className="sc">{round(a.score)}<small>out of 100</small></div>
         <div className="tn"><TierMarks index={a.level_index} /><span>{a.level}</span></div></div>
     </div>
   );
@@ -201,9 +217,9 @@ export function PillarBodyV6({ a }: { a: ScreenCard }) {
           {c.strengths.length ? <ul>{c.strengths.map((x, i) => <li key={i}>{x.text}{x.source && <cite> {x.source}</cite>}</li>)}</ul>
             : <p className="muted">Nothing yet in the documents submitted.</p>}</div>
         <div><div className="v6-kicker">{label('gaps')}</div>
-          {c.gaps.length ? <ul>{c.gaps.map((g, i) => <li key={i}>{g}</li>)}</ul> : <p className="muted">Every practice in this pillar is evidenced.</p>}</div>
+          {c.gaps.length ? <ul>{c.gaps.map((g, i) => <li key={i}>{g}</li>)}</ul> : <p className="muted">Every practice in this pillar is in place.</p>}</div>
       </div>
-      {a.step && <div className="v6-rec"><div className="v6-kicker g">{label('recommended_step')}</div><StepText s={a.step} /></div>}
+      {a.step && <div className="v6-rec"><div className="v6-kicker g">{label('recommended_step')}</div><StepRows s={a.step} /></div>}
     </div>
   );
 }

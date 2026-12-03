@@ -61,7 +61,7 @@ def tier_spread_title(areas):
 
 
 def dimensions_note(areas):
-    """The note under the dimension map: the strongest dimension, and how many have nothing evidenced."""
+    """The note under the dimension map: the strongest dimension, and how many have nothing in place."""
     topics = [t for a in areas for t in a['subareas']]
     if not topics:
         return ''
@@ -70,7 +70,7 @@ def dimensions_note(areas):
     note = f"Dimension {best['number']} is the strongest, at {whole(best['score'] or 0)}" if best['score'] else ''
     if empty:
         tail = (f"{NUMBER_WORDS[empty].lower() if empty < 10 else empty} dimension{'s' if empty != 1 else ''} "
-                f"{'have' if empty != 1 else 'has'} nothing evidenced")
+                f"{'have' if empty != 1 else 'has'} nothing in place")
         note = f'{note}; {tail}' if note else tail[:1].upper() + tail[1:]
     return note + '.' if note else ''
 
@@ -177,7 +177,8 @@ def evidence_in(cites, pages, limit=3):
 
 
 _RESULT_WORDS = re.compile(r'^(?:this (?:requirement|practice) is |it is )?(?:shown in full|partly shown|not yet shown|'
-                           r'not shown|partly evidenced|not evidenced|evidenced)\s*[,.;:]?\s*'
+                           r'not shown|partly evidenced|not evidenced|evidenced|partly in place|in place|'
+                           r'not found)\s*[,.;:]?\s*'
                            r'(?:(?:as|because|since|so)\b\s*)?', re.I)
 
 
@@ -250,8 +251,8 @@ STATUS_WORDS = {k: glossary.status(k).lower() for k in ('shown', 'partly', 'miss
 
 def topic_line(rows):
     """A topic's plain line when its verdict is not written (explanations-0.6): the practices by status, in the
-    rubric's order, named by their short labels. "Computing access is evidenced; usage records and fixing access
-    problems are partly evidenced; recovery test is not evidenced." """
+    rubric's order, named by their short labels. "Computing access is in place; usage records and fixing access
+    problems are partly in place; recovery test is not found." """
     groups = {k: [r['label_short'] for r in rows if r['status'] == k] for k in ('shown', 'partly', 'missing')}
     low = lambda xs: [x[:1].lower() + x[1:] if not x[:2].isupper() else x for x in xs]
     join = lambda xs: xs[0] if len(xs) == 1 else f"{', '.join(xs[:-1])} and {xs[-1]}"
@@ -262,8 +263,9 @@ def topic_line(rows):
             parts.append(f"{join(names)} {'is' if len(names) == 1 else 'are'} {STATUS_WORDS[key]}")
     if groups['missing']:
         if not parts:
-            return 'None of these practices is evidenced in the documents reviewed.'
-        parts.append(f"{join(low(groups['missing']))} {'is' if len(groups['missing']) == 1 else 'are'} not evidenced")
+            return 'None of these practices is found in the documents reviewed.'
+        parts.append(f"{join(low(groups['missing']))} {'is' if len(groups['missing']) == 1 else 'are'} "
+                     f"{STATUS_WORDS['missing']}")
     text = '; '.join(parts)
     return text[:1].upper() + text[1:] + '.'
 
@@ -515,13 +517,32 @@ def instruction(standards):
     return ('Make sure ' + ', and '.join(lower(s) for s in parts) + '.') if parts else ''
 
 
+_LEADING_ARTICLE = re.compile(r'^(The|A|An)\s+(?=\S)')
+
+
+def follows(phrase):
+    """A noun phrase that follows "This builds on" mid-sentence: a leading article in lower case ("The IQAC's online
+    appraisal system" -> "the IQAC's ..."), names and abbreviations untouched (3 Dec 2026, Harsha: "This builds on The
+    list ...")."""
+    phrase = (phrase or '').strip().rstrip('.')
+    return _LEADING_ARTICLE.sub(lambda m: m.group(1).lower() + ' ', phrase)
+
+
+def with_the(office):
+    """An office as a sentence's subject: "the IT Manager", "the Internal Quality Assurance Cell (IQAC)", "the office
+    responsible for ...". Every lead is an office, body or role (never a person: next_steps.PERSON), so each takes "the"."""
+    office = (office or '').strip()
+    if not office or re.match(r'(?i)the\s', office):
+        return office[:1].lower() + office[1:] if office[:4] == 'The ' else office
+    return 'the ' + office
+
+
 def step_view(action):
     """A step as the reports print it: the title, its kind, what it builds on, who leads it and when it is done."""
     owner = action.get('owner') or {}
+    # The office as named; lead_suggested says it is a generic role (3 Dec 2026: screens print "Suggested lead", the
+    # reports "Where no office is designated, ... should lead it"). Never a bracket glued to the name.
     lead = owner.get('name') or ''
-    if lead:
-        # House style (30 Nov 2026): no "(suggested)"; a generic role is offered as the natural home for the step.
-        lead += ' (where no other office is designated)' if owner.get('suggested') else ''
     standards = [practice_label(r['id'])[1] for r in sorted(action.get('requirements') or [], key=lambda r: r['id'])]
     written = bool(action.get('generated'))
     title = action.get('action') if written else (instruction(standards) or action.get('title', ''))
@@ -529,12 +550,17 @@ def step_view(action):
         builds = NOTHING_YET
     else:
         builds = action.get('builds_on') or ''
-    return {'title': title, 'kind': KIND_LABELS.get(action.get('kind') or '', ''), 'builds_on': builds, 'lead': lead,
-            'done_when': [r['done_when'] for r in action.get('requirements') or [] if r.get('done_when')],
+    lines = [r['done_when'] for r in sorted((r for r in action.get('requirements') or [] if r.get('done_when')),
+                                            key=lambda r: r['id'])]
+    # A plain title is made from the practices' standards, which are also the "done when" lines (3 Dec 2026): the
+    # screens and the pillar pages then print the title alone rather than the same words twice ('done_when' is empty).
+    return {'title': title, 'kind': KIND_LABELS.get(action.get('kind') or '', ''), 'builds_on': follows(builds),
+            'lead': lead, 'lead_suggested': bool(lead and owner.get('suggested')), 'lead_the': with_the(lead),
+            # One line per practice, in rubric order: the screens print each as its own "Done when" row.
+            'done_when': lines if written else [],
             # In rubric order (F1 before F2), whatever order the step was chosen in. Every line stands alone
             # (done-when-3, 2 Dec 2026), so none is swapped for another sentence here.
-            'done_when_text': _and([r['done_when'] for r in sorted(
-                (r for r in action.get('requirements') or [] if r.get('done_when')), key=lambda r: r['id'])]),
+            'done_when_text': _and(lines),
             'start': action.get('kind') == 'start', 'written': written, 'first_step': action.get('first_step') or '',
             'have': action.get('have') or [], 'related': action.get('related') or []}
 
@@ -609,7 +635,7 @@ def _spell_out_view(executive, other_steps, pillars):
         page.append((executive, 'governing'))
         page += [(f, 'text') for f in executive.get('finding_refs') or []]
         for p in executive.get('priorities') or []:
-            page += [(p, 'text'), (p.get('step'), 'title'), (p.get('step'), 'lead')]
+            page += [(p, 'title'), (p, 'text'), (p.get('step'), 'title'), (p.get('step'), 'lead')]
         executive['findings'] = [f['text'] for f in executive.get('finding_refs') or []] or executive['findings']
     page += [(o.get('step'), 'title') for o in other_steps]
     run(page)
@@ -636,7 +662,9 @@ def executive_view(summary, actions, overall, basics):
     priorities = []
     for p in summary.get('priorities') or []:
         action = by_key.get(p.get('step_id') or '')
-        priorities.append({'text': p['text'], 'pillars': [names.get(c, c) for c in p['pillar_codes']],
+        # title: since executive-2 (3 Dec 2026); a summary written before it has its sentence alone.
+        priorities.append({'title': p.get('title') or '', 'text': p['text'],
+                           'pillars': [names.get(c, c) for c in p['pillar_codes']],
                            'step': action.get('view') if action else None,
                            'area': action['area'] if action else names.get(p['pillar_codes'][0], ''),
                            'area_code': (action or {}).get('area_code') or p['pillar_codes'][0]})
@@ -914,8 +942,8 @@ def for_screens(view):
     """What the website's Overview, Readiness areas and practices screens print: the same pieces as the reports
     (build brief: one set of pieces, so the reports and the website can't drift apart), trimmed to what they show."""
     def step(s):
-        return None if not s else {k: s[k] for k in ('title', 'kind', 'builds_on', 'lead', 'done_when_text', 'start',
-                                                    'written', 'first_step')}
+        return None if not s else {k: s.get(k) for k in ('title', 'kind', 'builds_on', 'lead', 'lead_suggested', 'lead_the',
+                                                        'done_when', 'done_when_text', 'start', 'written', 'first_step')}
     cards = []
     # The v6 layout (1 Dec 2026): the pillars in rubric order, numbered 1 to 9, as in the reports.
     for a in view.get('pillars') or view['cards']:
@@ -952,7 +980,8 @@ def for_screens(view):
         'executive': None if not view.get('executive') else {
             **{k: view['executive'][k] for k in ('governing', 'findings', 'next_tier', 'next_from', 'basics_whole')},
             'finding_refs': view['executive'].get('finding_refs') or [],
-            'priorities': [{'text': p['text'], 'pillars': p['pillars'], 'area': p['area'], 'area_code': p['area_code'],
+            'priorities': [{'title': p.get('title') or '', 'text': p['text'], 'pillars': p['pillars'],
+                            'area': p['area'], 'area_code': p['area_code'],
                             'number': p.get('number', 0), 'step': step(p['step'])}
                            for p in view['executive']['priorities']]},
         'start_here': [{'area': a['area'], 'area_code': a['area_code'], **step(a['view'])} for a in view['start_here']],

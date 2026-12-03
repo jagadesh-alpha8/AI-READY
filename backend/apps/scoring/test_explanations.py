@@ -16,18 +16,18 @@ def writer(area, *, spoil=None):
     requirements, indicators = [], []
     for indicator in area['indicators']:
         indicators.append({'code': indicator['code'], 'found': 'A clear starting point is in place here.',
-                           'text': 'Some practices are evidenced; the rest have recommendations.', 'looked': '',
+                           'text': 'Some practices are in place; the rest have recommendations.', 'looked': '',
                            'next_step': 'The recommendations below show what to add.'})
         for requirement in indicator['requirements']:
-            credited = requirement['result'] in ('evidenced', 'partly evidenced')
-            full = requirement['result'] == 'evidenced'
+            credited = requirement['result'] in ('in place', 'partly in place')
+            full = requirement['result'] == 'in place'
             entry = {'condition_id': requirement['condition_id'],
                      'found': (f'The {area["institution_word"]} has this on record: '
                                f'"{requirement["quotations"][0]["text"][:40].strip()}".' if credited else ''),
                      'quote_ids': [requirement['quotations'][0]['id']] if credited else [],
-                     'text': 'This is evidenced.' if full else 'This is partly evidenced.' if credited else
-                     'This is not evidenced in the documents reviewed.',
-                     'looked': '' if full else 'The documents listed for this pillar were reviewed; none evidences it.',
+                     'text': 'This is in place.' if full else 'This is partly in place.' if credited else
+                     'The documents reviewed do not show this.',
+                     'looked': '' if full else 'The documents listed for this pillar were reviewed; none shows it.',
                      'next_step': '' if full else 'Add a record that shows the missing part.'}
             if spoil:
                 spoil(entry, requirement)
@@ -40,8 +40,8 @@ def writer(area, *, spoil=None):
 def card(area):
     """A valid area card for an area input: strengths quote their quotation's own words."""
     reqs = [r for i in area['indicators'] for r in i['requirements']]
-    credited = [r for r in reqs if r['result'] in ('evidenced', 'partly evidenced') and r['quotations']]
-    missing = [r for r in reqs if r['result'] != 'evidenced']
+    credited = [r for r in reqs if r['result'] in ('in place', 'partly in place') and r['quotations']]
+    missing = [r for r in reqs if r['result'] != 'in place']
     word = area['institution_word']
     return {'verdict': 'A start has been made in this pillar. Much of it is not yet in place.',
             'headline': f'The {word} has made a start in this pillar.',
@@ -55,8 +55,8 @@ def card(area):
 def card_from_input(payload):
     """A valid card for the card writer's input (explanations-0.7: written from the finished findings)."""
     practices = [p for d in payload['dimensions'] for p in d['practices']]
-    credited = [p for p in practices if p['result'] in ('evidenced', 'partly evidenced') and p['quotations']]
-    missing = [p for p in practices if p['result'] != 'evidenced']
+    credited = [p for p in practices if p['result'] in ('in place', 'partly in place') and p['quotations']]
+    missing = [p for p in practices if p['result'] != 'in place']
     return {'verdict': 'A start has been made in this pillar. Much of it is not yet in place.',
             'headline': f"The {payload['institution_word']} has made a start in this pillar.",
             'strengths': [{'text': f'It has this on record: "{p["quotations"][0]["text"][:40].strip()}".',
@@ -73,10 +73,11 @@ def summary_from_input(payload):
     findings = [{'text': f"{p['name']}: a start has been made in this pillar, and much of it is not yet in place.",
                  'pillar_codes': [p['code']]} for p in (written * 3)[:3]]
     priorities = []
-    for row in payload['foundations_not_evidenced'][:3]:
+    for row in payload['foundations_not_in_place'][:3]:
         practice = row['practices'][0]
         step = next((s['step_id'] for s in payload['steps'] if s['pillar'] == row['pillar']), '')
-        priorities.append({'text': f"Put in place: {practice['standard'].rstrip('.')}.", 'pillar_codes': [row['pillar']],
+        priorities.append({'title': 'A foundation not yet in place', 'text': f"Put in place: {practice['standard'].rstrip('.')}.",
+                           'pillar_codes': [row['pillar']],
                            'condition_ids': [practice['condition_id']], 'step_id': step})
     return {'governing_sentence': f"The {word} is rated {overall['tier']}, at {overall['score']} out of 100: a start "
                                   'has been made, and much is still to do.',
@@ -150,10 +151,10 @@ class ExplanationTests(SimpleTestCase):
 
     def test_the_input_is_the_record_with_documents_named(self):
         requirement = self.area['indicators'][0]['requirements'][0]
-        self.assertEqual(requirement['result'], 'evidenced')
+        self.assertEqual(requirement['result'], 'in place')
         self.assertEqual(requirement['quotations'][0], {'id': 'Q1', 'document': 'Strategic Plan, page 3', 'text': QUOTE})
         partial = self.area['indicators'][0]['requirements'][1]
-        self.assertEqual(partial['result'], 'partly evidenced')
+        self.assertEqual(partial['result'], 'partly in place')
         self.assertTrue(partial['still_missing'])
         self.assertTrue(partial['in_priority_plan'])
         self.assertEqual(self.area['indicators'][0]['documents_read'][0]['document'], 'Strategic Plan')
@@ -192,7 +193,7 @@ class ExplanationTests(SimpleTestCase):
             'must cite a quotation given': lambda a: a['strengths'].append(dict(first, quote_id='Q9')),
             'must name what its quotation names': lambda a: a['strengths'].__setitem__(
                 0, dict(first, text='It does good work in many ways overall.')),
-            'not evidenced that it is about': lambda a: a.update(gaps=[{'text': 'Something.', 'condition_ids': [self.full]}]),
+            'not in place that it is about': lambda a: a.update(gaps=[{'text': 'Something.', 'condition_ids': [self.full]}]),
             'give two or three strengths': lambda a: a.update(strengths=[]),
         }
         for words, change in cases.items():
@@ -379,7 +380,7 @@ class ExplanationTests(SimpleTestCase):
         self.assertEqual(written['requirements'], base['requirements'])   # the rest is the stored text
         bad = card(self.area)
         bad['strengths'][0]['condition_id'] = next(r['condition_id'] for i in self.area['indicators']
-                                                   for r in i['requirements'] if r['result'] not in ('evidenced', 'partly evidenced'))
+                                                   for r in i['requirements'] if r['result'] not in ('in place', 'partly in place'))
         written, problems = explanations.import_cards(self.target, base, {'AIQIF-C1': bad}, 'test')
         self.assertIn('AIQIF-C1', problems)
         self.assertTrue(written['areas']['AIQIF-C1']['fallback'])   # the reports stay a draft for it
@@ -445,7 +446,7 @@ class ExplanationTests(SimpleTestCase):
             'absence': (self.partial, lambda e: e.update(text='The institution lacks the rest of it.')),
         }
         nothing = next(r['condition_id'] for r in self.area['indicators'][0]['requirements']
-                       if r['result'] == 'not evidenced')
+                       if r['result'] == 'not found')
         for name, (cid, change) in cases.items():
             with self.subTest(name):
                 answer = writer(self.area, spoil=at(cid or nothing, change))
@@ -457,7 +458,7 @@ class ExplanationTests(SimpleTestCase):
         """0.9 (run 4 on live, 1 Dec 2026): found on a practice with no credit, and looked or next_step on one shown in
         full, are never printed, so they are cleared instead of sending the whole pillar to the fallback."""
         nothing = next(r['condition_id'] for r in self.area['indicators'][0]['requirements']
-                       if r['result'] == 'not evidenced')
+                       if r['result'] == 'not found')
 
         def spoil(entry, requirement):
             if entry['condition_id'] == nothing:
@@ -564,7 +565,7 @@ class ExplanationTests(SimpleTestCase):
         record['state'] = 'conflicting'   # sources disagree, but part of it is credited
         target['merge'] = [{'condition_id': self.partial, 'decision': 'lowered'}]
         requirement = explanations.area_input('AIQIF-C1', target)['indicators'][0]['requirements'][1]
-        self.assertEqual(requirement['result'], 'partly evidenced')
+        self.assertEqual(requirement['result'], 'partly in place')
         self.assertIn('disagree', requirement['note'])
         self.assertIn('contradicts', requirement['changed_after_follow_up'])
         fallback = explanations.fallback_requirement(requirement, explanations.area_input('AIQIF-C1', target)['indicators'][0])
@@ -585,7 +586,7 @@ class ExplanationTests(SimpleTestCase):
                 self.assertNotIn(cid, passed['requirements'], name)
         answer = writer(self.area)
         for entry in answer['indicators']:
-            entry.update(found='A clear start is in place.', text='Some practices are evidenced.', next_step='See below.')
+            entry.update(found='A clear start is in place.', text='Some practices are in place.', next_step='See below.')
         passed, errors = explanations.validate(self.area, answer)
         self.assertEqual(len(passed['indicators']), 4, errors)   # third-person summaries pass since 0.7
         answer = writer(self.area, spoil=lambda e, r: e.update(looked='Every document submitted was reviewed; the '

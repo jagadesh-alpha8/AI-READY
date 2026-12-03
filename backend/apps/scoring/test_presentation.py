@@ -96,12 +96,51 @@ class ReadingFixesTests(SimpleTestCase):
         from .capability.presentation import step_view
         by = {c['id']: c for i in release()['indicators'] for c in i['conditions']}
         # The line itself names its object (done-when-3): printed alone it is the register's line, not another sentence.
-        alone = step_view({'requirements': [{'id': 'AIQIF-C1.2.F2', 'done_when': done_when(by['AIQIF-C1.2.F2'])}]})
-        self.assertEqual(alone['done_when_text'], 'a defined route exists for escalating digital or AI decisions.')
-        step = step_view({'requirements': [{'id': i, 'done_when': done_when(by[i])}
-                                           for i in ('AIQIF-C4.2.F2', 'AIQIF-C4.2.F1')]})
-        self.assertLess(step['done_when_text'].index('directed at a named academic role'),
-                        step['done_when_text'].index('includes a practice task'))
+        alone = step_view({'generated': True,
+                           'requirements': [{'id': 'AIQIF-C1.2.F2', 'done_when': done_when(by['AIQIF-C1.2.F2'])}]})
+        # Since 3 Dec 2026 the line is the practice's standard sentence (one wording per practice).
+        self.assertEqual(alone['done_when_text'], 'there is a set route for referring digital or AI decisions upwards: '
+                                                  'who refers them to whom, and which body decides.')
+        step = step_view({'generated': True, 'requirements': [{'id': i, 'done_when': done_when(by[i])}
+                                                              for i in ('AIQIF-C4.2.F2', 'AIQIF-C4.2.F1')]})
+        self.assertLess(step['done_when_text'].index('aimed at a named academic role'),
+                        step['done_when_text'].index('a practice task builds'))
+        # A plain step's title is already its standard: the screens get no "Done when" rows to repeat it.
+        plain = step_view({'requirements': [{'id': 'AIQIF-C1.2.F2', 'done_when': done_when(by['AIQIF-C1.2.F2'])}]})
+        self.assertEqual(plain['done_when'], [])
+        self.assertTrue(plain['title'].startswith('Make sure'))
+
+
+class StepFieldTests(SimpleTestCase):
+    """A step's parts as the screens (labelled rows) and the reports (whole sentences) take them (3 Dec 2026)."""
+
+    def test_what_a_step_builds_on_reads_mid_sentence(self):
+        self.assertEqual(p.follows("The IQAC's online faculty appraisal system"), "the IQAC's online faculty appraisal system")
+        self.assertEqual(p.follows('An ERP complaints route.'), 'an ERP complaints route')
+        self.assertEqual(p.follows('Learning Management System (LMS) and Moodle'), 'Learning Management System (LMS) and Moodle')
+        self.assertEqual(p.follows('Theory of Change workshops'), 'Theory of Change workshops')
+        self.assertEqual(p.follows(''), '')
+
+    def test_a_lead_takes_the_as_a_sentence_subject(self):
+        self.assertEqual(p.with_the('IT Manager'), 'the IT Manager')
+        self.assertEqual(p.with_the('Internal Quality Assurance Cell (IQAC)'), 'the Internal Quality Assurance Cell (IQAC)')
+        self.assertEqual(p.with_the('the office responsible for academic policy'), 'the office responsible for academic policy')
+        self.assertEqual(p.with_the('The Board of Management'), 'the Board of Management')
+        self.assertEqual(p.with_the(''), '')
+
+    def test_a_suggested_lead_is_a_flag_never_a_bracket_on_the_name(self):
+        step = p.step_view({'generated': True, 'action': 'Extend the policy.', 'builds_on': 'The Plagiarism Policy',
+                            'owner': {'name': 'the office responsible for academic policy', 'suggested': True},
+                            'requirements': [{'id': 'AIQIF-C2.1.F2', 'done_when': 'b holds.'},
+                                             {'id': 'AIQIF-C2.1.F1', 'done_when': 'a holds.'}]})
+        self.assertEqual(step['lead'], 'the office responsible for academic policy')
+        self.assertTrue(step['lead_suggested'])
+        self.assertEqual(step['builds_on'], 'the Plagiarism Policy')
+        self.assertEqual(step['done_when'], ['a holds.', 'b holds.'])   # one line per practice, rubric order
+        named = p.step_view({'generated': True, 'action': 'x', 'owner': {'name': 'IT Manager', 'suggested': False},
+                             'requirements': []})
+        self.assertFalse(named['lead_suggested'])
+        self.assertEqual(named['lead_the'], 'the IT Manager')
 
 
 class UnreadableQuotationTests(SimpleTestCase):
@@ -176,10 +215,10 @@ class DetailedReportTextTests(SimpleTestCase):
                 {'label_short': 'Usage records', 'status': 'partly'},
                 {'label_short': 'Fixing access problems', 'status': 'partly'},
                 {'label_short': 'Recovery test', 'status': 'missing'}]
-        self.assertEqual(topic_line(rows), 'Computing access is evidenced; usage records and fixing access problems '
-                                           'are partly evidenced; recovery test is not evidenced.')
+        self.assertEqual(topic_line(rows), 'Computing access is in place; usage records and fixing access problems '
+                                           'are partly in place; recovery test is not found.')
         self.assertEqual(topic_line([{'label_short': 'A', 'status': 'missing'}]),
-                         'None of these practices is evidenced in the documents reviewed.')
+                         'None of these practices is found in the documents reviewed.')
 
 
 class TopicDefinitionTests(SimpleTestCase):

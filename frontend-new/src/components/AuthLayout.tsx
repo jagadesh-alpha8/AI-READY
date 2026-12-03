@@ -1,23 +1,22 @@
 import type { ReactNode } from 'react';
 import ingageLogo from '../assets/ingage-logo-mark.png';
+import { PILLARS as PILLAR_NAMES } from '../utils/glossary';
 
 /**
  * The signed-out pages (sign in, password reset, account activation): the journey on the left, the page's card
  * on the right. Content describes what the product does; nothing here is a figure the platform cannot show.
  */
 const STEPS = [
-  ['Discover', 'Institution and sprint'],
-  ['Verify', 'Upload and review evidence'],
-  ['Assess', 'CRI and maturity level'],
-  ['Transform', 'Goals and tasks'],
-  ['Advance', 'Reassess, reach the next level'],
+  ['Set up', 'The institution and the people taking part'],
+  ['Documents', 'Send the documents the assessment reads'],
+  ['Stage 1 result', 'What the documents show, pillar by pillar'],
+  ['Follow-up questions', 'Answer, with a document for each answer'],
+  ['Final result', 'The rating, the reports and the plan'],
 ] as const;
 
-/** The nine AI-QIF pillars the CRI is scored across (backend apps/scoring/constants.py, short names). */
-const PILLARS = [
-  'Strategy & Governance', 'Responsible AI', 'Curriculum & Learning', 'Faculty Capability', 'Student Readiness',
-  'Infrastructure & Data', 'Research & Innovation', 'Operations & Outcomes', 'Assurance & Improvement',
-];
+/** The nine pillars, as the result and the reports name them (glossary_v1.json): one vocabulary from sign-in on
+ * (3 Dec 2026: the sign-in page had the earlier "AI-QIF" pillar names, "CRI" and "maturity level"). */
+const PILLARS = Object.values(PILLAR_NAMES);
 
 export function AuthLayout({ children }: { children: ReactNode }) {
   return (
@@ -25,9 +24,10 @@ export function AuthLayout({ children }: { children: ReactNode }) {
       <div className="auth-grid">
         <section className="auth-intro" aria-labelledby="auth-heading">
           <img className="auth-logo" src={ingageLogo} alt="Ingage" />
-          <span className="eyebrow">Maturity programme</span>
-          <h1 id="auth-heading">From first upload to verified AI readiness.</h1>
-          <p className="auth-lead">One guided journey for IQAC teams and InGage consultants, with every step backed by evidence.</p>
+          <span className="eyebrow">AI readiness assessment</span>
+          <h1 id="auth-heading">How ready is your institution for AI?</h1>
+          <p className="auth-lead">InGage reads your institution's documents, rates its AI readiness in nine pillars, and
+            sets out a plan to reach the next rating tier.</p>
 
           <ol className="auth-steps" aria-label="The journey">
             {STEPS.map(([name, text], i) => (
@@ -40,7 +40,7 @@ export function AuthLayout({ children }: { children: ReactNode }) {
           </ol>
 
           <div className="auth-pillars">
-            <span className="eyebrow">Nine AI-QIF pillars · 36 key indicators</span>
+            <span className="eyebrow">The nine pillars</span>
             <ul>{PILLARS.map((p) => <li key={p}>{p}</li>)}</ul>
           </div>
           <p className="auth-foot">Built by InGage Technologies. Access is role-based and checked on the server.</p>

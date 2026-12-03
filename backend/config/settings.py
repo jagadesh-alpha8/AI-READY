@@ -998,6 +998,10 @@ SECOND_LAYER_EXPLAIN_AFTER_PUBLISH = os.getenv('SECOND_LAYER_EXPLAIN_AFTER_PUBLI
     '1', 'true', 'yes', 'on')
 # Results publish themselves once their reports pass the draft gate, with their text written by jobs started on their
 # own (capability/publication.py; Siddharth, 26 Nov 2026). Off: InGage staff publish from the staff panel.
+# Make a result's reports (page and PDF) as soon as they are ready, so a college's first click is fast (3 Dec 2026).
+# Off in the test suite, which has no worker; tests call report_views.prepare directly.
+CAPABILITY_PREPARE_REPORTS = os.getenv('CAPABILITY_PREPARE_REPORTS', 'false' if TESTING else 'true').strip().lower() in (
+    '1', 'true', 'yes', 'on')
 CAPABILITY_AUTO_PUBLISH = os.getenv('CAPABILITY_AUTO_PUBLISH', 'true').strip().lower() in ('1', 'true', 'yes', 'on')
 SECOND_LAYER_MAX_HTTP_CALLS = int(os.environ['SECOND_LAYER_MAX_HTTP_CALLS']) if os.getenv('SECOND_LAYER_MAX_HTTP_CALLS') else None
 SECOND_LAYER_MAX_COST_USD = os.getenv('SECOND_LAYER_MAX_COST_USD', '').strip() or None

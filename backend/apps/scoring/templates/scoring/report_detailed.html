@@ -1,7 +1,7 @@
 {% load report_tags %}<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{ v.institution }}: AI Readiness Assessment, detailed report</title>{% include "scoring/report_v6_css.html" %}</head><body>
 {% comment %} The detailed report (mock v6, approved 1 Dec 2026): the rating by dimension; the nine recommended steps; then each
-   pillar in order, every dimension with what was evidenced and, in a compact table, what was not. No detail of the
+   pillar in order, every dimension with what was in place and, in a compact table, what was not. No detail of the
    v5 report is removed. One template for the Stage 1 and the final result. {% endcomment %}
 {% with stage=v.stage1|yesno:"Stage 1 result,Final result" %}
 <section class="x"><div class="run" data-doc="{{ v.institution }}  ·  Detailed report  ·  {{ stage }}" data-foot="{{ exported|date:'F Y' }}{% if v.standard_version %}  ·  Assessment standard, version {{ v.standard_version }}{% endif %}"></div>
@@ -23,17 +23,17 @@
 <table class="t"><tr><th></th><th>Pillar</th><th>Recommended next step</th><th>Builds on</th><th>Lead</th><th>Complete when</th></tr>
 {% for a in v.pillars %}{% if a.step %}<tr><td class="no" style="width:7mm">{{ a.number }}</td><td style="width:31mm"><b>{{ a.name }}</b>{% for p in v.executive.priorities %}{% if p.area_code == a.code and p.step %}<span class="tag">Priority {{ forloop.counter }}</span>{% endif %}{% endfor %}</td>
 <td style="width:44mm"><b>{{ a.step.title|capfirst }}</b></td><td style="width:33mm">{% if a.step.builds_on and not a.step.start %}{{ a.step.builds_on|capfirst }}{% else %}{{ nothing_yet }}{% endif %}</td>
-<td style="width:29mm">{{ a.step.lead|default:"—"|capfirst }}</td><td>{{ a.step.done_when_text|capfirst }}</td></tr>{% endif %}{% endfor %}</table>
+<td style="width:29mm">{{ a.step.lead|default:"—"|capfirst }}</td><td>{% if a.step.written %}{{ a.step.done_when_text|capfirst }}{% else %}When what the step names is in place{% endif %}</td></tr>{% endif %}{% endfor %}</table>
 <div class="src">A step changes the score when a new assessment reads the document that shows it is complete.</div></div></section>
 
 {% for a in v.pillars %}<section class="{% if forloop.first %}sec{% else %}pb{% endif %}">{% if forloop.first %}<div class="kicker" style="margin:9mm 0 3.5mm">Pillar by pillar</div>{% endif %}
 {% include "scoring/report_v6_pillar.html" with first=True detailed=True %}
-<div class="legend"><span><i class="mk e"></i>Evidenced</span><span><i class="mk p"></i>Partly evidenced</span><span><i class="mk n"></i>Not evidenced in the documents reviewed</span>{% if v.stage1 and v.held_whole %}<span>At Stage 1, part of the credit for each evidenced practice is held until follow-up answers confirm it.</span>{% endif %}</div>
+<div class="legend"><span><i class="mk e"></i>{% status "shown" %}</span><span><i class="mk p"></i>{% status "partly" %}</span><span><i class="mk n"></i>{% status "missing_long" %}</span>{% if v.stage1 and v.held_whole %}<span>At Stage 1, part of the credit for each evidenced practice is held until follow-up answers confirm it.</span>{% endif %}</div>
 {% for t in a.subareas %}<div class="dim"><div class="dh keep"><div class="nm"><span>{{ t.number }}</span>{{ t.name }}{% if t.definition %}<span class="df" style="font-family:'DM Sans';color:#5B665F">{{ t.definition }}</span>{% endif %}</div>
 <div class="sc">{{ t.score|whole }} <span class="small">out of 100</span></div></div><p class="dv">{{ t.verdict|default:t.line }}</p>
 {% if t.evidenced %}<table class="t pr"><tr><th>{% status "shown" %} ({{ t.shown_count }}){% if t.partly_count %} and {% status "partly" as pl %}{{ pl|lower }} ({{ t.partly_count }}){% endif %}</th><th>Finding</th><th>Source</th></tr>
 {% for r in t.evidenced %}<tr><td class="pn"><span class="mk {% if r.status == 'shown' %}e{% else %}p{% endif %}"></span><b>{{ r.label_short }}</b><span class="std">{{ r.looked_for }}</span></td>
-<td>{% if r.found %}{{ r.found }}{% elif r.status == 'shown' %}Evidenced in the source cited.{% else %}Partly evidenced in the source cited.{% endif %}{% if r.status == 'partly' %}{% if r.why %} {{ r.why }}{% endif %}{% if r.next_step or r.done_when %}<span class="ny"><em>Recommended:</em> {% if r.next_step %}{{ r.next_step }}{% else %}Complete when {{ r.done_when|lowerfirst }}{% endif %}</span>{% endif %}{% endif %}</td>
+<td>{% if r.found %}{{ r.found }}{% elif r.status == 'shown' %}In place, in the source cited.{% else %}Partly in place, in the source cited.{% endif %}{% if r.status == 'partly' %}{% if r.why %} {{ r.why }}{% endif %}{% if r.next_step or r.done_when %}<span class="ny"><em>Recommended:</em> {% if r.next_step %}{{ r.next_step }}{% else %}Complete when {{ r.done_when|lowerfirst }}{% endif %}</span>{% endif %}{% endif %}</td>
 <td class="sr">{{ r.evidence_short|join:"; " }}</td></tr>{% endfor %}</table>{% endif %}
 {% if t.not_evidenced %}<div class="sub">{% status "missing_long" %} ({{ t.not_evidenced|length }})</div>
 <table class="t ne"><tr><th>Practice</th><th>Standard</th><th>Records that would evidence it</th><th>Recommended action</th></tr>

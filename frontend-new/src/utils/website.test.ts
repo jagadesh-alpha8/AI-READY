@@ -44,8 +44,8 @@ test('the progress bar follows the assessment', () => {
 
 test('a topic is counted in words, never as dots', () => {
   const p = (status: 'shown' | 'partly' | 'missing') => ({ status });
-  assert.equal(countsInWords([p('shown'), p('partly'), p('partly'), p('missing')]), '1 evidenced, 2 partly evidenced, 1 not evidenced');
-  assert.equal(countsInWords([p('missing'), p('missing')]), '2 not evidenced');
+  assert.equal(countsInWords([p('shown'), p('partly'), p('partly'), p('missing')]), '1 in place, 2 partly in place, 1 not found');
+  assert.equal(countsInWords([p('missing'), p('missing')]), '2 not found');
 });
 
 test('the follow-up list marks where answers stop adding much', () => {

@@ -793,6 +793,9 @@ export type ReadinessPlan = ReadinessPlanBase & ({
   id: string;
   pace: PaceName;
   starts_on: string;
+  /** When and by whom the time scale was chosen (3 Dec 2026): fixed from then until the next assessment. */
+  chosen_at: string;
+  chosen_by: string;
   made_automatically: boolean;
   source: { run_id: string; stage: string };
   measured_against: { run_id: string; stage: string; published_at: string } | null;

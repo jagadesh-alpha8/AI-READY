@@ -131,3 +131,13 @@ def run_capability_assessment(run_id, task_id):
 from .capability.recommendation_execution import generate_recommendations  # noqa: F401,E402
 from .capability.plan_execution import evaluate_institutional_plan  # noqa: F401,E402
 from .capability.second_layer_jobs import run_second_layer_job, sweep_second_layer_checks  # noqa: F401,E402
+
+
+@shared_task(acks_late=True, max_retries=0, reject_on_worker_lost=False, soft_time_limit=900, time_limit=960)
+def prepare_reports(run_id):
+    """A run's two reports, page and PDF, made and kept before anyone clicks (capability/report_views.prepare)."""
+    from .capability.report_views import prepare
+    made = prepare(run_id)
+    if made:
+        logger.info('prepared %d reports for run %s', made, run_id)
+    return made

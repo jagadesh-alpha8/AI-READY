@@ -139,7 +139,7 @@ export function ChecklistLine({ item }: { item: ChecklistItem }) {
   return <li><span className={`ws-tag${item.label === status('partly') ? '' : ' amber'}`}>{item.label}</span> Done when {item.done_when}</li>;
 }
 
-const ownerText = (o: NextStepAction['owner']) => `${o.name.charAt(0).toUpperCase()}${o.name.slice(1)}${o.suggested ? ' (where no other office is designated)' : ''}`;
+const ownerText = (o: NextStepAction['owner']) => `${o.name.charAt(0).toUpperCase()}${o.name.slice(1)}`;
 
 /** One first step as the server finished it: the written text where the next-steps job wrote it for this college,
  * the plain checklist wording otherwise. Labels, "done when" lines and points always come from the code. */
@@ -163,7 +163,7 @@ export function ActionCard({ a, n, compact = false }: { a: NextStepAction; n: nu
             {a.first_step && <p style={{ marginTop: 10, fontSize: 14 }}><strong>First step:</strong> {a.first_step}</p>}
           </>
         )}
-        <p className="ws-source">{a.area} · Owner: {ownerText(a.owner)} · {pts(a.points)} at stake</p>
+        <p className="ws-source">{a.area} · Suggested lead: {ownerText(a.owner)}</p>
       </div>
     </article>
   );

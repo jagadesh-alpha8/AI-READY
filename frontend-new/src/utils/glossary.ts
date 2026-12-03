@@ -22,6 +22,12 @@ export const TIERS: { name: string; from: number; stars: number; meaning: string
 
 export const status = (key: StatusKey): string => data.status[key];
 
+/** What each of the three results means, in a line (glossary-4, 3 Dec 2026): the key at the top of a page. */
+export const STATUS_MEANINGS: Record<'shown' | 'partly' | 'missing', string> = data.status_meanings;
+
+/** The three levels of a dimension, each with a short gloss ("Foundations: it is set up"). */
+export const LEVELS: { key: 'F' | 'A' | 'O'; name: string; gloss: string }[] = data.levels as never;
+
 /** A shared label with its {placeholders} filled: label('path_to_next', { tier: 'Prepared' }). */
 export function label(key: LabelKey, values: Record<string, string | number> = {}): string {
   return data.labels[key].replace(/\{(\w+)\}/g, (m, k: string) => (k in values ? String(values[k]) : m));

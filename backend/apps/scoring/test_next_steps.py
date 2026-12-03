@@ -17,19 +17,21 @@ from .models import CapabilityNextSteps, DepthQuestion, DepthResponse, SecondLay
 
 class DoneWhenTests(SimpleTestCase):
     def test_one_checked_line_per_requirement_of_the_current_rubric(self):
+        """Since 3 Dec 2026 the "done when" line is the practice's standard sentence: one wording per practice, as the
+        screens print it under "Standard"."""
+        from .capability.presentation import _labels
         rubric = release()
         conditions = [c for i in rubric['indicators'] for c in i['conditions']]
-        lines = ns._done_when_file()
         self.assertEqual(len(conditions), 216)
-        self.assertEqual(set(lines), {c['id'] for c in conditions})
+        self.assertEqual(set(_labels()), {c['id'] for c in conditions})
         for c in conditions:
-            entry = lines[c['id']]
-            # Written for exactly this sentence: a changed requirement is not shown with an old line.
-            self.assertEqual(entry['sentence_hash'], ns.sentence_hash(c['text']), c['id'])
             line = ns.done_when(c)
-            self.assertEqual(line, entry['done_when'])
+            standard = _labels()[c['id']]['looked_for']
+            self.assertEqual(line, standard if re.match(r'[A-Z]{2}', standard) else standard[0].lower() + standard[1:])
             self.assertTrue(line.endswith('.') and line[0].islower() or line.startswith('AI'), c['id'])
             self.assertIsNone(re.search(r'AIQIF|\bC\d\.\d|\b[FAO]\d\b', line), c['id'])
+            # It follows "The step is complete when": never a second "when", "after" or "for" leading it.
+            self.assertIsNone(re.match(r'(?:when|after|for|if|once|before)\b', line), c['id'])
 
     def test_every_line_stands_alone(self):
         """Each line is printed on its own (the plan, Goals and tasks, the writers' inputs): none points at another
@@ -37,8 +39,12 @@ class DoneWhenTests(SimpleTestCase):
         sequel = re.compile(r'\b(?:those|these|such)\b|\bthat (?!is\b|are\b|was\b|were\b|has\b|have\b|role\b)'
                             r'(?:[a-z\-]+ ){0,2}(?:priority|decisions?|service|tool|guidance|inventory|use|activity|work|'
                             r'learning|offer|environment|project|function|support|outcome|review|content|portfolio)\b')
+        from .capability.presentation import _labels
         for cid, entry in ns._done_when_file().items():
             self.assertIsNone(sequel.search(entry['done_when']), (cid, entry['done_when']))
+        for cid, row in _labels().items():   # the standards, shown since 3 Dec 2026, stand alone too
+            self.assertIsNone(sequel.search(row['looked_for'].replace('such as', 'like')), (cid, row['looked_for']))
+            self.assertIsNone(re.search(r'\bowns\b|\bowners?\b|\bownership\b|\bevidenced\b', row['looked_for']), cid)
 
     def test_no_reader_line_uses_a_framework_placeholder(self):
         """The writers are told to write from these lines and never to use the framework's placeholders ("the higher
@@ -50,8 +56,8 @@ class DoneWhenTests(SimpleTestCase):
         for cid, row in _labels().items():
             self.assertEqual(abstractions(row['looked_for']) + abstractions(row['label']), [], cid)
 
-    def test_a_changed_sentence_shows_the_sentence_not_an_old_line(self):
-        condition = {'id': 'AIQIF-C1.1.F1', 'text': 'An approved plan names an AI priority and a budget.'}
+    def test_a_practice_without_a_standard_shows_the_rubric_sentence(self):
+        condition = {'id': 'AIQIF-C99.1.F1', 'text': 'An approved plan names an AI priority and a budget.'}
         self.assertEqual(ns.done_when(condition), 'an approved plan names an AI priority and a budget.')
 
 
@@ -94,7 +100,7 @@ def good(credited=True):
             if credited else [],
             'related': [{'text': 'The Internal Quality Assurance Cell already reviews feedback; a starting point, '
                                  'not a register.', 'passage_ids': ['P2']}],
-            'not_found': 'Not evidenced in the documents reviewed: a list of the datasets and systems with what each holds.',
+            'not_found': 'The documents do not show a list of the datasets and systems with what each holds.',
             'first_step': 'Ask the Board of Studies and the ERP team to list each system and the data it holds.',
             'owner': {'name': 'Internal Quality Assurance Cell', 'kind': 'named_in_documents', 'passage_id': 'P2'}}
 
@@ -146,7 +152,7 @@ class ValidationTests(SimpleTestCase):
             (lambda o: o.update(first_step='Hold twelve meetings on it.'), 'number "twelve"'),
             (lambda o: o.update(action='You lack a data register, so build one.'), 'claims something is absent'),
             (lambda o: o.update(not_found='There is no data register.'), 'claims something is absent'),
-            (lambda o: o.update(not_found='The register is still to come.'), 'not evidenced'),
+            (lambda o: o.update(not_found='The register is still to come.'), 'do not show'),
             # 30 Nov 2026: the house style.
             (lambda o: o.update(action='Turn the ERP records into a register.'), 'open with a verb'),
             (lambda o: o.update(action='Name an officer for the ERP records.'), 'open with a verb'),
@@ -333,7 +339,7 @@ class NextStepsFlowTests(APITestCase):
                 'have': [{'text': 'Part of this is already on record.', 'passage_ids': credited[:1]}] if credited else [],
                 'related': [{'text': 'This is a starting point, not the practice itself.', 'passage_ids': others[:1]}]
                 if others else [],
-                'not_found': 'Not evidenced in the documents reviewed: the rest of this.',
+                'not_found': 'The documents do not show the rest of this.',
                 'first_step': 'Ask the people involved to write down how it works today.',
                 'owner': {'name': 'the office responsible for quality assurance', 'kind': 'suggested_role',
                           'passage_id': ''}}
@@ -432,7 +438,7 @@ class NextStepsFlowTests(APITestCase):
         run = self.assess()
         actions = self.detail(run)['next_steps']['actions']
         good_one = {'kind': 'start', 'builds_on': '', 'action': 'Start a short written plan for this.', 'have': [], 'related': [],
-                    'not_found': 'Not evidenced in the documents reviewed.',
+                    'not_found': 'The documents reviewed do not show this.',
                     'first_step': 'Ask the people involved to write down how it works today.',
                     'owner': {'name': 'the office responsible for quality assurance', 'kind': 'suggested_role',
                               'passage_id': ''}}
@@ -491,9 +497,15 @@ class NextStepsFlowTests(APITestCase):
         for _ in range(2):
             self.detail(run)
         html = self.client.get(f'{self.base}/{run.pk}/report', {'file': 'html', 'audience': 'summary'})
-        # The v5 card prints the step's title, what it builds on, who leads it and when it is done.
-        self.assertIn('to put this in place', html.content.decode())
-        self.assertIn('<em>Complete when</em>', html.content.decode())
+        # The pillar block prints the step's title, what it builds on, who leads it and when it is done, as whole
+        # sentences (3 Dec 2026): never "Lead:" or "Complete when" as labels inside the paragraph.
+        page = html.content.decode()
+        self.assertIn('to put this in place', page)
+        self.assertIn('The step is complete when', page)
+        self.assertIn('should lead it.', page)
+        self.assertNotIn('<em>Lead:</em>', page)
+        self.assertNotIn('<em>Complete when</em>', page)
+        self.assertNotIn('no other office is designated', page)
         self.assertEqual(CapabilityNextSteps.objects.filter(run=run).count(), 1)
         self.assertEqual(SecondLayerJob.objects.filter(run=run, operation='next_steps').count(), 1)
 

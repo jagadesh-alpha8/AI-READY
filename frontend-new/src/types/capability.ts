@@ -294,6 +294,9 @@ export interface NextStepAction {
 /** The reports' own view, trimmed for the screens (presentation.for_screens): one set of pieces for both. */
 export interface ScreenStep {
   title: string; kind: string; builds_on: string; lead: string; done_when_text: string; start: boolean;
+  /** Since 3 Dec 2026: one "done when" line per practice, whether the lead is a generic role, and the lead as a
+   * sentence's subject ("the IT Manager"). Absent from an older view. */
+  done_when?: string[]; lead_suggested?: boolean; lead_the?: string;
   written: boolean; first_step: string; area?: string; area_code?: string; area_score?: number;
   /** The pillar's number, 1 to 9 (v6 layout, 1 Dec 2026). */
   number?: number;
@@ -340,7 +343,8 @@ export interface ScreenExecutive {
   governing: string; findings: string[]; next_tier: string | null; next_from: number | null; basics_whole: number;
   /** Each finding with the pillars it rests on ("Pillars 1, 2 and 6"); since 1 Dec 2026. */
   finding_refs?: { text: string; pillars: string }[];
-  priorities: { text: string; pillars: string[]; area: string; area_code: string; step: ScreenStep | null; number?: number }[];
+  /** title: since executive-2 (3 Dec 2026), a plain name for the gap; text: what is missing, in a sentence. */
+  priorities: { title?: string; text: string; pillars: string[]; area: string; area_code: string; step: ScreenStep | null; number?: number }[];
 }
 
 export interface NextSteps {

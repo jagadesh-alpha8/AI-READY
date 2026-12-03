@@ -7,7 +7,7 @@ import { ActionCard, ChecklistLine } from './ResultParts';
 import { NoResult } from './NoResult';
 import { useResultView } from './useResult';
 import { NextLevelV5 } from './V5';
-import { PathV6, StepText } from './V6';
+import { PathV6, StepRows } from './V6';
 import { label } from '../utils/glossary';
 import type { ScreenView } from '../types/capability';
 import './v5.css';
@@ -82,7 +82,7 @@ function StepsV6({ v }: { v: ScreenView }) {
         <div className="v6-kicker">{label('recommended_step')} in each pillar</div>
         <ol className="v6-steplist">
           {steps.map((s) => (
-            <li key={s.area_code}><b>{s.number || ''}</b><div><small>{s.area}</small><StepText s={s} /></div></li>
+            <li key={s.area_code}><b>{s.number || ''}</b><div><small>{s.area}</small><StepRows s={s} /></div></li>
           ))}
         </ol>
       </section>

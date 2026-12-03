@@ -10,6 +10,7 @@ import type { ScreenCard, ScreenView } from '../types/capability';
 import { Icon } from './Icon';
 import { BarV5, Practice, round } from './V5';
 import { inOrder, PillarBodyV6, PillarHeadV6 } from './V6';
+import { StatusKey } from './StatusKey';
 import { countsInWords } from '../utils/practices';
 import { status } from '../utils/glossary';
 
@@ -61,6 +62,7 @@ export function AreasV6({ v, area, topic, followUps, onArea, onTopic }: {
 
   return (
     <div className="v6-areas">
+      <StatusKey />
       <div className="v6-tools">
         <label className="search-box v6-search"><Icon name="search" />
           <span className="ws-sr">Search dimensions and practices</span>
@@ -93,8 +95,8 @@ export function AreasV6({ v, area, topic, followUps, onArea, onTopic }: {
           <button type="button" className="v6-area-head" aria-expanded={isOpen(a.code)} onClick={() => toggle(a.code)}>
             <span className="t"><strong>{a.name}</strong><span>{a.definition}</span></span>
             <span className="r">
-              <BarV5 score={a.score} extra={v.stage1 ? a.to_confirm : 0} />
-              <b>{round(a.score)}{v.stage1 && a.to_confirm >= 0.5 && <small className="plus">+{round(a.to_confirm)}</small>}</b>
+              <BarV5 score={a.score} />
+              <b>{round(a.score)}</b>
               <span className="lvl">{a.level}</span><i aria-hidden="true">{isOpen(a.code) ? '−' : '+'}</i>
             </span>
           </button>

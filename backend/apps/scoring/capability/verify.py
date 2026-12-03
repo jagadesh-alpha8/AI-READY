@@ -23,20 +23,22 @@ import json
 
 from django.conf import settings
 
+from .explanations import PART_SHOWN   # a part shown in full
+
 SCHEMA_NAME = 'text_verification'
 
 LABELS = ('supported', 'overstated', 'unsupported', 'judgement')
 
 PROMPT = """You check an AI readiness assessment report before it goes to an institution's leadership. A writer \
 has drafted each item below from evidence: quotations from the institution's own documents, and the assessment's \
-result for each practice (evidenced, partly evidenced or not evidenced). You did not write it. Read each item beside \
+result for each practice (in place, partly in place or not found). You did not write it. Read each item beside \
 its evidence and label it.
 
 Labels:
 - supported: the evidence and the results carry everything the item says.
 - overstated: part of it is true, but it claims more than the evidence: a regular or annual practice from one \
 instance, the whole institution from one department or programme, a policy "in force" from a draft, "established", \
-"systematic" or "fully" for a practice that is only partly evidenced, a result or effect the evidence does not \
+"systematic" or "fully" for a practice that is only partly in place, a result or effect the evidence does not \
 report.
 - unsupported: the evidence does not show what it says: a name, office, system, document, partner, number or event \
 that is in none of the evidence, or a claim the quotations do not make. A full name written out for an \
@@ -87,7 +89,7 @@ def area_items(payload, passed):
             cited = [quotes[q] for q in quote_ids or [] if q in quotes and quotes[q] in r['quotations']] \
                 or r['quotations']
             rows.append({'practice': r['label'], 'result': r['result'],
-                         'what_is_evidenced': [p['asks'] for p in r['parts'] if p['result'] == 'evidenced'],
+                         'what_is_in_place': [p['asks'] for p in r['parts'] if p['result'] == PART_SHOWN],
                          'quotations': [{'text': q['text'], 'document': q['document']} for q in cited]})
         return rows
 

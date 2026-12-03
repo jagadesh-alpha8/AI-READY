@@ -3,15 +3,16 @@ import { RequireSprint } from '../components/RequireSprint';
 import { ActionDialog, Empty, ErrorState, Loading, Notice, PageHeading, PageLink, Pill, Stat } from '../components/ui';
 import { useAccess } from '../hooks/useAccess';
 import { useCycle } from '../hooks/useCycle';
-import { DimensionStandings, SuggestedSteps } from '../workspace/PacePage';
+import { aimText, DimensionStandings, SuggestedSteps } from '../workspace/PacePage';
+import { asLine, FactRows } from '../workspace/FactRows';
 import { useResource } from '../hooks/useResource';
 import {
-  addTask, getPlan, getReadinessPlan, refreshReadinessPlan, setReadinessPace, updateInitiative, updateTask,
+  addTask, getPlan, getReadinessPlan, refreshReadinessPlan, updateInitiative, updateTask,
 } from '../services/assessments';
-import type { ImprovementPlan, PaceName, PlanInitiative, PlanStatus, ReadinessGoal, ReadinessPlan, ReadinessTask, Sprint } from '../types/api';
+import type { ImprovementPlan, PlanInitiative, PlanStatus, ReadinessGoal, ReadinessPlan, ReadinessTask, Sprint } from '../types/api';
 import { errorMessage } from '../utils/errors';
 import { date, initials } from '../utils/format';
-import { afterLine, monthsLabel, PLAN_STATUSES, PRACTICE_WORDS, practicesLine, practiceTone, stageName, tasksByPhase, whoLeads } from '../utils/readinessPlan';
+import { afterLine, monthsLabel, PLAN_STATUSES, PRACTICE_WORDS, practiceTone, stageName, tasksByPhase, tasksLine, whoLeads } from '../utils/readinessPlan';
 
 export function GoalsTasks() {
   return <RequireSprint>{(sprint) => <GoalsBody sprint={sprint} />}</RequireSprint>;
@@ -46,7 +47,7 @@ function GoalsBody({ sprint }: { sprint: Sprint }) {
         <Empty title={data.reason === 'not_written' || data.reason === 'not_chosen' ? 'Choose a time scale first' : 'Your goals appear once your result is published'}
           action={data.reason === 'not_published' ? undefined : <PageLink to="plan">Choose a pace</PageLink>}>
           {data.reason === 'not_written' || data.reason === 'not_chosen'
-            ? 'Your goals are made from your transformation plan. Open a time scale under Choose a pace to see its plan, then choose "Use this pace".'
+            ? 'Your goals are made from your transformation plan. Look at the three time scales under Choose a pace, then choose one. The choice sets the due dates here and stays fixed until the next assessment.'
             : data.reason === 'unreadable'
               ? 'The published result could not be read. InGage staff have been shown this message too.'
               : data.staff
@@ -65,6 +66,10 @@ function GoalsBody({ sprint }: { sprint: Sprint }) {
     finally { setBusy(false); }
   };
   const s = data.summary;
+  // The earliest due date among tasks not done, and how many fall due that day.
+  const openTasks = data.goals.flatMap((g) => g.tasks).filter((t) => t.due_date && t.status !== 'complete' && !t.later);
+  const due = openTasks.map((t) => t.due_date as string).sort()[0];
+  const next = due ? { due, count: openTasks.filter((t) => t.due_date === due).length } : null;
   const pace = data.paces.find((p) => p.name === data.pace);
 
   return (
@@ -72,7 +77,7 @@ function GoalsBody({ sprint }: { sprint: Sprint }) {
       <PageHeading page="goals" />
       {msg && <Notice tone={msg.tone} onClose={() => setMsg(null)}>{msg.text}</Notice>}
       <Notice tone="info">
-        Completing a task does not change your score. A practice counts as evidenced when a new assessment finds its
+        Completing a task does not change your score. A practice counts as in place when a new assessment finds its
         record in your documents and that result is published.
       </Notice>
       {data.newer_result && data.measured_against && (
@@ -93,31 +98,24 @@ function GoalsBody({ sprint }: { sprint: Sprint }) {
       <div className="section-head">
         <div>
           <p className="muted" style={{ margin: 0 }}>
-            Made from your {stageName(data.source.stage)}. Time scale: <strong>{pace?.duration || data.pace}</strong>,
-            counted from {date(data.starts_on)}{pace ? `: ${pace.phases.map((p) => `${monthsLabel(p.from, p.to)}, ${p.name.toLowerCase()}`).join('; ')}` : ''}.
+            Made from your {stageName(data.source.stage)}. The plan: <strong>{pace?.duration || data.pace}</strong>,
+            chosen on {date(data.chosen_at || data.starts_on)}{data.chosen_by ? ` by ${data.chosen_by}` : ''}. Due dates count
+            from that day{pace ? `: ${pace.phases.map((p) => `${monthsLabel(p.from, p.to)}, ${p.name.toLowerCase()}`).join('; ')}` : ''}.
+            The time scale stays fixed until the next assessment.
           </p>
         </div>
-        {data.editable && (
-          <label className="field" style={{ minWidth: 220 }}>
-            <span className="sr-only">Time scale</span>
-            <select aria-label="Time scale" value={data.pace} disabled={busy}
-              onChange={(e) => void save(() => setReadinessPace(sprint.id, e.target.value as PaceName), 'Time scale changed. Dates you set yourself are kept.')}>
-              {data.paces.map((p) => <option key={p.name} value={p.name}>{p.duration}</option>)}
-            </select>
-          </label>
-        )}
       </div>
 
       <div className="stat-grid">
-        <Stat label="Pillars not yet complete" value={`${s.goals_open} of ${s.goals}`} note="Set a pillar to Complete when its work is done" />
-        <Stat label="Tasks complete" value={`${s.tasks_done} of ${s.tasks}`} note={s.tasks_later ? `${s.tasks_later} more come in a longer time scale` : 'In your time scale'} />
-        <Stat label="Overdue tasks" value={s.tasks_overdue} note="Past their due date, not complete" />
-        <Stat label="Practices evidenced" value={`${s.practices_shown} of ${s.practices}`}
-          note={data.measured_against ? `In your published ${stageName(data.measured_against.stage)}` : 'No result is published now'} />
+        {/* Three counts, each with one meaning (3 Dec 2026): tasks out of the plan's tasks; no practice totals here,
+            which counted open practices only and read as "0 of 179" beside a result with 37 in place. */}
+        <Stat label="Tasks done" value={`${s.tasks_done} of ${s.tasks}`} note="Mark a task done when its record exists" />
+        <Stat label="Overdue" value={s.tasks_overdue} note="Past their due date and not done" />
+        <Stat label="Next due" value={next ? date(next.due) : '—'} note={next ? `${next.count} task${next.count === 1 ? '' : 's'} due that day` : 'Nothing dated is still open'} />
       </div>
 
       {data.goals.length === 0 ? (
-        <Empty title="Every practice is evidenced" action={<PageLink to="actions">See your steps</PageLink>}>
+        <Empty title="Every practice is in place" action={<PageLink to="actions">See your steps</PageLink>}>
           Your published result shows every practice in every pillar.
         </Empty>
       ) : (
@@ -130,7 +128,7 @@ function GoalsBody({ sprint }: { sprint: Sprint }) {
                   <span title={`Pillar ${g.number}`}>{g.number}</span>
                   <button className="action-title" aria-expanded={open === g.id} onClick={() => setOpen(open === g.id ? null : g.id)}>
                     <strong>{g.title}</strong>
-                    <small>{practicesLine(g)} · {inPace} task{inPace === 1 ? '' : 's'} in your time scale</small>
+                    <small>{tasksLine(g, inPace)}</small>
                   </button>
                   <span className="owner" title="Responsible">
                     <i>{g.owner ? initials(g.owner) : '?'}</i>{g.owner || <em>No one named yet</em>}
@@ -147,7 +145,7 @@ function GoalsBody({ sprint }: { sprint: Sprint }) {
                   <div className="task-list">
                     {g.aims.length > 0 && (
                       <ul className="goal-aims">
-                        {g.aims.map((a) => <li key={a.stage}><span className="muted">{a.phase}:</span> {a.text}</li>)}
+                        {g.aims.map((a) => <li key={a.stage}><span className="muted">By the end of {a.phase.toLowerCase()}:</span> {aimText(a.text)}</li>)}
                       </ul>
                     )}
                     {data.editable && (
@@ -164,20 +162,21 @@ function GoalsBody({ sprint }: { sprint: Sprint }) {
                           return (
                             <div key={t.id} className="task-row">
                               <span>
-                                <b>{t.title}</b>{t.recommended && <> <Pill tone="good" label="Recommended next step" /></>}
+                                {t.recommended && <Pill tone="good" label="Start here" />}
                                 {t.kind === 'check_first' && <> <Pill tone="neutral" label="Check first" /></>}
-                                {t.detail && <small className="cell-sub">{t.detail}</small>}
-                                {t.scope && <small className="cell-sub">Suggested scope, to confirm: {t.scope}</small>}
-                                <small className="cell-sub">
-                                  {t.owner ? `Responsible: ${t.owner}` : `Suggested lead: ${lead.name}${lead.suggested ? ' (suggested)' : ''}`}
-                                  {' · '}{t.due_date ? `due ${date(t.due_date)}` : 'no date yet'}
-                                  {t.overdue && ' · overdue'}
-                                  {t.builds_on && <> · builds on {t.builds_on}</>}
-                                  {t.after && t.after.length > 0 && <> · {afterLine(t.after).replace(/^After/, 'after')}</>}
-                                  {t.completes.length > 0
-                                    ? t.completes.map((c) => <span key={c.id}><br />Complete when {c.done_when}</span>)
-                                    : t.evidence_due && <><br />{t.evidence_due}</>}
-                                </small>
+                                <b style={{ display: 'block' }}>{t.title}</b>
+                                {t.detail && t.steps.length === 0 && <small className="cell-sub">{t.detail}</small>}
+                                <FactRows rows={[
+                                  t.owner ? { label: 'Responsible', text: asLine(t.owner) } : { label: 'Suggested lead', text: asLine(lead.name) },
+                                  { label: 'Due', text: t.due_date ? `${date(t.due_date)}${t.overdue ? ' (overdue)' : ''}` : 'No date yet' },
+                                  { label: 'Suggested size', text: asLine(t.scope) },
+                                  { label: 'Builds on', text: asLine(t.builds_on) },
+                                  { label: 'Comes after', text: t.after?.length ? asLine(afterLine(t.after).replace(/^After: /, '')) : '' },
+                                  // A plain task's title is already its practice's standard ("done when" line).
+                                  ...(t.completes.length > 0
+                                    ? t.completes.map((c) => ({ label: 'Done when', text: t.written ? asLine(c.done_when) : '' }))
+                                    : [{ label: 'Done when', text: t.evidence_due ? asLine(t.evidence_due) : '' }]),
+                                ]} />
                                 {t.steps.length > 0 && <SuggestedSteps steps={t.steps} spending={t.spending} />}
                                 {data.editable && <button className="text-btn" onClick={() => setEditing({ kind: 'task', task: t })}>Edit</button>}
                               </span>

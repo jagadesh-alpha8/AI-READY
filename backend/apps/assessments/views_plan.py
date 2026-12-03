@@ -260,9 +260,11 @@ class ReadinessPlanView(APIView):
 
     GET   /assessments/sprints/<sprint>/readiness-plan          the plan, made on first opening once the published
                                                                 result's transformation plan has been written
-    PATCH /assessments/sprints/<sprint>/readiness-plan {pace}   choose a pace (staff and the college's coordinator);
-                                                                makes the plan at that pace if there is none yet
+    PATCH /assessments/sprints/<sprint>/readiness-plan {pace}   choose the time scale, once (staff and the college's
+                                                                coordinator); makes the plan if there is none yet.
+                                                                409 once chosen: fixed until the next assessment
     POST  /assessments/sprints/<sprint>/readiness-plan/refresh  staff: add what the newest published result asks for
+    POST  /assessments/sprints/<sprint>/readiness-plan/reset    staff: undo a time scale chosen by mistake
     Goals and tasks are changed through /initiatives/<id> and /tasks/<id>, like a benchmark plan's."""
     permission_classes = [IsAuthenticated]
 
@@ -287,12 +289,19 @@ class ReadinessPlanView(APIView):
             # (staff looking at a newer run) would date work from a plan the college does not see.
             return _err('Goals and tasks follow the published result; this is not it. Choose the time scale while the '
                         'published result is shown.')
-        plan_row = readiness_plan.ensure_plan(sprint, request.user, pace=pace)
-        if plan_row is None:
-            return _err('The goals are made from the transformation plan written for the published result: open a '
-                        'duration on "Choose a pace" first.')
+        if pace not in readiness_plan.PACES:
+            return _err(f'pace must be one of {readiness_plan.PACES}.')
+        existing = ReadinessPlan.objects.filter(sprint=sprint).first()
+        if existing is None:
+            # Made now, from this choice: its time scale is chosen and fixed from today.
+            if readiness_plan.ensure_plan(sprint, request.user, pace=pace) is None:
+                return _err('The goals are made from the transformation plan written for the published result: open a '
+                            'time scale on "Choose a pace" first.')
+            return Response(readiness_plan.payload(sprint, request.user))
         try:
-            readiness_plan.set_pace(plan_row, request.user, pace)
+            readiness_plan.set_pace(existing, request.user, pace)
+        except readiness_plan.PaceLocked as exc:
+            return Response({'detail': str(exc), 'code': 'pace_locked'}, status=status.HTTP_409_CONFLICT)
         except readiness_plan.ReadinessPlanError as exc:
             return _err(exc)
         return Response(readiness_plan.payload(sprint, request.user))
@@ -313,3 +322,21 @@ class ReadinessPlanRefreshView(APIView):
         except readiness_plan.ReadinessPlanError as exc:
             return _err(exc)
         return Response({**readiness_plan.payload(sprint, request.user), 'added': added})
+
+
+class ReadinessPlanResetView(APIView):
+    """InGage staff: undo a time scale chosen by mistake (readiness_plan.reset_pace); the college then chooses again."""
+    permission_classes = [IsInGageStaff]
+
+    def post(self, request, sprint_id):
+        from apps.sprints.access import get_authorized_sprint
+        from . import readiness_plan
+        sprint = get_authorized_sprint(request.user, sprint_id)
+        plan_row = ReadinessPlan.objects.filter(sprint=sprint).first()
+        if plan_row is None:
+            return _err('There is no plan yet: no time scale has been chosen.')
+        try:
+            readiness_plan.reset_pace(plan_row, request.user)
+        except readiness_plan.ReadinessPlanError as exc:
+            return _err(exc)
+        return Response(readiness_plan.payload(sprint, request.user))

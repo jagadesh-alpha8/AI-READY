@@ -144,7 +144,8 @@ function UploadsBody({ sprint }: { sprint: Sprint }) {
                   <td><strong>{d.original_filename}</strong><small className="cell-sub">{d.file_size_display}</small></td>
                   <td>{d.ai_document_type_label || d.document_type_label}</td>
                   <td>{d.page_count ?? '—'}</td>
-                  <td>{job ? (job.status === 'failed' ? job.error_message || 'Failed' : job.current_step_label || job.status) : d.processing_status || '—'}</td>
+                  {/* A finished job keeps its last step's name ("Preparing Review Workspace"): say it is read (3 Dec 2026). */}
+                  <td>{job ? (job.status === 'failed' ? job.error_message || 'Failed' : job.status === 'completed' ? 'Read' : job.current_step_label || job.status) : d.processing_status || '—'}</td>
                   <td><Pill status={d.status} /></td>
                   <td>
                     <div className="row-actions">

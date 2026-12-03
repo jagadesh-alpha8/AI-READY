@@ -14,7 +14,8 @@ What the code decides, never the model
   the reports' "basics" figure (presentation.basics_score): a projection, never a promise.
 - Each pillar's recommended next step (next_steps.py, the one the reports print) is its first task, word for word,
   when it has been written; the plan never words it a second time.
-- The "Complete when" line of every practice (done_when_v2.json) and its status (Partly evidenced, Not evidenced).
+- The "Done when" line of every practice (its standard sentence, since 3 Dec 2026) and its status (Partly in place,
+  Not found).
 
 What the model writes (one request per pillar, at most two more only to fix the first, as the next steps)
 - For each stage the pillar has open practices in: one aim, what the institution will have when it is done.
@@ -56,7 +57,7 @@ from . import glossary
 
 logger = logging.getLogger(__name__)
 
-VERSION = 'transformation-plan-3'   # 3 (2 Dec 2026): one layer of how-to (the recommended step's first step is step 1), standalone wording, no framework placeholders; Harsha's pathway: check-first tasks, what is still missing, a proposed scope, what each step leaves on record. 2: suggested implementation steps under every task
+VERSION = 'transformation-plan-4'   # 4 (3 Dec 2026): in place / partly in place / not found, never "evidenced"; aims that complete "By the end:"; each step's "record" (what it leaves on file), stored as before under "submit". 3 (2 Dec 2026): one layer of how-to (the recommended step's first step is step 1), standalone wording, no framework placeholders; Harsha's pathway: check-first tasks, what is still missing, a proposed scope, what each step leaves on record. 2: suggested implementation steps under every task
 STAGES = ('F', 'A', 'O')
 # The phases as the reader sees them; the model sees the keys of STAGE_KEYS.
 PHASE_NAMES = {'F': 'Foundations', 'A': 'Putting them into practice', 'O': 'Measuring results'}
@@ -84,6 +85,8 @@ FOUND_KEYS = {v: k for k, v in FOUND_WORDS.items()}
 CHECK_VERBS = frozenset({'Confirm', 'Check', 'Verify'})
 SCOPE_WORDS = 20
 SUBMIT_WORDS = 15
+#: The status words the plan writer reads (glossary-4, 3 Dec 2026).
+PARTLY_WORD, NOT_FOUND_WORD = glossary.status('partly'), glossary.status('missing')
 # A proposed scope may size the first version ("two departments"): small numbers only, and only there (Harsha, 2 Dec).
 SCOPE_NUMBERS = ('1', '2', '3', '4', '5')
 SCOPE_NUMBER_WORDS = 'one two three four five'
@@ -255,10 +258,10 @@ TASK = """Your task: the institution's transformation plan for ONE pillar, built
 passages you are given.
 
 You receive which result the plan is built from ("result": a Stage 1 result, before the follow-up questions, or the \
-final result); the pillar; its practices not yet fully evidenced, grouped by phase ("foundations": the basics; \
+final result); the pillar; its practices not yet fully in place, grouped by phase ("foundations": the basics; \
 "practice": putting them to work; "results": measuring what they achieve), each with an id (R1, R2, ...), its label \
 and standard (what it asks, in the words the reader sees), when it counts as done, whether it is partly \
-evidenced and, if so, what is "still_missing" (the assessors' working language: never copy it); passages from the institution's own documents; and, \
+in place and, if so, what is "still_missing" (the assessors' working language: never copy it); passages from the institution's own documents; and, \
 where one is already written, the recommended next step for this pillar, whose practices are already covered by it.
 
 Each passage has an id (P1, P2, ...), the document and page it comes from, and a role:
@@ -270,21 +273,23 @@ may be something to build on; it is never evidence that a practice exists.
 "close": true marks a real starting point; a passage with "close": false only shares words with the practices.
 
 Write:
-- aims: for each phase given, one sentence of at most 30 words saying what the institution will have in this pillar \
-once that phase is done, in its own terms. Not a list of the practices.
+- aims: for each phase given, one phrase of at most 30 words that the report prints after "By the end:": what the \
+institution will have in this pillar once that phase is done, in its own terms, starting with the thing itself ("a \
+named office responsible for its digital and AI priority, and a named support contact for each digital service"). \
+Not "The institution will ...", and not a list of the practices.
 - tasks: the work. Every practice id given must appear in exactly one task, and a task covers practices of one phase \
 only. Put practices in one task only where one piece of work genuinely completes them all (at most three); otherwise \
 one task per practice. For each task:
   - practice_ids: the ids of the practices it completes.
   - kind: how the work starts.
-    Each practice not evidenced says what the assessment "found" in the documents: "nothing", "something related" \
+    Each practice not found says what the assessment "found" in the documents: "nothing", "something related" \
 (not enough to count) or "digital work, not yet AI".
     "check_first": only on a Stage 1 result, and only for practices where nothing was found. Before the follow-up \
-questions, not evidenced in the documents is not the same as not done: the institution may do it without having \
+questions, not found in the documents is not the same as not done: the institution may do it without having \
 written it down. The action opens with Confirm, Check or Verify and says what record would show it; how says what to \
 put in place only if the check finds nothing.
-    "extend": the institution has something to build on: a partly evidenced practice (the task completes exactly \
-what "still_missing" lists, in the institution's terms, and never redoes what is evidenced), or something related or \
+    "extend": the institution has something to build on: a practice partly in place (the task completes exactly \
+what "still_missing" lists, in the institution's terms, and never redoes what is in place), or something related or \
 digital work found, which the task takes further.
     "start": nothing found and nothing in the passages is a fair starting point (on a final result, the follow-up \
 questions have already asked); the first simple version that would count. builds_on is then empty.
@@ -377,7 +382,7 @@ def pillar_packet(pillar, target, to_write):
             phases.append({'phase': STAGE_KEYS[stage], 'practices': [
                 {'id': short[p['id']], 'topic': p['topic'], 'label': p['label'], 'standard': p['looked_for'],
                  'done_when': 'Done when ' + p['done_when'],
-                 'status': 'Partly evidenced' if p['status'] == 'partly' else 'Not evidenced',
+                 'status': PARTLY_WORD if p['status'] == 'partly' else NOT_FOUND_WORD,
                  **({'still_missing': p['still_missing']} if p.get('still_missing') else {}),
                  **({'found': FOUND_WORDS[p.get('found') or 'nothing']} if p['status'] != 'partly' else {})}
                 for p in rows]})
@@ -408,9 +413,9 @@ def validate(given, back, output):
              for ph in given['phases'] for r in ph['practices']]
     ctx = check_context(given['college'], [given['pillar']], given['passages'], lines)
     scope_ctx = scope_context(ctx)
-    partly = {r['id'] for ph in given['phases'] for r in ph['practices'] if r['status'] == 'Partly evidenced'}
+    partly = {r['id'] for ph in given['phases'] for r in ph['practices'] if r['status'] == PARTLY_WORD}
     found_of = {r['id']: FOUND_KEYS.get(r.get('found'), 'nothing') for ph in given['phases'] for r in ph['practices']
-                if r['status'] != 'Partly evidenced'}
+                if r['status'] != PARTLY_WORD}
     final = given.get('result') == 'final result'
     stage_of_short = {r['id']: next(s for s, k in STAGE_KEYS.items() if k == ph['phase'])
                       for ph in given['phases'] for r in ph['practices']}
@@ -474,7 +479,7 @@ def validate(given, back, output):
             if action and action.split()[0].strip(',.') not in CHECK_VERBS:
                 found.append(f'{where}: a check_first action opens with Confirm, Check or Verify.')
             if ids and all(i in partly for i in ids):
-                found.append(f'{where}: check_first is for practices not evidenced; a partly evidenced one is extend.')
+                found.append(f'{where}: check_first is for practices not found; one partly in place is extend.')
             elif any(i in partly or found_of.get(i, 'nothing') != 'nothing' for i in ids):
                 found.append(f'{where}: check_first is only for practices where nothing was found; where something '
                              f'related was found, extend it.')
@@ -597,16 +602,17 @@ For each task you are asked for, write the steps, in order. How many (two to six
 detailed is your judgment: as many as a careful administrator would need, no more.
 - A task with a "first_step" already has its first step: it is the recommended next step's first step, printed word \
 for word in the report. Write only the steps that follow it (one to five), continuing from where it leaves off; never \
-repeat or reword it. Give what that first step produces in "first_step_submit".
+repeat or reword it. Give what that first step leaves on file in "first_step_record".
 - Each step has two parts. "step": one sentence of at most 30 words, opening with what to do (Ask, Draft, Hold, \
-Collect, Agree, Circulate, Record, File, Review, Present, Assign, Pilot ...). "submit": what the step leaves on \
-record that someone could check, a short noun phrase of at most 15 words ("the draft escalation route", "the \
-minutes of the meeting that approved it", "the list of courses with their leads").
+Collect, Agree, Circulate, Record, File, Review, Present, Assign, Pilot ...). "record": what the step leaves on \
+file that someone could check later, a short noun phrase of at most 15 words ("the draft escalation route", "the \
+minutes of the meeting that approved it", "the list of courses with their leads"). The report prints it as "Record \
+to keep"; nothing is sent anywhere.
 - Concrete: who does it, through which office, committee, meeting, document, system, programme or service, and what \
 it produces. Use the names the passages give. Where they name none, describe the kind of thing in plain lower-case \
 words ("the office responsible for IT", "a plagiarism-detection service", "the department's staff meeting"), never a \
 brand, product or organisation the passages do not name.
-- The last step's "submit" is the record that shows the practice done, as its "done when" line describes; the step \
+- The last step's "record" is the one that shows the practice done, as its "done when" line describes; the step \
 says who keeps it.
 - Stay inside the task: nothing its practices do not ask for.
 - In proportion: existing bodies, meetings, documents and systems first.
@@ -635,11 +641,11 @@ def steps_prompt(word='institution'):
 
 STEPS_SCHEMA = {'type': 'object', 'additionalProperties': False, 'required': ['tasks'], 'properties': {
     'tasks': {'type': 'array', 'items': {
-        'type': 'object', 'additionalProperties': False, 'required': ['task_id', 'first_step_submit', 'steps'],
-        'properties': {'task_id': {'type': 'string'}, 'first_step_submit': {'type': 'string'},
+        'type': 'object', 'additionalProperties': False, 'required': ['task_id', 'first_step_record', 'steps'],
+        'properties': {'task_id': {'type': 'string'}, 'first_step_record': {'type': 'string'},
                        'steps': {'type': 'array', 'items': {
-                           'type': 'object', 'additionalProperties': False, 'required': ['step', 'submit'],
-                           'properties': {'step': {'type': 'string'}, 'submit': {'type': 'string'}}}}}}}}}
+                           'type': 'object', 'additionalProperties': False, 'required': ['step', 'record'],
+                           'properties': {'step': {'type': 'string'}, 'record': {'type': 'string'}}}}}}}}}
 
 
 def step_text(step):
@@ -682,13 +688,13 @@ def validate_steps(given, output, asked, accepted=None):
 
     def submit_problems(where, submit):
         if not submit:
-            return [f'{where}: give what it leaves on record in submit.']
+            return [f'{where}: give what it leaves on file in record.']
         found = []
         if len(submit.split()) > SUBMIT_WORDS:
-            found.append(f'{where}: submit: at most {SUBMIT_WORDS} words.')
+            found.append(f'{where}: record: at most {SUBMIT_WORDS} words.')
         if QUOTE.search(submit):
-            found.append(f'{where}: submit: no quotations.')
-        return found + field_problems(f'{where} submit', submit, ctx, recommending=True)
+            found.append(f'{where}: record: no quotations.')
+        return found + field_problems(f'{where} record', submit, ctx, recommending=True)
     lines = [' '.join([t['action'], t['approach'], t.get('first_step') or '', t['builds_on'], t['led_by']]
                       + [p['standard'] + ' ' + p['done_when'] for p in t['practices']]) for t in given['tasks']]
     ctx = check_context(given['college'], [given['pillar']], given['passages'], lines)
@@ -697,7 +703,9 @@ def validate_steps(given, output, asked, accepted=None):
     for item in (output or {}).get('tasks') or []:
         item = item or {}
         tid = item.get('task_id')
-        rows = [{'step': _clean((x or {}).get('step')), 'submit': _clean((x or {}).get('submit'))}
+        # The model's "record" is stored as "submit", as plans written before 3 Dec 2026 hold it.
+        rows = [{'step': _clean((x or {}).get('step')),
+                 'submit': _clean((x or {}).get('record') or (x or {}).get('submit'))}
                 for x in item.get('steps') or [] if isinstance(x, dict) and _clean((x or {}).get('step'))]
         steps = [r['step'] for r in rows]
         found = []
@@ -714,7 +722,7 @@ def validate_steps(given, output, asked, accepted=None):
         least, most = (MIN_STEPS - 1, MAX_STEPS - 1) if fixed else (MIN_STEPS, MAX_STEPS)
         if not least <= len(steps) <= most:
             found.append(f'{tid}: give {least} to {most} steps' + (' after its first_step.' if fixed else '.'))
-        first_submit = _clean(item.get('first_step_submit')) if fixed else ''
+        first_submit = _clean(item.get('first_step_record') or item.get('first_step_submit')) if fixed else ''
         if fixed:
             found += submit_problems(f'{tid} first_step', first_submit)
         for n, (step, row) in enumerate(zip(steps, rows), 2 if fixed else 1):
@@ -1191,6 +1199,9 @@ def spell_out_pillar(aims, tasks):
     slots = [(h, k) for h, k in slots if isinstance(h[k] if isinstance(h, list) else h.get(k), str) and h[k]]
     for (holder, key), text in zip(slots, spell_out([h[k] for h, k in slots])):
         holder[key] = text
+    from .presentation import follows
+    for t in tasks:
+        t['builds_on'] = follows(t.get('builds_on'))   # "Builds on the IQAC's ...", never "Builds on The ..."
 
 
 def durations(run_id):

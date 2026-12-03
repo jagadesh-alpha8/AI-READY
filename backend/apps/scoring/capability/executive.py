@@ -24,11 +24,13 @@ import re
 from . import glossary
 from .house_style import REPORT, prompt as build_prompt, vocabulary_problems
 
-VERSION = 'executive-1'
+VERSION = 'executive-2'   # 2 (3 Dec 2026): each priority a short title and one plain sentence on what is missing, never practice labels pasted in; findings with a concrete subject, pillars listed apart. 1 (30 Nov 2026)
 MAX_GOVERNING_WORDS = 40
 MAX_ITEM_WORDS = 30   # page 1 must fit on one page until mock v6 sets the layout
 FINDINGS = 3
 PRIORITIES = 3
+MAX_TITLE_WORDS = 8     # a priority's title (3 Dec 2026)
+MAX_GAP_WORDS = 25      # a priority's sentence on what is missing
 NUMBER = re.compile(r'\d+(?:[.,]\d+)*')
 NUMBER_WORDS = ('one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine')
 
@@ -44,16 +46,23 @@ Write:
 score written as "{score} out of 100", and the shape of the result: where it is strongest and what most holds it \
 back. (Sample College: "The College is rated Getting there, at 31 out of 100: its teaching of AI is ahead of the \
 governance that should direct it.")
-- key_findings: three findings, most important first, each one sentence of at most 30 words, conclusion first. Look \
-across the pillars: where the same condition recurs in several pillars (for example an activity in place whose \
-responsible office is not documented), say so as one finding, and list every pillar it rests on. Name the pillars \
-by name. List the pillars each finding rests on in pillar_codes.
+- key_findings: three findings, most important first, each one sentence of at most 30 words, conclusion first, \
+with a short concrete subject ("No one is named as responsible for personal data, computing security or the \
+records an assessment relies on."). Look across the pillars: where the same condition recurs in several pillars (for \
+example an activity in place whose responsible office is not documented), say so as one finding. List every pillar \
+it rests on in pillar_codes; the report prints their numbers beside the finding, so do not list the pillars' names \
+in the sentence.
 - priorities: what stands between the {word} and the next rating tier: up to three priorities, most important first, \
-each one sentence of at most 30 words naming the specific foundational practices not yet evidenced, as their labels \
-name them, in the pillars where most of the distance sits. List the practices in condition_ids and their pillars in \
-pillar_codes. Choose for each priority the step_id of the written step that starts it (one of its pillars' steps), \
-or leave step_id empty when none fits. Never say or imply that the priorities alone reach the next tier, and do not \
-name a rating tier in a priority. Leave priorities empty when there is no next tier.
+each a gap in the foundations, in the pillars where most of the distance sits. For each:
+  - title: a plain noun phrase of at most eight words naming the gap ("Written rules for using AI", "Named \
+responsibility for data and security"). No verb, no practice label.
+  - text: one sentence of at most 25 words saying, in everyday words, what is missing ("There is no written \
+guidance on AI use, no limit on unsafe use, and no list of the AI tools in use."). Never paste the practices' labels \
+into it: they are table headings, not words for a sentence.
+  - condition_ids: the foundational practices it is about; pillar_codes: their pillars.
+  - step_id: the written step that starts it (one of its pillars' steps), or empty when none fits.
+Never say or imply that the priorities alone reach the next tier, and do not name a rating tier in a priority. Leave \
+priorities empty when there is no next tier.
 
 Use no numbers except the score in the governing sentence; you may say how many pillars a finding spans in words."""
 
@@ -73,8 +82,8 @@ def schema(pillar_codes, condition_ids, step_ids):
                     'properties': {'text': {'type': 'string'}, 'pillar_codes': codes}}},
                 'priorities': {'type': 'array', 'items': {
                     'type': 'object', 'additionalProperties': False,
-                    'required': ['text', 'pillar_codes', 'condition_ids', 'step_id'],
-                    'properties': {'text': {'type': 'string'}, 'pillar_codes': codes,
+                    'required': ['title', 'text', 'pillar_codes', 'condition_ids', 'step_id'],
+                    'properties': {'title': {'type': 'string'}, 'text': {'type': 'string'}, 'pillar_codes': codes,
                                    'condition_ids': {'type': 'array', 'items': {
                                        'type': 'string', 'enum': list(condition_ids) or ['-']}},
                                    'step_id': {'type': 'string', 'enum': [''] + list(step_ids)}}}}}}
@@ -113,7 +122,7 @@ def summary_input(target, written):
                                                                'points': 0.0, 'practices': []})
             row['points'] += per * short
             row['practices'].append({'condition_id': condition['id'], 'label': label, 'standard': standard,
-                                     'result': 'partly evidenced' if short < 1 else 'not evidenced'})
+                                     'result': 'partly in place' if short < 1 else 'not found'})
     for row in foundations.values():
         row['points'] = round(row['points'], 1)
     pillars = []
@@ -134,7 +143,7 @@ def summary_input(target, written):
                         'tier_meaning': glossary.tier_meanings().get(tier['name'], ''),
                         'next_tier': tier.get('next') or None},
             'pillars': pillars,
-            'foundations_not_evidenced': sorted(foundations.values(), key=lambda r: -r['points']),
+            'foundations_not_in_place': sorted(foundations.values(), key=lambda r: -r['points']),
             'steps': steps}
 
 
@@ -187,9 +196,10 @@ def check(given, output):
         if not codes:
             problems.append(f'{where}: list the pillars it rests on in pillar_codes.')
             continue
-        if not any(pillars[c]['name'].lower() in _norm(text) for c in codes) and not re.search(
-                rf'\b(?:{"|".join(NUMBER_WORDS)}|several|all nine|every) pillars\b', _norm(text)):
-            problems.append(f'{where}: name the pillars it is about.')
+        named = [pillars[c]['name'] for c in pillars if pillars[c]['name'].lower() in _norm(text)]
+        if len(named) >= 2:
+            problems.append(f'{where}: lists pillars by name ({", ".join(named)}); the report prints their numbers '
+                            'beside the finding, so say what the finding is about instead.')
         source = ' '.join(' '.join([pillars[c]['headline'], pillars[c]['verdict'], *pillars[c]['strengths'],
                                     *[g['text'] for g in pillars[c]['gaps']]]) for c in codes)
         if not _grounded(text, source):
@@ -198,14 +208,14 @@ def check(given, output):
             problems.append(f'{where}: at most {MAX_ITEM_WORDS} words.')
         if NUMBER.search(text):
             problems.append(f'{where}: no numbers.')
-        for spelled in re.findall(rf'\b({"|".join(NUMBER_WORDS)})\b', _norm(text)):
+        for spelled in re.findall(rf'\b({"|".join(NUMBER_WORDS)}) pillars?\b', _norm(text)):
             if NUMBER_WORDS.index(spelled) + 1 != len(codes):
-                problems.append(f'{where}: says "{spelled}", but lists {len(codes)} pillars.')
+                problems.append(f'{where}: says "{spelled} pillars", but lists {len(codes)} pillars.')
         problems += vocabulary_problems(where, text)
         findings.append({'text': text, 'pillar_codes': codes})
 
     priorities = []
-    foundations = {p['condition_id']: (row['pillar'], p) for row in given['foundations_not_evidenced']
+    foundations = {p['condition_id']: (row['pillar'], p) for row in given['foundations_not_in_place']
                    for p in row['practices']}
     steps = {s['step_id']: s for s in given['steps']}
     raw = [p for p in out.get('priorities') or [] if isinstance(p, dict)]
@@ -215,7 +225,7 @@ def check(given, output):
         problems.append('priorities: leave them empty; there is no next tier.')
     for n, item in enumerate(raw[:PRIORITIES], 1):
         where = f'priority {n}'
-        text = clean(item.get('text'))
+        text, title = clean(item.get('text')), clean(item.get('title')).rstrip('.')
         codes = [c for c in item.get('pillar_codes') or [] if c in pillars]
         ids = [c for c in item.get('condition_ids') or [] if c in foundations]
         if not codes or not ids:
@@ -224,20 +234,28 @@ def check(given, output):
         if any(foundations[c][0] not in codes for c in ids):
             problems.append(f'{where}: a practice it lists is not in one of its pillars.')
         source = ' '.join(f"{foundations[c][1]['label']} {foundations[c][1]['standard']}" for c in ids)
-        if not _grounded(text, source):
-            problems.append(f'{where}: name the practices it is about, as their labels name them.')
-        if any(t.lower() in _norm(text) for t in tiers):
+        if not _grounded(f'{title} {text}', source):
+            problems.append(f'{where}: say what is missing in the words of its practices\' standards.')
+        pasted = [foundations[c][1]['label'] for c in foundations
+                  if len(foundations[c][1]['label'].split()) >= 2 and foundations[c][1]['label'].lower() in _norm(text)]
+        if len(pasted) >= 2:
+            problems.append(f'{where}: pastes practice labels into the sentence ({"; ".join(pasted)}); say in '
+                            'everyday words what is missing.')
+        if not title or _words(title) > MAX_TITLE_WORDS:
+            problems.append(f'{where}: title: a plain noun phrase of at most {MAX_TITLE_WORDS} words.')
+        if any(t.lower() in _norm(f'{title} {text}') for t in tiers):
             problems.append(f'{where}: do not name a rating tier; the priorities alone do not reach one.')
-        if _words(text) > MAX_ITEM_WORDS:
-            problems.append(f'{where}: at most {MAX_ITEM_WORDS} words.')
-        if NUMBER.search(text):
+        if _words(text) > MAX_GAP_WORDS:
+            problems.append(f'{where}: text: at most {MAX_GAP_WORDS} words.')
+        if NUMBER.search(f'{title} {text}'):
             problems.append(f'{where}: no numbers.')
         step_id = item.get('step_id') or ''
         if step_id and (step_id not in steps or steps[step_id]['pillar'] not in codes):
             problems.append(f'{where}: step_id must be a written step in one of its pillars, or empty.')
             step_id = ''
-        problems += vocabulary_problems(where, text)
-        priorities.append({'text': text, 'pillar_codes': codes, 'condition_ids': ids, 'step_id': step_id})
+        problems += vocabulary_problems(where, f'{title}. {text}')
+        priorities.append({'title': title, 'text': text, 'pillar_codes': codes, 'condition_ids': ids,
+                           'step_id': step_id})
     if problems:
         return None, sorted(set(problems), key=problems.index)
     return {'version': VERSION, 'governing_sentence': governing, 'key_findings': findings,
@@ -253,7 +271,7 @@ def write(target, written, model, take_call, skip_error=None):
     content = json.dumps(given, ensure_ascii=False)
     system = prompt(given['institution_word'], given['overall']['score'])
     shape = schema([p['code'] for p in given['pillars']],
-                   [p['condition_id'] for row in given['foundations_not_evidenced'] for p in row['practices']],
+                   [p['condition_id'] for row in given['foundations_not_in_place'] for p in row['practices']],
                    [s['step_id'] for s in given['steps']])
     problems, calls = [], 0
     for attempt in range(2):
