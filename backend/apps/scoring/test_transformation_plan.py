@@ -506,3 +506,45 @@ class TruncationTests(SimpleTestCase):
         self.assertEqual(sizes, [8, 4, 4, 2])   # 8 truncated, halved to 4 + 4; then the last 2
         self.assertEqual(problems, [])
         self.assertTrue(all(len(t['steps']) == 2 for t in tasks))
+
+
+class OwnerAndShareTests(SimpleTestCase):
+    """Run 4 on #155 (3 Dec 2026): the owner line was most of the problems left after the retries, and pillars 1 to 7
+    used the 90 calls, so pillars 8 and 9 got almost no steps."""
+
+    passages = {'P1': {'text': 'The Internal Quality Assurance Cell reviews the ERP complaints route.', 'where': 'SSR p4'},
+                'P2': {'text': 'The Training and Placement Cell arranges drives.', 'where': 'SSR p9'}}
+
+    def test_an_owner_is_repaired_never_a_reason_to_send_the_task_back(self):
+        fix = lambda **o: tp.repaired_owner(o, self.passages, 'the office responsible for careers')
+        ok = {'name': 'Internal Quality Assurance Cell', 'kind': 'named_in_documents', 'passage_id': 'P1'}
+        self.assertEqual(fix(**ok), ok)
+        # The right name under the wrong passage: the passage that has it.
+        self.assertEqual(fix(name='Training and Placement Cell', kind='named_in_documents', passage_id='P1')['passage_id'],
+                         'P2')
+        # A plain role may use the documents' own capitals.
+        role = {'name': 'the office responsible for the ERP system', 'kind': 'suggested_role', 'passage_id': ''}
+        self.assertEqual(fix(**role), role)
+        generic = {'name': 'the office responsible for careers', 'kind': 'suggested_role', 'passage_id': ''}
+        for bad in [{'name': 'Dean of Innovation', 'kind': 'named_in_documents', 'passage_id': 'P1'},   # not there
+                    {'name': 'the office responsible for the MOODLE platform', 'kind': 'suggested_role',
+                     'passage_id': ''},                                                                  # not there
+                    {'name': 'Dr. K. Rao', 'kind': 'named_in_documents', 'passage_id': 'P1'},           # a person
+                    {'name': 'Principal', 'kind': 'other', 'passage_id': ''}]:
+            self.assertEqual(fix(**bad), generic, bad)
+
+    def test_every_pillar_gets_its_own_share_of_the_calls(self):
+        from unittest import mock
+        used = {}
+
+        def greedy(pillar, target, model, take_call, skip_error=None):
+            used[pillar['code']] = 0
+            while take_call():
+                used[pillar['code']] += 1
+            return {'aims': {}, 'tasks': [], 'fallbacks': [], 'problems': [], 'calls': used[pillar['code']]}
+        target = {'run_id': 'r', 'event_id': 'e', 'selection': [
+            {'code': f'AIQIF-C{n}', 'practices': [{'id': 'x'}]} for n in range(1, 10)]}
+        with mock.patch.object(tp, 'write_pillar', greedy):
+            tp.write(target, object(), max_calls=90)
+        self.assertEqual(set(used.values()), {10})
+        self.assertEqual(tp.MAX_CALLS // 9, tp.PER_PILLAR)

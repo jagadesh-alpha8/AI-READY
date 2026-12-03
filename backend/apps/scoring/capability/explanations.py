@@ -1025,11 +1025,14 @@ def card_input(payload, rows):
     return out
 
 
-def _ask(model, prompt, content, schema_, name, take_call, skip_error, check, retry=None, attempts=2):
+def _ask(model, prompt, content, schema_, name, take_call, skip_error, check, retry=None, attempts=2,
+         split_on_truncation=False):
     """Up to two calls: the answer, then once more with its problems listed. Returns (best, problems, calls), where
     best is what check kept across both attempts. check(response, best) -> (best, problems). retry(best, problems):
     the second call's content, when it should ask only for what is still missing or wrong (the rows); by default
-    the whole input again."""
+    the whole input again. split_on_truncation: a reply that ran past the output allowance ends the attempts with
+    every entry still to do, for the caller to ask again in smaller pieces (_repair_by_dimension), rather than
+    repeating the same oversized request."""
     best, problems, calls = None, [], 0
     message = content
     for attempt in range(attempts):
@@ -1043,6 +1046,10 @@ def _ask(model, prompt, content, schema_, name, take_call, skip_error, check, re
         try:
             response = model(prompt, message, schema_, name)
         except Exception as exc:
+            from apps.extraction.exceptions import AIOutputTruncated
+            if split_on_truncation and isinstance(exc, AIOutputTruncated):
+                best, problems = check({}, best)   # everything not yet accepted is still to do
+                break
             if skip_error is None or not skip_error(exc):
                 raise
             problems = [f'request failed: {type(exc).__name__}']
@@ -1051,6 +1058,48 @@ def _ask(model, prompt, content, schema_, name, take_call, skip_error, check, re
         if not problems:
             break
     return best, problems, calls
+
+
+def _repair_by_dimension(payload, passed, errors, model, word, take_call, skip_error, check_rows, attempts=2):
+    """Ask again, one dimension at a time, for whatever is still missing or wrong after the whole-pillar requests.
+    Each request carries one dimension (and the pillar's own summary while that is still missing), the entries of it
+    already accepted left out, and the problems found for it. Returns (passed, errors, calls); errors are those
+    still left, for the fallbacks."""
+    calls = 0
+    for indicator in payload['indicators']:
+        code = indicator['code']
+        for attempt in range(attempts):
+            left = [r for r in indicator['requirements'] if r['condition_id'] not in passed['requirements']]
+            if not left and code in passed['indicators'] and passed['area'] is not None:
+                break
+            if not left and code in passed['indicators']:
+                break   # only the pillar summary is left: it is asked with the next dimension, or falls back
+            if not take_call():
+                return passed, errors, calls
+            mine = [e for e in errors if e.split(':')[0].split(' ')[0] in
+                    {code} | {r['condition_id'] for r in left} or e.startswith('area')]
+            piece = {**payload, 'indicators': [{**indicator, 'requirements': left,
+                                                'already_accepted': len(indicator['requirements']) - len(left)}]}
+            content = {**piece, 'instruction': 'Write the area entry and this one dimension and its practices, one '
+                                               'entry each, fixing every problem listed. Do not leave any out.'}
+            if mine:
+                content['your_previous_answer_had_these_problems'] = mine[:40]
+            calls += 1
+            try:
+                response = model(rows_prompt(word), json.dumps(content, ensure_ascii=False),
+                                 schema([r['condition_id'] for r in left], [code]), 'score_explanations')
+            except Exception as exc:
+                from apps.extraction.exceptions import AIOutputTruncated
+                if isinstance(exc, AIOutputTruncated):
+                    break   # one dimension that still does not fit: its rows fall back
+                if skip_error is None or not skip_error(exc):
+                    raise
+                break
+            passed, problems = check_rows(response, passed)
+            errors = problems
+            if not [e for e in problems if e.split(':')[0].split(' ')[0] in {code} | {r['condition_id'] for r in left}]:
+                break
+    return passed, errors, calls
 
 
 def _style(passed, payload):
@@ -1108,8 +1157,16 @@ def _explain_area(area, target, model, take_call, skip_error=None, verifier=None
 
     passed, errors, calls = _ask(model, rows_prompt(word), json.dumps(payload, ensure_ascii=False),
                                  schema(ids, codes), 'score_explanations', take_call, skip_error, check_rows,
-                                 retry=retry_rows)
+                                 retry=retry_rows, split_on_truncation=True)
     passed = passed or {'area': None, 'indicators': {}, 'requirements': {}}
+    # Repair, dimension by dimension (3 Dec 2026, run 4: Pillar 7's whole-pillar answer left out most of its rows
+    # twice, so the pillar and its card fell back to plain wording, as Student AI Skills and Careers did on 1 Dec).
+    # Whatever is still missing or wrong is asked for one dimension at a time, with only that dimension's practices,
+    # up to two requests each; a smaller request rarely drops entries, and each retry names its own problems.
+    if errors:
+        passed, errors, more = _repair_by_dimension(payload, passed, errors, model, word, take_call, skip_error,
+                                                    check_rows)
+        calls += more
     written_rows = bool(passed['requirements'] or passed['indicators'])   # before any fallback is filled in
     fallbacks = []
     for indicator in payload['indicators']:
