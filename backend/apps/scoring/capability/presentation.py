@@ -61,7 +61,7 @@ def tier_spread_title(areas):
 
 
 def dimensions_note(areas):
-    """The note under the dimension map: the strongest dimension, and how many have nothing evidenced."""
+    """The note under the dimension map: the strongest dimension, and how many have nothing in place."""
     topics = [t for a in areas for t in a['subareas']]
     if not topics:
         return ''
@@ -70,7 +70,7 @@ def dimensions_note(areas):
     note = f"Dimension {best['number']} is the strongest, at {whole(best['score'] or 0)}" if best['score'] else ''
     if empty:
         tail = (f"{NUMBER_WORDS[empty].lower() if empty < 10 else empty} dimension{'s' if empty != 1 else ''} "
-                f"{'have' if empty != 1 else 'has'} nothing evidenced")
+                f"{'have' if empty != 1 else 'has'} nothing in place")
         note = f'{note}; {tail}' if note else tail[:1].upper() + tail[1:]
     return note + '.' if note else ''
 
@@ -177,7 +177,8 @@ def evidence_in(cites, pages, limit=3):
 
 
 _RESULT_WORDS = re.compile(r'^(?:this (?:requirement|practice) is |it is )?(?:shown in full|partly shown|not yet shown|'
-                           r'not shown|partly evidenced|not evidenced|evidenced)\s*[,.;:]?\s*'
+                           r'not shown|partly evidenced|not evidenced|evidenced|partly in place|in place|'
+                           r'not found)\s*[,.;:]?\s*'
                            r'(?:(?:as|because|since|so)\b\s*)?', re.I)
 
 
@@ -250,8 +251,8 @@ STATUS_WORDS = {k: glossary.status(k).lower() for k in ('shown', 'partly', 'miss
 
 def topic_line(rows):
     """A topic's plain line when its verdict is not written (explanations-0.6): the practices by status, in the
-    rubric's order, named by their short labels. "Computing access is evidenced; usage records and fixing access
-    problems are partly evidenced; recovery test is not evidenced." """
+    rubric's order, named by their short labels. "Computing access is in place; usage records and fixing access
+    problems are partly in place; recovery test is not found." """
     groups = {k: [r['label_short'] for r in rows if r['status'] == k] for k in ('shown', 'partly', 'missing')}
     low = lambda xs: [x[:1].lower() + x[1:] if not x[:2].isupper() else x for x in xs]
     join = lambda xs: xs[0] if len(xs) == 1 else f"{', '.join(xs[:-1])} and {xs[-1]}"
@@ -262,8 +263,9 @@ def topic_line(rows):
             parts.append(f"{join(names)} {'is' if len(names) == 1 else 'are'} {STATUS_WORDS[key]}")
     if groups['missing']:
         if not parts:
-            return 'None of these practices is evidenced in the documents reviewed.'
-        parts.append(f"{join(low(groups['missing']))} {'is' if len(groups['missing']) == 1 else 'are'} not evidenced")
+            return 'None of these practices is found in the documents reviewed.'
+        parts.append(f"{join(low(groups['missing']))} {'is' if len(groups['missing']) == 1 else 'are'} "
+                     f"{STATUS_WORDS['missing']}")
     text = '; '.join(parts)
     return text[:1].upper() + text[1:] + '.'
 
@@ -631,7 +633,7 @@ def _spell_out_view(executive, other_steps, pillars):
         page.append((executive, 'governing'))
         page += [(f, 'text') for f in executive.get('finding_refs') or []]
         for p in executive.get('priorities') or []:
-            page += [(p, 'text'), (p.get('step'), 'title'), (p.get('step'), 'lead')]
+            page += [(p, 'title'), (p, 'text'), (p.get('step'), 'title'), (p.get('step'), 'lead')]
         executive['findings'] = [f['text'] for f in executive.get('finding_refs') or []] or executive['findings']
     page += [(o.get('step'), 'title') for o in other_steps]
     run(page)
@@ -658,7 +660,9 @@ def executive_view(summary, actions, overall, basics):
     priorities = []
     for p in summary.get('priorities') or []:
         action = by_key.get(p.get('step_id') or '')
-        priorities.append({'text': p['text'], 'pillars': [names.get(c, c) for c in p['pillar_codes']],
+        # title: since executive-2 (3 Dec 2026); a summary written before it has its sentence alone.
+        priorities.append({'title': p.get('title') or '', 'text': p['text'],
+                           'pillars': [names.get(c, c) for c in p['pillar_codes']],
                            'step': action.get('view') if action else None,
                            'area': action['area'] if action else names.get(p['pillar_codes'][0], ''),
                            'area_code': (action or {}).get('area_code') or p['pillar_codes'][0]})
@@ -974,7 +978,8 @@ def for_screens(view):
         'executive': None if not view.get('executive') else {
             **{k: view['executive'][k] for k in ('governing', 'findings', 'next_tier', 'next_from', 'basics_whole')},
             'finding_refs': view['executive'].get('finding_refs') or [],
-            'priorities': [{'text': p['text'], 'pillars': p['pillars'], 'area': p['area'], 'area_code': p['area_code'],
+            'priorities': [{'title': p.get('title') or '', 'text': p['text'], 'pillars': p['pillars'],
+                            'area': p['area'], 'area_code': p['area_code'],
                             'number': p.get('number', 0), 'step': step(p['step'])}
                            for p in view['executive']['priorities']]},
         'start_here': [{'area': a['area'], 'area_code': a['area_code'], **step(a['view'])} for a in view['start_here']],

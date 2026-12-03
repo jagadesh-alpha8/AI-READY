@@ -9,18 +9,18 @@ const task = (id: string, status: 'planned' | 'active' | 'blocked' | 'complete',
   practice_ids: [], completes: [], dated_by_pace: true, overdue: false,
 });
 
-test('practice words match the reports (Evidenced / Partly evidenced / Not evidenced)', () => {
-  assert.equal(PRACTICE_WORDS.shown, 'Evidenced');
-  assert.equal(PRACTICE_WORDS.partly, 'Partly evidenced');
-  assert.equal(PRACTICE_WORDS.not_shown, 'Not evidenced');
+test('practice words match the reports (In place / Partly in place / Not found)', () => {
+  assert.equal(PRACTICE_WORDS.shown, 'In place');
+  assert.equal(PRACTICE_WORDS.partly, 'Partly in place');
+  assert.equal(PRACTICE_WORDS.not_shown, 'Not found');
   assert.equal(practiceTone('shown'), 'good');
   assert.equal(practiceTone('not_shown'), 'neutral');
 });
 
 test('practices line counts and agrees in number', () => {
   const p = { id: 'x', label: '', looked_for: '', done_when: '', status: 'shown' as const, status_at_start: 'not_shown' as const };
-  assert.equal(practicesLine({ practices: [p, p, p], practices_shown: 1 }), '1 of 3 practices evidenced');
-  assert.equal(practicesLine({ practices: [p], practices_shown: 0 }), '0 of 1 practice evidenced');
+  assert.equal(practicesLine({ practices: [p, p, p], practices_shown: 1 }), '1 of 3 practices in place');
+  assert.equal(practicesLine({ practices: [p], practices_shown: 0 }), '0 of 1 practice in place');
 });
 
 test('stage names', () => {
@@ -65,7 +65,7 @@ test('where a dimension stands, in words', () => {
     next_name: { F: 'Foundations', A: 'Putting them into practice', O: 'Measuring results' }[next ?? 'F'] });
   assert.equal(standingLine(d(null, 'F')), 'Not yet at foundations');
   assert.equal(standingLine(d('F', 'A')), 'Foundations reached; next: putting them into practice');
-  assert.equal(standingLine(d('O', null)), 'All three stages evidenced');
+  assert.equal(standingLine(d('O', null)), 'All three levels in place');
   assert.equal(stageStatus('partly'), 'partly');
   assert.equal(stageStatus('not_evidenced'), 'not_shown');
 });

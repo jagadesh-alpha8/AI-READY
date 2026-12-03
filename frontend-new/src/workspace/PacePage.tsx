@@ -11,6 +11,7 @@ import { errorMessage } from '../utils/errors';
 import { date } from '../utils/format';
 import { afterLine, monthsLabel, PRACTICE_WORDS, practiceTone, stageStatus, stepParts } from '../utils/readinessPlan';
 import { asLine, countWords, FactRows } from './FactRows';
+import { StatusKey } from './StatusKey';
 import { Icon } from './Icon';
 import { NoResult } from './NoResult';
 import { useResultView } from './useResult';
@@ -172,6 +173,7 @@ function Body({ sprint }: { sprint: Sprint }) {
                   your institution works; they are suggestions, not part of the assessment.
                 </p>
               )}
+              <StatusKey />
               <div className="plan-pillars">
                 {plan.pillars.map((p) => <PillarPlan key={`${plan.pace}:${p.code}`} pillar={p}
                   open={p.code === plan.pillars.find((x) => x.tasks.length)?.code} />)}
@@ -240,7 +242,7 @@ function PillarPlan({ pillar, open }: { pillar: PlanPillarView; open: boolean })
       </summary>
       <div className="plan-pillar-body">
         {pillar.tasks.length === 0 && (
-          <p className="muted">{pillar.open === 0 ? 'Every practice in this pillar is already evidenced.'
+          <p className="muted">{pillar.open === 0 ? 'Every practice in this pillar is already in place.'
             : `The ${pillar.beyond} practice${pillar.beyond === 1 ? '' : 's'} still open here come${pillar.beyond === 1 ? 's' : ''} in a longer time scale.`}</p>
         )}
         {pillar.dimensions && pillar.dimensions.length > 0 && <DimensionStandings dimensions={pillar.dimensions} />}

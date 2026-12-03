@@ -32,8 +32,8 @@ from .house_style import abstraction_problems, vocabulary_problems
 from .explanations import MACHINERY, NUMBER, NUMBER_WORDS, PERCENT, WIDENING, _norm, _spans
 
 logger = logging.getLogger(__name__)
-VERSION = 'next-steps-0.7'   # 0.7 (2 Dec 2026): written from each practice's label and standard (the house style's reader-facing wording), the rubric's sentence and parts marked as the assessors' language; the assessors' abstractions ("the higher body") rejected in what the step recommends. 0.6 (1 Dec 2026): the writer may spell out an abbreviation the documents leave short (initials must match). 0.5 (1 Dec 2026): fail small (three attempts, failed parts left out), abbreviations paired in the names check, house style on hedging
-DONE_WHEN_FILE = Path(__file__).with_name('done_when_v2.json')   # 1 Dec 2026: the management register (v1 kept)
+VERSION = 'next-steps-0.8'   # 0.8 (3 Dec 2026): in place / partly in place / not found, never "evidenced"; builds_on names the thing itself (no section numbers, no document headings) and follows "This builds on". 0.7 (2 Dec 2026): written from each practice's label and standard (the house style's reader-facing wording), the rubric's sentence and parts marked as the assessors' language; the assessors' abstractions ("the higher body") rejected in what the step recommends. 0.6 (1 Dec 2026): the writer may spell out an abbreviation the documents leave short (initials must match). 0.5 (1 Dec 2026): fail small (three attempts, failed parts left out), abbreviations paired in the names check, house style on hedging
+DONE_WHEN_FILE = Path(__file__).with_name('done_when_v2.json')   # 1 Dec 2026: the management register; not shown since 3 Dec
 BUILDS_ON_FILE = Path(__file__).with_name('builds_on_v1.json')
 KINDS = ('extend', 'name', 'start')
 
@@ -73,7 +73,8 @@ INTERNAL = re.compile(r'\b(?:credit(?:ed)?|indicator|rubric|requirement|passage|
 #: Internal words a college's own documents also use ("credit course", "Choice Based Credit System", "programme
 #: requirements"): allowed when the passages themselves use the word, refused otherwise.
 COLLEGE_WORDS = {'credit', 'credits', 'requirement', 'requirements'}
-NOT_FOUND_WORDS = re.compile(r'\b(?:not evidenced|did not find|not found|not yet in place|have not yet|not started)\b', re.I)
+NOT_FOUND_WORDS = re.compile(r'\b(?:not evidenced|did not find|not found|not yet in place|have not yet|not started|'
+                             r'do(?:es)? not (?:yet )?show|not (?:yet )?(?:on record|written down))\b', re.I)
 COMMON_CAPITALS = {'AI', 'I', 'We', 'You', 'Your', 'Our', 'This', 'That', 'These', 'Those', 'The', 'A', 'An', 'It',
                    'Set', 'Start', 'Ask', 'Use', 'Make', 'Add', 'Keep', 'Record', 'Write', 'Name', 'Agree', 'Review',
                    'Not', 'Confirm', 'Document', 'Establish', 'Extend', 'Integrate', 'Formalise', 'Designate', 'Define',
@@ -116,13 +117,15 @@ def sentence_hash(text):
 
 
 def done_when(condition):
-    """The plain "done when" line for a rubric requirement ({'id', 'text'}); the requirement's own sentence when the
-    rubric has changed it since the line was written and checked (the line is then out of date, never shown)."""
-    entry = _done_when_file().get(condition['id'])
-    if entry and entry['sentence_hash'] == sentence_hash(condition.get('text')):
-        return entry['done_when']
-    text = re.sub(r'\s+', ' ', str(condition.get('text') or '')).strip()
-    return text[0].lower() + text[1:] if text and not text[:2].isupper() else text
+    """When a practice ({'id', 'text'}) counts as done: its one standard sentence (practice_labels_v1.json
+    "looked_for", 3 Dec 2026), the same sentence the screens and reports print as "Standard", so a reader meets one
+    wording for each practice. First letter in lower case, to follow "Done when" or "The step is complete when";
+    an acronym keeps its capitals. The rubric's own sentence where a practice has no standard yet. (done_when_v2.json,
+    the management-register lines, is no longer shown: kept for reference.)"""
+    from .presentation import practice_label
+    text = re.sub(r'\s+', ' ', practice_label(condition['id'], str(condition.get('text') or ''))[1]).strip()
+    # "A person ..." -> "a person ...", but "AI ..." and other acronyms keep their capitals.
+    return text[0].lower() + text[1:] if text and not re.match(r'[A-Z]{2}', text) else text
 
 
 def credit_of(record):
@@ -237,9 +240,9 @@ def fallback(action, records, pages, not_started_ids=frozenset()):
 def _fallback_not_found(requirements):
     labels = {r['label'] for r in requirements}
     if PARTLY in labels:
-        return 'Part of this is evidenced; the rest is not evidenced in the documents reviewed.'
+        return 'Part of this is in place; the documents reviewed do not show the rest.'
     if NOT_FOUND in labels:
-        return 'Not evidenced in the documents reviewed.'
+        return 'The documents reviewed do not show this.'
     return 'The institution reported that this is not yet in place.'
 
 
@@ -309,7 +312,7 @@ Each passage has "close": true when it is a real starting point (credited here, 
 something of the same kind as this practice). A passage with "close": false only shares words with the practice: \
 never build a step on it alone.
 
-"starting_points" says what there is: credited (part of this practice is evidenced), like_this (something of the same \
+"starting_points" says what there is: credited (part of this practice is in place), like_this (something of the same \
 kind exists), ai_work (AI work it could apply to). A good step usually joins two: apply something the institution \
 already does (like_this) to AI work it already runs (ai_work). When all three are false, the step is a "start".
 
@@ -328,13 +331,16 @@ Define. have and related are then empty.
 - action: one sentence of at most 20 words, opening with a verb, saying what the institution should do in its own \
 terms (its own offices, programmes, systems and documents where the passages name them). It is the step's title in \
 the report. Not a copy of the practice.
-- builds_on: a short noun phrase of at most 15 words naming what the step builds on, as the passages name it ("the \
-Plagiarism Policy and the Turnitin and DrillBit checks"). Empty for a "start".
+- builds_on: a short noun phrase of at most 15 words naming what the step builds on, which the report prints after \
+"This builds on" ("the Plagiarism Policy and the Turnitin and DrillBit checks"). Name the thing itself, as the \
+passages name it; never a section, criterion or metric number, and never a document's heading or table title as if \
+it were the thing ("the list of documents the institution uploaded for its self-study", not "the list of documents \
+uploaded under Criteria 2 (2.4.4)"). Lower case unless it begins with a name. Empty for a "start".
 - have: at most three things the institution already has towards THIS practice, each one sentence citing the \
 "credited" passages it rests on in passage_ids. Empty when no passage is "credited".
 - related: at most three things the institution has that the step can build on, each citing "seen" or "related" \
 passages, and saying plainly that they are a starting point, not the practice itself.
-- not_found: one sentence on what is not evidenced, beginning "Not evidenced in the documents reviewed:" (or, where \
+- not_found: one sentence on what the documents do not show, beginning "The documents do not show" (or, where \
 the institution reported that it is not yet in place, saying so).
 - first_step: one concrete first step of at most 35 words, opening with a verb.
 - owner: the office responsible for the step. Use an office, body, committee or role that is NAMED in one of the \
@@ -650,7 +656,7 @@ def field_problems(where, value, ctx, recommending=False):
     if PERCENT.search(value):
         problems.append(f'{where}: gives a percentage.')
     if ABSENCE.search(value) and not ABSENCE.search(everything):
-        problems.append(f'{where}: claims something is absent; say what is not evidenced in the documents reviewed.')
+        problems.append(f'{where}: claims something is absent; say what the documents reviewed do not show.')
     problems += vocabulary_problems(where, value, allowed=everything)
     problems += abstraction_problems(where, value, allowed=ctx.get('passage_text', ''))
     if PERSON.search(value):
@@ -747,7 +753,7 @@ def validate(given, output, lenient=False):
         problems.append('first_step is empty.')
     # Every chosen action has something not yet shown, so not_found always says what that is.
     if not NOT_FOUND_WORDS.search(text['not_found']):
-        problems.append('not_found must say what is not evidenced ("Not evidenced in the documents reviewed: ...").')
+        problems.append('not_found must say what the documents do not show ("The documents do not show ...").')
     if not credited and lists['have']:
         problems.append('have must be empty: nothing was credited for this practice; put what they can build on '
                         'under related.')
@@ -803,7 +809,7 @@ def validate(given, output, lenient=False):
 #: not_found) or can print without (builds_on, a have or related item), once salvage() has removed those parts.
 LENIENT = ('first_step is empty', 'builds_on: name what the step builds on', 'cite it under have or related',
            'must build on a real starting point', 'nothing here is a starting point',
-           'not_found must say what is not evidenced')
+           'not_found must say what the documents do not show')
 
 
 def salvage(given, output, problems, generic_owner):

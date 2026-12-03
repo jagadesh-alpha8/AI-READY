@@ -269,3 +269,11 @@
 .plan-standing-table .mark.partly { background: linear-gradient(90deg, #0c4320 50%, #fff 50%); }
 .plan-standing-table .mark.not_shown { background: #fff; }
 .plan-aim { font-size: 14px; line-height: 1.55; margin: 2px 0 10px; }
+.status-key { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin: 0 0 18px; padding: 14px 16px; background: #fff; border: 1px solid #e1e6e1; border-radius: 6px; }
+.status-key dt { font-size: 14px; font-weight: 600; color: #26332c; }
+.status-key dd { margin: 2px 0 0 18px; font-size: 13px; line-height: 1.45; color: #5a665e; }
+.status-key .mark { display: inline-block; width: 11px; height: 11px; border-radius: 50%; border: 2px solid #0c4320; box-sizing: border-box; margin-right: 7px; vertical-align: -1px; }
+.status-key .mark.shown { background: #0c4320; }
+.status-key .mark.partly { background: linear-gradient(90deg, #0c4320 50%, #fff 50%); }
+.status-key .mark.not_shown { background: #fff; }
+@media (max-width: 760px) { .status-key { grid-template-columns: minmax(0, 1fr); } }
