@@ -619,12 +619,25 @@ def run_second_layer_job(job_id, task_id):
         finish(job_id, 'failed', 'provider_quota_exhausted')
     except (Layer2Error, DepthError) as exc:
         finish(job_id, 'failed', 'not_ready', str(exc))   # our own refusals, safe to show
-    except Exception:
-        # Never store exception strings: SDK errors can contain document text or keys.
-        finish(job_id, 'failed', 'job_failed')
+    except Exception as exc:
+        # Never store exception strings: SDK errors can contain document text or keys. The error's class and HTTP
+        # status are safe, and say what kind of failure it was (3 Dec 2026, run 4: a job failed on two 400 Bad
+        # Request replies, and its detail was empty). The traceback goes to the worker log.
+        logger.exception('Second-layer job %s failed', job_id)
+        finish(job_id, 'failed', 'job_failed', failure_detail(exc))
     finally:
         if pool is not None and lease is not None:
             pool.release(lease)
+
+
+def failure_detail(exc):
+    """'BadRequestError (HTTP 400)': the class of an unexpected failure and, for a provider's reply, its HTTP status;
+    never the message, and nothing from the request. The cause's class too when the error wraps another."""
+    def name(e):
+        status = getattr(e, 'status_code', None) or getattr(getattr(e, 'response', None), 'status_code', None)
+        return f'{type(e).__name__} (HTTP {status})' if isinstance(status, int) else type(e).__name__
+    cause = exc.__cause__ or exc.__context__
+    return name(exc) + (f', caused by {name(cause)}' if cause is not None and cause is not exc else '')
 
 
 # ------------------------------------------------------------------ periodic sweep

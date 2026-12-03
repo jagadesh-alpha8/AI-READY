@@ -7,7 +7,7 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 from django.core.management import call_command
-from django.test import override_settings
+from django.test import SimpleTestCase, override_settings
 from django.utils import timezone
 from rest_framework.test import APITestCase
 
@@ -544,3 +544,23 @@ class PostReleaseAuditTests(APITestCase):
             made.assert_not_called()
             with self.assertRaises(AssertionError):
                 model('s', '{}', {}, 'x')
+
+
+class FailureDetailTests(SimpleTestCase):
+    """3 Dec 2026, run 4: an explanations job failed on two 400 Bad Request replies, and its detail was empty."""
+
+    def test_the_class_and_http_status_are_kept_never_the_message(self):
+        from apps.extraction.exceptions import PermanentExtractionError
+        from .capability.second_layer_jobs import failure_detail
+
+        class BadRequestError(Exception):
+            status_code = 400
+        try:
+            try:
+                raise BadRequestError('schema rejected: the institution\'s text and a key sk-123')
+            except BadRequestError as exc:
+                raise PermanentExtractionError('Claude rejected the request (400): sk-123') from exc
+        except PermanentExtractionError as exc:
+            detail = failure_detail(exc)
+        self.assertEqual(detail, 'PermanentExtractionError, caused by BadRequestError (HTTP 400)')
+        self.assertEqual(failure_detail(ValueError('secret')), 'ValueError')
