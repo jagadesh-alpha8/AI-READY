@@ -252,3 +252,7 @@
 @media (max-width: 640px) { .v6-step-rows .row { grid-template-columns: minmax(0, 1fr); gap: 2px; } }
 .plan-check-why { font-size: 13px; color: #5a665e; margin: 4px 0 0; }
 .plan-records { margin-top: 18px; padding: 14px 16px; background: #f4f8ed; border-radius: 6px; font-size: 14px; line-height: 1.55; }
+.pace-chosen { background: #f4f8ed; border: 1px solid #d5e2bf; border-radius: 8px; padding: 16px 20px; margin: 0 0 16px; display: grid; gap: 6px; }
+.pace-chosen p { font-size: 14px; line-height: 1.55; margin: 0; }
+.pace-confirm { background: #fff; border: 2px solid #0c4320; border-radius: 8px; padding: 18px 20px; margin: 0 0 16px; display: grid; gap: 8px; }
+.pace-confirm p { font-size: 14px; line-height: 1.55; margin: 0; }

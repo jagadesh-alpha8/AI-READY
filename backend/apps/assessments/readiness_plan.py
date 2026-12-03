@@ -8,8 +8,12 @@ templates: every pillar, every practice not yet evidenced in full.
 How it is made
 - From the sprint's published result (capability/publication.py), never an unpublished run, once its transformation
   plan has been written (the first click on a duration on "Choose a pace" writes it). Before that there is no plan.
-- Made when the college (or staff) chooses a time scale on "Choose a pace" ("Use this pace"), never on opening a
-  screen: the time scale is the college's choice (audit, 2 Dec 2026). Nothing waits on staff (27 Nov).
+- Made when the college (or staff) chooses a time scale on "Choose a pace", never on opening a screen: the time
+  scale is the college's choice (audit, 2 Dec 2026). Nothing waits on staff (27 Nov).
+- The choice is made once and stays fixed until the next assessment, which has its own plan (Harsha, 3 Dec 2026):
+  due dates are commitments, not something to move when they slip. InGage staff can reset a choice made by mistake
+  (reset_pace, written to the audit log); the college then chooses again. A plan made before 3 Dec has no recorded
+  choice and is treated as not chosen: Goals and tasks shows it only once a time scale is chosen.
 - One goal per pillar with practices not yet evidenced (goal_key = the pillar's code), in the pillars' fixed order.
   Its tasks are the plan's tasks for that pillar, every stage: the recommended next step first, word for word.
 - The suggested lead of a task is the office the plan names (or a role marked suggested); the owner is the person
@@ -38,6 +42,14 @@ PACES = [p for p, _ in ReadinessPlan.Pace.choices]
 
 class ReadinessPlanError(Exception):
     pass
+
+
+class PaceLocked(ReadinessPlanError):
+    """The time scale was chosen and is fixed until the next assessment."""
+
+
+def chosen(plan):
+    return plan is not None and plan.pace_chosen_at is not None
 
 
 def can_edit(user):
@@ -179,8 +191,9 @@ def ensure_plan(sprint, user=None, pace=None):
     pace = pace if pace in PACES else ReadinessPlan.Pace.PROGRESSIVE
     try:
         with transaction.atomic():
+            by = user if user and user.is_authenticated else None
             plan = ReadinessPlan.objects.create(sprint=sprint, source_run_id=run_id, starts_on=starts_on, pace=pace,
-                                                created_by=user if user and user.is_authenticated else None)
+                                                created_by=by, pace_chosen_at=timezone.now(), pace_chosen_by=by)
             dates = stage_dates(pace, starts_on)
             goals = 0
             for code, pillar in (written.get('pillars') or {}).items():
@@ -194,16 +207,23 @@ def ensure_plan(sprint, user=None, pace=None):
 
 
 def set_pace(plan, user, pace):
-    """Choose a pace: tasks still dated by the pace move to their stage's new date (none beyond the pace); dates set
-    by hand stay. A goal still dated by the pace is due with its last dated task."""
+    """Choose the time scale of a plan not yet chosen (a plan made before 3 Dec 2026, or one staff reset): it is
+    fixed from now, and due dates count from today. Tasks still dated by the pace move to their stage's new date (none
+    beyond the pace); dates set by hand stay. A goal still dated by the pace is due with its last dated task. A chosen
+    plan's time scale is never changed here: PaceLocked."""
     if pace not in PACES:
         raise ReadinessPlanError(f'pace must be one of {PACES}.')
-    if pace == plan.pace:
-        return plan
+    if chosen(plan):
+        when = timezone.localtime(plan.pace_chosen_at).strftime('%d %B %Y').lstrip('0')
+        raise PaceLocked(f'The time scale was chosen on {when} and stays fixed until the next assessment. If it was '
+                         'chosen by mistake, ask InGage to reset it.')
     with transaction.atomic():
         before = plan.pace
         plan.pace = pace
-        plan.save(update_fields=['pace', 'updated_at'])
+        plan.starts_on = timezone.localdate()
+        plan.pace_chosen_at = timezone.now()
+        plan.pace_chosen_by = user if user and user.is_authenticated else None
+        plan.save(update_fields=['pace', 'starts_on', 'pace_chosen_at', 'pace_chosen_by', 'updated_at'])
         dates = stage_dates(pace, plan.starts_on)
         for goal in plan.goals.prefetch_related('tasks'):
             tasks = list(goal.tasks.all())
@@ -214,7 +234,24 @@ def set_pace(plan, user, pace):
             if goal.dated_by_pace:
                 goal.target_date = _goal_date(tasks)
                 goal.save(update_fields=['target_date'])
-        _audit(user, 'readiness_plan.pace', plan, after={'from': before, 'to': pace})
+        _audit(user, 'readiness_plan.pace', plan, after={'from': before, 'to': pace, 'starts_on': str(plan.starts_on)})
+    return plan
+
+
+def reset_pace(plan, user):
+    """InGage staff: undo a time scale chosen by mistake, so the college can choose again. Nothing else changes: the
+    goals, tasks, owners and statuses stay; the dates move when the time scale is chosen again."""
+    if not is_staff(user):
+        raise ReadinessPlanError('Only InGage staff can reset the time scale.')
+    if not chosen(plan):
+        return plan
+    with transaction.atomic():
+        before = {'pace': plan.pace, 'chosen_at': plan.pace_chosen_at.isoformat(),
+                  'chosen_by': str(plan.pace_chosen_by_id or '')}
+        plan.pace_chosen_at = None
+        plan.pace_chosen_by = None
+        plan.save(update_fields=['pace_chosen_at', 'pace_chosen_by', 'updated_at'])
+        _audit(user, 'readiness_plan.pace_reset', plan, after=before)
     return plan
 
 
@@ -321,6 +358,10 @@ def payload(sprint, user):
             'paces': [{'name': n, 'duration': label, 'phases': [{'stage': s, 'name': PHASE_NAMES[s], 'from': a, 'to': b}
                                                                  for s, a, b in phases]}
                       for n, label, _, phases in PLAN_PACES]}
+    if plan is not None and not chosen(plan):
+        # Made before 3 Dec 2026 without a recorded choice, or reset by staff: shown once a time scale is chosen.
+        return {**base, 'has_plan': False, 'reason': 'not_chosen',
+                'published_run_id': published[0] if published else None}
     if plan is None:
         reason = ('not_published' if published is None else
                   'not_written' if _written(published[0]) is None else
@@ -380,7 +421,10 @@ def payload(sprint, user):
             'tasks': tasks})
     now = [t for r in rows for t in r['tasks'] if not t['later']]
     all_practices = [p for r in rows for p in r['practices']]
+    who = plan.pace_chosen_by
     return {**base, 'has_plan': True, 'id': str(plan.id), 'pace': plan.pace, 'starts_on': plan.starts_on,
+            'chosen_at': plan.pace_chosen_at,
+            'chosen_by': (who.get_full_name() or who.email) if who else '',
             'made_automatically': plan.created_by_id is None,
             'source': {'run_id': str(plan.source_run_id), 'stage': source_stage},
             'measured_against': ({'run_id': measured, 'stage': published[1], 'published_at': published[2]}

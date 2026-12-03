@@ -7,9 +7,9 @@ import { DimensionStandings, SuggestedSteps } from '../workspace/PacePage';
 import { asLine, FactRows } from '../workspace/FactRows';
 import { useResource } from '../hooks/useResource';
 import {
-  addTask, getPlan, getReadinessPlan, refreshReadinessPlan, setReadinessPace, updateInitiative, updateTask,
+  addTask, getPlan, getReadinessPlan, refreshReadinessPlan, updateInitiative, updateTask,
 } from '../services/assessments';
-import type { ImprovementPlan, PaceName, PlanInitiative, PlanStatus, ReadinessGoal, ReadinessPlan, ReadinessTask, Sprint } from '../types/api';
+import type { ImprovementPlan, PlanInitiative, PlanStatus, ReadinessGoal, ReadinessPlan, ReadinessTask, Sprint } from '../types/api';
 import { errorMessage } from '../utils/errors';
 import { date, initials } from '../utils/format';
 import { afterLine, monthsLabel, PLAN_STATUSES, PRACTICE_WORDS, practicesLine, practiceTone, stageName, tasksByPhase, whoLeads } from '../utils/readinessPlan';
@@ -47,7 +47,7 @@ function GoalsBody({ sprint }: { sprint: Sprint }) {
         <Empty title={data.reason === 'not_written' || data.reason === 'not_chosen' ? 'Choose a time scale first' : 'Your goals appear once your result is published'}
           action={data.reason === 'not_published' ? undefined : <PageLink to="plan">Choose a pace</PageLink>}>
           {data.reason === 'not_written' || data.reason === 'not_chosen'
-            ? 'Your goals are made from your transformation plan. Open a time scale under Choose a pace to see its plan, then choose "Use this pace".'
+            ? 'Your goals are made from your transformation plan. Look at the three time scales under Choose a pace, then choose one. The choice sets the due dates here and stays fixed until the next assessment.'
             : data.reason === 'unreadable'
               ? 'The published result could not be read. InGage staff have been shown this message too.'
               : data.staff
@@ -94,19 +94,12 @@ function GoalsBody({ sprint }: { sprint: Sprint }) {
       <div className="section-head">
         <div>
           <p className="muted" style={{ margin: 0 }}>
-            Made from your {stageName(data.source.stage)}. Time scale: <strong>{pace?.duration || data.pace}</strong>,
-            counted from {date(data.starts_on)}{pace ? `: ${pace.phases.map((p) => `${monthsLabel(p.from, p.to)}, ${p.name.toLowerCase()}`).join('; ')}` : ''}.
+            Made from your {stageName(data.source.stage)}. The plan: <strong>{pace?.duration || data.pace}</strong>,
+            chosen on {date(data.chosen_at || data.starts_on)}{data.chosen_by ? ` by ${data.chosen_by}` : ''}. Due dates count
+            from that day{pace ? `: ${pace.phases.map((p) => `${monthsLabel(p.from, p.to)}, ${p.name.toLowerCase()}`).join('; ')}` : ''}.
+            The time scale stays fixed until the next assessment.
           </p>
         </div>
-        {data.editable && (
-          <label className="field" style={{ minWidth: 220 }}>
-            <span className="sr-only">Time scale</span>
-            <select aria-label="Time scale" value={data.pace} disabled={busy}
-              onChange={(e) => void save(() => setReadinessPace(sprint.id, e.target.value as PaceName), 'Time scale changed. Dates you set yourself are kept.')}>
-              {data.paces.map((p) => <option key={p.name} value={p.name}>{p.duration}</option>)}
-            </select>
-          </label>
-        )}
       </div>
 
       <div className="stat-grid">

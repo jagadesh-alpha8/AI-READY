@@ -86,6 +86,10 @@ export const getReadinessPlan = (sprintId: string) => http.get<ReadinessPlan>(`$
 export const setReadinessPace = (sprintId: string, pace: PaceName, runId?: string) =>
   http.patch<ReadinessPlan>(`${base}/sprints/${sprintId}/readiness-plan`, runId ? { pace, run_id: runId } : { pace });
 /** Staff: add what the newest published result asks for and the plan lacks. */
+/** InGage staff: undo a time scale chosen by mistake, so the college can choose again. */
+export const resetReadinessPace = (sprintId: string) =>
+  http.post<ReadinessPlan>(`${base}/sprints/${sprintId}/readiness-plan/reset`);
+
 export const refreshReadinessPlan = (sprintId: string) =>
   http.post<ReadinessPlan>(`${base}/sprints/${sprintId}/readiness-plan/refresh`);
 
