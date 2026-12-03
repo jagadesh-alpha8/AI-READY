@@ -66,12 +66,12 @@ class ValidationTests(SimpleTestCase):
         given = {'college': {'name': 'Sample College'}, 'pillar': 'Pillar 2: AI Governance and Ethics',
                  'phases': [{'phase': 'foundations', 'practices': [
                      {'id': 'R1', 'topic': 'Policy', 'label': 'AI use policy', 'standard': 'A policy covers AI use.',
-                      'done_when': 'Done when an approved policy covers AI use.', 'status': 'Not evidenced'},
+                      'done_when': 'Done when an approved policy covers AI use.', 'status': 'Not found'},
                      {'id': 'R2', 'topic': 'Policy', 'label': 'Policy owner', 'standard': 'The policy has an owner.',
-                      'done_when': 'Done when the policy names who is responsible.', 'status': 'Not evidenced'}]},
+                      'done_when': 'Done when the policy names who is responsible.', 'status': 'Not found'}]},
                      {'phase': 'practice', 'practices': [
                          {'id': 'R3', 'topic': 'Policy', 'label': 'Policy applied', 'standard': 'The policy is applied.',
-                          'done_when': 'Done when records show the policy applied.', 'status': 'Partly evidenced'}]}],
+                          'done_when': 'Done when records show the policy applied.', 'status': 'Partly in place'}]}],
                  'passages': [{'id': 'P1', 'role': 'related', 'where': 'Self-Study Report, page 141', 'close': True,
                                'text': 'The Plagiarism Policy is administered by the Internal Quality Assurance Cell.'}]}
         back = {'R1': 'AIQIF-C2.1.F1', 'R2': 'AIQIF-C2.1.F2', 'R3': 'AIQIF-C2.1.A1'}
@@ -148,7 +148,7 @@ class ValidationTests(SimpleTestCase):
         answer = self.answer()
         answer['tasks'][1].update(kind='check_first', action='Check the review log.')
         _, _, problems = tp.validate(given, back, answer)
-        self.assertTrue(any('a partly evidenced one is extend' in p for p in problems), problems)
+        self.assertTrue(any('one partly in place is extend' in p for p in problems), problems)
         # Check first only where nothing was found, and never on a final result (the follow-ups already asked).
         check = self.answer()
         check['tasks'][0].update(kind='check_first', action='Confirm whether an approved policy covers the use of AI.',
@@ -185,7 +185,7 @@ class ValidationTests(SimpleTestCase):
                                                               'pillar': 'Pillar 2', 'passages': [], 'phases': [
                 {'phase': 'foundations', 'practices': [{'id': 'R1', 'topic': 'Policy', 'label': 'AI use policy',
                                                         'standard': 'x', 'done_when': 'Done when x',
-                                                        'status': 'Not evidenced'}]}]}, {'R1': 'AIQIF-C2.1.F1'})):
+                                                        'status': 'Not found'}]}]}, {'R1': 'AIQIF-C2.1.F1'})):
             result = tp.write_pillar(pillar, target, model, lambda: True)
         self.assertEqual([c for c in calls if c == 'transformation_plan'], ['transformation_plan'] * 3)
         self.assertEqual(result['fallbacks'], ['AIQIF-C2.1.F1'])
@@ -250,7 +250,7 @@ class StepsTests(SimpleTestCase):
         self.assertTrue(any('25' in p for p in problems), problems)
         self.assertTrue(any('open with what to do' in p for p in problems), problems)
         self.assertTrue(any('2 to 6 steps' in p for p in problems), problems)
-        self.assertTrue(any('give what it leaves on record' in p for p in problems), problems)
+        self.assertTrue(any('give what it leaves on file' in p for p in problems), problems)
 
     def test_a_step_repeated_across_tasks_is_sent_back(self):
         bad = self.good()
@@ -413,7 +413,7 @@ class TruncationTests(SimpleTestCase):
     def given(self, per_phase=2):
         rows = lambda stage, start: [
             {'id': f'R{start + n}', 'topic': 'Policy', 'label': f'Practice {start + n}', 'standard': f'Standard {start + n}.',
-             'done_when': 'Done when a policy covers it.', 'status': 'Not evidenced', 'found': 'nothing'}
+             'done_when': 'Done when a policy covers it.', 'status': 'Not found', 'found': 'nothing'}
             for n in range(per_phase)]
         given = {'college': {'name': 'Sample College'}, 'result': 'Stage 1 result, before the follow-up questions',
                  'pillar': 'Pillar 2: Responsible and Safe AI',

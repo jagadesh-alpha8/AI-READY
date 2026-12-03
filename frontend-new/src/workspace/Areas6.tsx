@@ -10,6 +10,7 @@ import type { ScreenCard, ScreenView } from '../types/capability';
 import { Icon } from './Icon';
 import { BarV5, Practice, round } from './V5';
 import { inOrder, PillarBodyV6, PillarHeadV6 } from './V6';
+import { StatusKey } from './StatusKey';
 import { countsInWords } from '../utils/practices';
 import { status } from '../utils/glossary';
 
@@ -61,6 +62,7 @@ export function AreasV6({ v, area, topic, followUps, onArea, onTopic }: {
 
   return (
     <div className="v6-areas">
+      <StatusKey />
       <div className="v6-tools">
         <label className="search-box v6-search"><Icon name="search" />
           <span className="ws-sr">Search dimensions and practices</span>

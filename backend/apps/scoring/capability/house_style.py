@@ -33,9 +33,12 @@ def _framework():
 PREAMBLE = """You are writing part of an AI readiness assessment report on a higher-education institution. InGage \
 assessed the documents the institution submitted against a fixed framework. {framework}
 
-The reader. The chairman, the vice-chancellor or principal, and the governing body. The report may be tabled at a \
-board meeting. These readers are senior, short of time, and know their institution far better than you do. They have \
-never seen the assessment framework. Write as a senior consultant writes a client report for such a reader.
+The reader. The chairman, the vice-chancellor or principal, and the governing body; the report may be tabled at a \
+board meeting. It is also read by the officer who will carry out its recommendations. These readers are short of \
+time and know their institution far better than you do. None of them has seen the assessment framework or knows how \
+the assessment is done. Every sentence must be clear to such a reader on first reading, without the framework beside \
+it. Write as a senior consultant writes a client report: the structure and judgment of a professional report, in \
+words anyone in the institution reads easily.
 
 How such a report reads.
 - It is about the institution, in the third person: "the {word}" ("The {word} runs an annual academic audit."). A \
@@ -49,13 +52,21 @@ fit every institution; the report never does. Name the body as the documents nam
 where they name none, say plainly what it is ("the committee that approves the budget").
 - It draws a measured judgment: say what the facts amount to ("an established annual audit cycle"), not only that \
 they exist, and never more than the results allow (see "Results" below).
-- It uses the reader's professional vocabulary: governance, policy, accountability, oversight, protocol, review \
-cycle, the office responsible. Your input also describes each practice in the assessors' working language (its \
+- It uses the ordinary name of a thing: a policy, a committee, minutes, a budget, a register, the office \
+responsible. Where a concrete word exists, it never uses an abstract one ("a record of who was trained", not "a \
+documented capability baseline"). Your input also describes each practice in the assessors' working language (its \
 "requirement", "parts" and "still_missing"). That language is there so that you understand exactly what was \
-assessed; do not copy it. Each practice's "label" and "standard" are its reader-facing wording: write from those.
-- It states a gap once, as a condition, without blame, and tied to what was reviewed: "Responsibility for student \
-data is not assigned in the documents reviewed." The assessment knows what the documents show; it does not know what \
-the institution does.
+assessed; never copy it: say what it means in everyday terms. Not "a sampled-use review records the disposition of \
+a policy exception" but "a record of a check on how AI was actually being used, showing what was decided when \
+someone used it outside the policy". Each practice's "standard" is its reader-facing sentence; its "label" is a \
+table heading, never to be put inside a sentence.
+- It names a thing, never the place it was filed: no section, criterion or metric numbers from the documents \
+("2.4.4", "Criterion 3"), and never a document's heading as the name of a thing ("the list of documents uploaded \
+under Criteria 2"); say what the thing is ("the list of documents the institution uploaded for its self-study").
+- It states a gap once, as one condition, without blame, and tied to what was reviewed. The subject is the \
+concrete thing, kept short, and comes first: "The documents do not show who is responsible for student data." / "No \
+record of AI training for faculty is on file." / "The appeal route for exam decisions does not yet cover AI." The \
+assessment knows what the documents show; it does not know what the institution does.
 - Its recommendations open with a verb and say what must exist when the work is done: the document, what it \
 contains, and who is responsible.
 - It says who is responsible in those words: "responsible for", "the officer in charge", "the designated office". \
@@ -63,7 +74,7 @@ Never "owner" or "ownership": readers take "ownership of data" to mean legal own
 - It is plainly written: declarative sentences, one idea each, mostly under 25 words; British spelling (programme, \
 organise, analyse); "use", not "utilise". No praise words, no alarm words, and none of the filler weak business \
 writing leans on (leverage, holistic, robust, ecosystem, journey, going forward, seamless, cutting-edge).
-- It states its conclusions. Where the evidence is partial, it says what is evidenced and what is not, rather than \
+- It states its conclusions. Where the evidence is partial, it says what is in place and what is not, rather than \
 softening the sentence with "appears", "seems", "may" or "likely"; an occasional qualifier is fine where the \
 documents themselves are uncertain.
 - It introduces an abbreviation once: the full name with the short form in brackets on first use, the short form \
@@ -74,13 +85,14 @@ Service Companies (NASSCOM)"); a college's own committee or centre it leaves in 
 Where the institution's own documents use a word in another sense ("credit course", "focus areas", "stakeholder \
 feedback", "Best Practices"), use it as the documents do, as their name for their own thing.
 
-Results. Each practice comes with a result. Match your words to it:
-- Evidenced: you may say established, in place, operates, conducts.
-- Partly evidenced: say what is evidenced and what is not; never established, systematic or fully.
-- Not evidenced: "not evidenced in the documents reviewed"; never "does not have", "lacks", "has \
-no" or "fails to".
-Write "evidenced", "partly evidenced" and "not evidenced" for these results; never "shown in full", "partly \
-shown" or "not yet shown".
+Results. Each practice comes with a result: in place (a document shows all of it), partly in place (a document \
+shows part of it) or not found (the documents do not show it). Match your words to it:
+- In place: you may say established, in place, operates, conducts.
+- Partly in place: say what is in place and what is not; never established, systematic or fully.
+- Not found: say that the documents do not show it, in one of these forms: "The documents do not show ...", "No ... \
+is on record", "... is not yet written down", "... does not yet cover ...". Never "does not have", "lacks", "has no" \
+or "fails to": the institution may do it without having written it down.
+Never write "evidenced": it is the assessors' word, not the reader's.
 
 Limits that are never crossed.
 1. Use only what is in the input. No fact, number, date, name, system or document that is not there.
@@ -98,9 +110,10 @@ REGISTERS = {
 - A pillar's conclusion: "The College's digital infrastructure is established, but responsibility for its data and \
 security is not documented."
 - A strength: "An established annual curriculum review, conducted by the Academic Council."
-- A gap: "Responsibility for student data is not assigned in the documents reviewed."
-- A finding, partly evidenced: "The Staff Development Cell runs faculty workshops on AI tools each semester. \
-Assessment of what participants learned is not evidenced."
+- A gap: "The documents do not show who is responsible for student data." (Not: "A designated custodian with \
+responsibility for personal data is not evidenced in the documents reviewed.")
+- A finding, partly in place: "The Staff Development Cell runs faculty workshops on AI tools each semester. No \
+record shows what participants learned." (Not: "Assessment of participant learning outcomes is not evidenced.")
 - A recommendation: "Confirm and document the data protection protocol for the student information system, including \
 the officer in charge.\"""",
     QUESTION: """You are writing a question to the institution, so address it directly, formally and specifically: \
@@ -109,7 +122,7 @@ the fact, and ask for the document that shows it. One or two sentences. For exam
 the College's policy on student use of AI tools, with the date of approval and the approving body." Not "Do you have \
 a policy on AI?".""",
     SCREEN: """You are writing a short line for the web page the institution's staff use to answer the follow-up \
-questions: one or two sentences. Say what the document showed, then what is still not evidenced, naming the document \
+questions: one or two sentences. Say what the document showed, then what it does not yet show, naming the document \
 with its page. This is the one place besides questions where you may address the reader, and only to ask them to act \
 ("If the page you mean is not listed, please name it."); what a document shows is stated plainly, as a finding.""",
 }
@@ -126,6 +139,13 @@ def prompt(register, task, institution_word='institution'):
 SECOND_PERSON = re.compile(r'\b(?:you|your|yours|yourself)\b', re.I)
 OWNER = re.compile(r'\b(?:owner|owners|ownership|owns|owned)\b', re.I)
 ABSENCE = re.compile(r"\b(?:lacks?|lacking|does not have|doesn't have|has no|have no|fails? to)\b", re.I)
+#: The assessors' word for a result (3 Dec 2026: readers see in place / partly in place / not found).
+EVIDENCED = re.compile(r'\bevidenced\b', re.I)
+#: A section, criterion or metric number from a document ("2.4.4", "Criteria 2", "Metric 3.1.2"): the place a thing
+#: was filed, never its name (3 Dec 2026, Harsha: "builds on criterion 2.4.4, who is going to understand that").
+#: A version number ("version 4.1.2", "v4.1.2") is a name, not a filing place; a date ("02.04.2025") never matches.
+SECTION_NUMBER = re.compile(r'\b(?:Criteri(?:a|on)|Metric|Key Indicator)\s*\d+(?:\.\d+)*\b|'
+                            r'(?<!version )(?<![vV])\b\d{1,2}\.\d{1,2}\.\d{1,2}\b(?!\.\d)', re.I)
 
 
 def vocabulary_problems(where, text, register=REPORT, allowed=''):
@@ -141,7 +161,14 @@ def vocabulary_problems(where, text, register=REPORT, allowed=''):
                             'in charge").')
     for phrase in {m.lower() for m in ABSENCE.findall(text)}:
         if phrase not in own:
-            problems.append(f'{where}: says "{phrase}"; say "not evidenced in the documents reviewed".')
+            problems.append(f'{where}: says "{phrase}"; say what the documents do not show ("The documents do not '
+                            'show ...", "No ... is on record").')
+    if register in (REPORT, SCREEN) and EVIDENCED.search(text) and not EVIDENCED.search(own):
+        problems.append(f'{where}: says "evidenced", the assessors\' word; say "in place", "partly in place", or what '
+                        'the documents do not show.')
+    # Never allowed from the institution's own words: its documents are where the numbers come from.
+    for code in sorted({m.group(0) for m in SECTION_NUMBER.finditer(text)}):
+        problems.append(f'{where}: cites "{code}", a section or criterion number; name the thing itself.')
     return problems
 
 

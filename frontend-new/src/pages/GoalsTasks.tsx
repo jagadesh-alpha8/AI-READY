@@ -77,7 +77,7 @@ function GoalsBody({ sprint }: { sprint: Sprint }) {
       <PageHeading page="goals" />
       {msg && <Notice tone={msg.tone} onClose={() => setMsg(null)}>{msg.text}</Notice>}
       <Notice tone="info">
-        Completing a task does not change your score. A practice counts as evidenced when a new assessment finds its
+        Completing a task does not change your score. A practice counts as in place when a new assessment finds its
         record in your documents and that result is published.
       </Notice>
       {data.newer_result && data.measured_against && (
@@ -115,7 +115,7 @@ function GoalsBody({ sprint }: { sprint: Sprint }) {
       </div>
 
       {data.goals.length === 0 ? (
-        <Empty title="Every practice is evidenced" action={<PageLink to="actions">See your steps</PageLink>}>
+        <Empty title="Every practice is in place" action={<PageLink to="actions">See your steps</PageLink>}>
           Your published result shows every practice in every pillar.
         </Empty>
       ) : (

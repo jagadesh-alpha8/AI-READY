@@ -31,7 +31,7 @@ import re
 from .grounding import names_not_in, strong_words
 from .house_style import add_notes, style_notes, vocabulary_problems
 
-VERSION = 'explanations-0.14'   # 0.14 (1 Dec 2026): the writer may spell out an abbreviation the documents leave short. 0.13 (1 Dec 2026): fail small, evidence-built fallbacks, names and strong-word checks, the verifier
+VERSION = 'explanations-0.15'   # 0.15 (3 Dec 2026): in place / partly in place / not found, never "evidenced"; gaps with a short concrete subject, never a practice label in a sentence; the first-time reader. 0.14 (1 Dec 2026): the writer may spell out an abbreviation the documents leave short. 0.13 (1 Dec 2026): fail small, evidence-built fallbacks, names and strong-word checks, the verifier
 #: 0.8 (30 Nov 2026): the executive summary (executive.py), written after the nine cards: page 1's argument.
 #: 0.7 (30 Nov 2026): the house style (house_style.py): third person, the practice's label and standard in the input,
 #: conclusion first, "evidenced" words; the pillar card written in its own call from the finished findings (it was one
@@ -63,28 +63,28 @@ institution's documents that the result rests on (each with an id and its docume
 and what is still missing (assessor wording: understand it, do not copy it).
 
 For each practice write four fields:
-- found: only when something was evidenced (in full or in part): what the institution has, with the institution or \
+- found: only when something is in place (in full or in part): what the institution has, with the institution or \
 one of its offices as the subject ("The Internal Quality Assurance Cell (IQAC) runs an annual academic audit against \
 a set of indicators."). List the quotations it rests on in quote_ids, using only that practice's own \
 quotation ids (every id in the pillar is different). The report prints the document and page beside \
 it, so the document need not be named. You may quote a few words in double quotes, exactly as given, when they read \
 as a whole phrase; a quotation cut off by the document's layout ("The firewall is upgraded to") is said in your own \
-words. Empty when nothing was evidenced.
-- text: the result, in one or two sentences: evidenced; partly evidenced (what is evidenced, and what is not); or not \
-evidenced in the documents reviewed.
-- looked: only when the practice is not evidenced in full: which documents were reviewed for it (at most three, by \
-name) and that they do not evidence it ("The Self-Study Report and the Annual Quality Assurance Report were \
-reviewed; neither evidences a register of follow-up actions."). Empty when evidenced in full.
-- next_step: only when the practice is not evidenced in full: one recommendation that opens with a verb and says what \
+words. Empty when nothing was found.
+- text: the result, in one or two sentences: in place; partly in place (what is in place, and what is not); or not \
+found in the documents reviewed. Concrete subject first ("No record shows what participants learned.").
+- looked: only when the practice is not in place in full: which documents were reviewed for it (at most three, by \
+name) and that they do not show it ("The Self-Study Report and the Annual Quality Assurance Report were reviewed; \
+neither shows a register of follow-up actions."). Empty when in place in full.
+- next_step: only when the practice is not in place in full: one recommendation that opens with a verb and says what \
 must exist when it is done ("Record each corrective action from the academic audit in one register, with the office \
-responsible for it."). Empty when evidenced in full.
+responsible for it."). Empty when in place in full.
 
 For each dimension, and for the pillar as a whole, write the same four fields as a short summary of at most three \
 sentences each, conclusion first.
 
 For each dimension also write a verdict, which the detailed report prints under the dimension's name: one or two \
 sentences, at most 45 words in all, first what is in place, named as its quotations name it (a programme, policy, office, system), then what \
-is not evidenced. No numbers. When nothing is evidenced, say so plainly.
+is not. No numbers. When nothing is in place, say so plainly.
 
 Further rules:
 1. A practice that could not be judged because of a processing problem: say only that it will be checked again.
@@ -98,16 +98,17 @@ CARD_TASK = """Your task: the pillar's card, which the leadership report prints 
 You receive the pillar's name and definition and its finished findings: each dimension's verdict, and for each \
 practice its label, its result, what was found, and the quotations it rests on (each with an id). Write:
 - headline: the pillar's conclusion in one sentence of at most 22 words, beginning "The {word}": what the {word} has \
-in this pillar, and the most important thing not evidenced. It is the pillar's title in the report. (Sample College: \
+in this pillar, and the most important thing not yet shown. It is the pillar's title in the report. (Sample College: \
 "The College's digital infrastructure is established, but responsibility for its data and security is not \
 documented.")
 - verdict: one or two sentences, at most 45 words in all, that add to the headline without repeating it: what is in \
-place, named as the quotations name it, and what is not evidenced. No numbers.
+place, named as the quotations name it, and what the documents do not show. No numbers.
 - strengths: two or three things the {word} has in this pillar, each one sentence that names the thing as its \
 quotation names it and draws a measured judgment, citing exactly one quotation (condition_id and quote_id) from a \
-practice evidenced in full or in part. Empty when nothing in the pillar is evidenced.
-- gaps: two or three conditions not evidenced, each one sentence, stated once and without blame, listing the \
-condition_ids of the practices it is about (practices not evidenced in full). Begin with the most basic. Vary the \
+practice in place in full or in part. Empty when nothing in the pillar is in place.
+- gaps: two or three conditions the documents do not show, each one sentence with a short concrete subject, stated \
+once and without blame, listing the condition_ids of the practices it is about (practices not in place in full). \
+Never put a practice's label in the sentence: say what is missing in everyday words. Begin with the most basic. Vary the \
 form: do not open every gap with "No".
 
 Some weak pillars come with closest_things_on_the_card: the starting points the card lists in place of strengths. For \
@@ -274,19 +275,23 @@ def _part_result(part):
     if 'contradicted' in found and len(set(found)) == 1:
         return 'contradicted by the college\'s own document'
     if all(x == 'full' for x in found):
-        return 'evidenced'
+        return PART_SHOWN
     if 'full' in found or 'related' in found:
-        return 'partly evidenced'
+        return 'shown in part'
     if 'digital_only' in found:
-        return 'evidenced only in a digital form that is not AI, which this part does not count'
-    return 'not evidenced'
+        return 'shown only for digital work that is not AI, which this part does not count'
+    return 'not found'
+
+
+#: A part's result when every pass found it in full (the fallback lists these as what is in place).
+PART_SHOWN = 'shown in full'
 
 
 NOT_JUDGED = 'not judged yet (a processing problem; it will be checked again)'
-#: A practice's result as the writers read it: the report's own status words (glossary-2), so the text the model
-#: writes uses them too. Until explanations-0.12 the input said "shown in full", "partly shown" and "not yet shown",
-#: and those words reached the reports (run 4's key findings, 1 Dec 2026).
-EVIDENCED, PARTLY, NOT_EVIDENCED = 'evidenced', 'partly evidenced', 'not evidenced'
+#: A practice's result as the writers read it: the report's own status words (glossary-4, 3 Dec 2026: in place,
+#: partly in place, not found), so the text the model writes uses them too. (glossary-2's "evidenced" words reached
+#: every sentence: "Named responsibility for ... is partly evidenced or not evidenced in ...", run 4.)
+EVIDENCED, PARTLY, NOT_EVIDENCED = 'in place', 'partly in place', 'not found'
 
 
 def _result(record):
@@ -529,8 +534,8 @@ def _check(where, entry, scope, errors):
                 errors.append(f'{where}: {field} names "{name}", which is in none of its quotations.')
             if not scope['full']:
                 for word in strong_words(value, scope.get('raw', '')):
-                    errors.append(f'{where}: {field} says "{word}", more than a practice only partly evidenced '
-                                  'carries. Say plainly what is evidenced and what is not ("has begun", "in part"); '
+                    errors.append(f'{where}: {field} says "{word}", more than a practice only partly in place '
+                                  'carries. Say plainly what is in place and what is not ("has begun", "in part"); '
                                   'do not soften it with "appears" or "may".')
         for span in _spans(value):
             if not any(_norm(span) in q for q in scope['quotes']):
@@ -539,7 +544,7 @@ def _check(where, entry, scope, errors):
                 errors.append(f'{where}: {field} quotes "{span}", which stops mid-phrase; quote a whole phrase or '
                               'say it in your own words.')
         if field in CLAIM_FIELDS and not scope['full'] and OVERCLAIM.search(value):
-            errors.append(f'{where}: {field} says fully, completely or entirely, but not everything is evidenced.')
+            errors.append(f'{where}: {field} says fully, completely or entirely, but not everything is in place.')
         errors += vocabulary_problems(f'{where}: {field}', value, allowed=' '.join(scope['quotes']))
     if not entry['text']:
         errors.append(f'{where}: text is empty.')
@@ -816,7 +821,7 @@ def _check_card(raw, area, given, scope):
     # strengths (presentation.card_view) rather than falling back whole.
     credited = any(r['result'] == EVIDENCED and r['quotations'] for r in given.values())
     if credited and not strengths:
-        problems.append('area: give two or three strengths; a practice in this area is evidenced.')
+        problems.append('area: give two or three strengths; a practice in this area is in place.')
     gaps = []
     for n, item in enumerate((raw.get('gaps') or [])[:MAX_CARD_ITEMS + 1], 1):
         text = clean((item or {}).get('text'))
@@ -825,7 +830,7 @@ def _check_card(raw, area, given, scope):
             problems.append(f'area: at most {MAX_CARD_ITEMS} gaps.')
             break
         if not text or not ids or any(c not in given or given[c]['result'] == EVIDENCED for c in ids):
-            problems.append(f'area: gap {n} must name the practices not evidenced that it is about.')
+            problems.append(f'area: gap {n} must name the practices not in place that it is about.')
             continue
         sub = []
         _check(f'area gap {n}', {'found': '', 'text': text, 'looked': '', 'next_step': ''}, scope, sub)
@@ -834,7 +839,7 @@ def _check_card(raw, area, given, scope):
         if not own:   # fail small: a gap that fails is left out
             gaps.append({'text': text, 'condition_ids': ids})
     if not gaps and any(r['result'] != EVIDENCED for r in given.values()):
-        problems.append('area: give two or three gaps; not everything in this area is evidenced.')
+        problems.append('area: give two or three gaps; not everything in this area is in place.')
     return {'verdict': verdict, 'headline': headline, 'strengths': strengths, 'gaps': gaps}, problems
 
 
@@ -858,18 +863,18 @@ def fallback_requirement(requirement, indicator):
         # than a raw quotation; the report cites the document and page beside it.
         found = requirement['standard'].rstrip('.') + '.'
     elif quotes and result in (EVIDENCED, PARTLY):
-        found = f"Evidenced in part in the {quotes[0]['document']}." if result == PARTLY else \
-            f"Evidenced in the {quotes[0]['document']}."
-    shown = [p['asks'] for p in requirement['parts'] if p['result'] == 'evidenced']
+        found = f"Partly in place, in the {quotes[0]['document']}." if result == PARTLY else \
+            f"In place, in the {quotes[0]['document']}."
+    shown = [p['asks'] for p in requirement['parts'] if p['result'] == PART_SHOWN]
     if result == EVIDENCED:
-        text = 'This is evidenced in the documents reviewed.'
+        text = 'This is in place, in the documents reviewed.'
     elif result == PARTLY:
-        text = ('This is partly evidenced' + (f': {_lower_first(_list(shown))} is evidenced' if shown else '') + '.')
+        text = ('This is partly in place' + (f': {_lower_first(_list(shown))} is shown' if shown else '') + '.')
     elif result == NOT_JUDGED:
         return {'found': '', 'text': 'This could not be checked this time; it will be checked again.', 'looked': '',
                 'next_step': '', 'quote_ids': [], 'fallback': True}
     else:
-        text = 'This is not evidenced in the documents reviewed.'
+        text = 'The documents reviewed do not show this.'
     if 'contradicts' in requirement.get('changed_after_follow_up', ''):
         text += ' A document submitted after the first assessment shows otherwise for part of it.'
     full = result == EVIDENCED
@@ -889,11 +894,11 @@ def fallback_summary(requirements, name):
     rest = len(results) - full - part
     pieces = []
     if full:
-        pieces.append(f"{full} {'is' if full == 1 else 'are'} evidenced in full")
+        pieces.append(f"{full} {'is' if full == 1 else 'are'} in place")
     if part:
-        pieces.append(f"{part} {'is' if part == 1 else 'are'} partly evidenced")
+        pieces.append(f"{part} {'is' if part == 1 else 'are'} partly in place")
     if rest:
-        pieces.append(f"{rest} {'is' if rest == 1 else 'are'} not evidenced")
+        pieces.append(f"{rest} {'is' if rest == 1 else 'are'} not found")
     return {'found': '', 'text': f"Of the {len(results)} practices under {name}, {_list(pieces)}.",
             'looked': '',
             'next_step': 'The recommendations under each practice show what would add most.' if rest or part else '',
@@ -936,7 +941,7 @@ def evidence_strengths(payload, limit=MAX_CARD_ITEMS):
     out = []
     for r in (full + part)[:limit]:
         text = (r.get('standard') or r['label']).rstrip('.') + '.' if r['result'] == EVIDENCED \
-            else f"Partial evidence of {_in_sentence(r['label'])}."
+            else f"In part: {_lower_first((r.get('standard') or r['label']).rstrip('.'))}."
         out.append({'text': text, 'condition_id': r['condition_id'], 'quote_id': r['quotations'][0]['id'],
                     'source': r['quotations'][0]['document'], 'from_evidence': True})
     return out
@@ -948,11 +953,17 @@ def evidence_gaps(payload, limit=MAX_CARD_ITEMS):
     rows = [r for i in payload['indicators'] for r in i['requirements']]
     none = sorted((r for r in rows if r['result'] == NOT_EVIDENCED), key=_order)
     part = sorted((r for r in rows if r['result'] == PARTLY), key=_order)
-    out = [{'text': f"The documents reviewed do not evidence {_in_sentence(r['label'])}.",
+    # Each from the practice's standard sentence, never its label inside a sentence (3 Dec 2026).
+    out = [{'text': f"The documents do not show that {_that(r)}.",
             'condition_ids': [r['condition_id']], 'from_evidence': True} for r in none]
-    out += [{'text': f"The documents reviewed evidence {_in_sentence(r['label'])} only in part.",
+    out += [{'text': f"The documents show only in part that {_that(r)}.",
              'condition_ids': [r['condition_id']], 'from_evidence': True} for r in part]
     return out[:limit]
+
+
+def _that(requirement):
+    """A practice's standard as a clause after "that": "a person or office is responsible for ..."."""
+    return _lower_first((requirement.get('standard') or requirement['label']).rstrip('.'))
 
 
 def evidence_card(payload):
@@ -964,7 +975,7 @@ def evidence_card(payload):
     without = [_in_sentence(n) for n, has, _ in dims if not has]
     partial = any(p for _, _, p in dims)
     if not with_:
-        headline = f"The {word}'s documents do not yet evidence the practices in this pillar."
+        headline = f"The {word}'s documents do not yet show the practices in this pillar."
     elif not without:
         headline = (f"The {word} has evidence in all {_count(len(dims))} dimensions of this pillar"
                     + (', much of it partial.' if partial else '.'))
@@ -980,9 +991,9 @@ def evidence_card(payload):
     pick = lambda result: [_in_sentence(r['label']) for r in sorted((r for r in rows if r['result'] == result),
                                                                      key=_order)][:2]
     full, part, none = pick(EVIDENCED), pick(PARTLY), pick(NOT_EVIDENCED)
-    first = (f"Evidenced practices include {_list(full)}." if full else
-             f"There is partial evidence of {_list(part)}." if part else '')
-    second = f"The documents reviewed do not evidence {' or '.join(none)}." if none else ''
+    first = (f"Practices in place include {_list(full)}." if full else
+             f"Some practices are partly in place: {_list(part)}." if part else '')
+    second = f"The documents reviewed do not show {' or '.join(none)}." if none else ''
     verdict = ' '.join(x for x in (first, second) if x)
     if len(verdict) > MAX_VERDICT_CHARS:
         verdict = first if first and len(first) <= MAX_VERDICT_CHARS else second

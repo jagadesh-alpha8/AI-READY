@@ -7,7 +7,7 @@
 import { Link } from 'react-router-dom';
 import { pathOf } from '../navigation';
 import type { ScreenCard, ScreenStep, ScreenView } from '../types/capability';
-import { label } from '../utils/glossary';
+import { label, status } from '../utils/glossary';
 
 export const round = (n: number | null | undefined) => Math.round(n ?? 0);
 const clamp = (n: number) => Math.max(0, Math.min(100, n));
@@ -49,7 +49,7 @@ export function PracticeStrip({ a }: { a: ScreenCard }) {
         {Array.from({ length: partly }, (_, i) => <i key={`p${i}`} className="p" />)}
         {Array.from({ length: none }, (_, i) => <i key={`n${i}`} />)}
       </span>
-      <span>Of {total} practices: {a.in_place} evidenced, {partly} partly evidenced, {none} not evidenced</span>
+      <span>Of {total} practices: {a.in_place} {status('shown').toLowerCase()}, {partly} {status('partly').toLowerCase()}, {none} {status('missing').toLowerCase()}</span>
     </div>
   );
 }
@@ -168,7 +168,7 @@ export function PathV6({ v, full = false }: { v: ScreenView; full?: boolean }) {
         {e.priorities.map((p, i) => (
           <div key={i} className="prow">
             <b className="n">{i + 1}</b>
-            <div className="p"><p>{p.text}</p><small>Pillar {p.number || ''} · {p.area}</small></div>
+            <div className="p">{p.title ? <><p>{p.title}</p><p className="gap">{p.text}</p></> : <p>{p.text}</p>}<small>Pillar {p.number || ''} · {p.area}</small></div>
             <div className="s">{p.step && <>
               <div className="v6-kicker g">First step</div>
               <p><strong>{stop(cap(p.step.title))}</strong></p>
@@ -217,7 +217,7 @@ export function PillarBodyV6({ a }: { a: ScreenCard }) {
           {c.strengths.length ? <ul>{c.strengths.map((x, i) => <li key={i}>{x.text}{x.source && <cite> {x.source}</cite>}</li>)}</ul>
             : <p className="muted">Nothing yet in the documents submitted.</p>}</div>
         <div><div className="v6-kicker">{label('gaps')}</div>
-          {c.gaps.length ? <ul>{c.gaps.map((g, i) => <li key={i}>{g}</li>)}</ul> : <p className="muted">Every practice in this pillar is evidenced.</p>}</div>
+          {c.gaps.length ? <ul>{c.gaps.map((g, i) => <li key={i}>{g}</li>)}</ul> : <p className="muted">Every practice in this pillar is in place.</p>}</div>
       </div>
       {a.step && <div className="v6-rec"><div className="v6-kicker g">{label('recommended_step')}</div><StepRows s={a.step} /></div>}
     </div>

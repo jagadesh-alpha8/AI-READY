@@ -126,18 +126,18 @@ class ProductFlowTests(APITestCase):
         word = payload['institution_word']
         for indicator in payload['indicators']:
             indicators.append({'code': indicator['code'], 'found': 'A start has been made here.',
-                               'text': 'Some practices are evidenced; the rest have recommendations.', 'looked': '',
+                               'text': 'Some practices are in place; the rest have recommendations.', 'looked': '',
                                'next_step': 'See the recommendation under each practice.'})
             for r in indicator['requirements']:
-                credited = r['result'] in ('evidenced', 'partly evidenced') and r['quotations']
-                full = r['result'] == 'evidenced'
+                credited = r['result'] in ('in place', 'partly in place') and r['quotations']
+                full = r['result'] == 'in place'
                 gap = not full and not r['result'].startswith('not judged')
                 requirements.append({
                     'condition_id': r['condition_id'], 'quote_ids': [r['quotations'][0]['id']] if credited else [],
                     'found': (f'The {word} has this on record: "{r["quotations"][0]["text"][:40].strip()}".'
                               if credited else ''),
-                    'text': 'This is evidenced.' if full else 'This is partly evidenced.' if credited else
-                    'This is not evidenced in the documents reviewed.',
+                    'text': 'This is in place.' if full else 'This is partly in place.' if credited else
+                    'The documents reviewed do not show this.',
                     'looked': 'The documents listed for this pillar were reviewed.' if gap else '',
                     'next_step': 'Add a record that shows what is missing.' if gap else ''})
         return {'area': {'found': 'The foundations are in place.', 'text': 'A solid start has been made.',
@@ -163,7 +163,7 @@ class ProductFlowTests(APITestCase):
         """A step that passes the writer's checks: a start, with a generic owner (test_next_steps has the careful one)."""
         return {'kind': 'start', 'builds_on': '',
                 'action': f"Establish a first version of this in the {payload['topic'].lower()} work.",
-                'have': [], 'related': [], 'not_found': 'Not evidenced in the documents reviewed: the rest of this.',
+                'have': [], 'related': [], 'not_found': 'The documents do not show the rest of this.',
                 'first_step': 'Ask the people involved to write down how it works today.',
                 'owner': {'name': 'the office responsible for quality assurance', 'kind': 'suggested_role',
                           'passage_id': ''}}

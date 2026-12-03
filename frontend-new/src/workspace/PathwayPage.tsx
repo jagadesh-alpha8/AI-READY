@@ -46,12 +46,12 @@ function Body({ sprint }: { sprint: Sprint }) {
               {durations.map((d) => (
                 <div className="check-item" key={d.pace} style={{ justifyContent: 'space-between' }}>
                   <span><strong>{d.label}</strong><p>{d.scope}</p></span>
-                  <span className="muted">If completed: {d.projection.every_practice ? `every practice evidenced, ${d.projection.tier}` : d.projection.tier}</span>
+                  <span className="muted">If completed: {d.projection.every_practice ? `every practice in place, ${d.projection.tier}` : d.projection.tier}</span>
                 </div>
               ))}
             </div>
           )}
-          <p className="muted" style={{ fontSize: 13, marginTop: 14 }}>Every pillar, every practice not yet evidenced. A longer time scale takes in more of the work.</p>
+          <p className="muted" style={{ fontSize: 13, marginTop: 14 }}>Every pillar, every practice not yet in place. A longer time scale takes in more of the work.</p>
           <span style={{ display: 'flex', gap: 16, marginTop: 12, flexWrap: 'wrap' }}>
             <Link className="text-btn" to={pathOf('plan')}>See the plan <Icon name="chevron" size={14} /></Link>
             <Link className="text-btn" to={pathOf('goals')}>Assign and track the work <Icon name="chevron" size={14} /></Link>

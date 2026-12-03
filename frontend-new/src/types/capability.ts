@@ -343,7 +343,8 @@ export interface ScreenExecutive {
   governing: string; findings: string[]; next_tier: string | null; next_from: number | null; basics_whole: number;
   /** Each finding with the pillars it rests on ("Pillars 1, 2 and 6"); since 1 Dec 2026. */
   finding_refs?: { text: string; pillars: string }[];
-  priorities: { text: string; pillars: string[]; area: string; area_code: string; step: ScreenStep | null; number?: number }[];
+  /** title: since executive-2 (3 Dec 2026), a plain name for the gap; text: what is missing, in a sentence. */
+  priorities: { title?: string; text: string; pillars: string[]; area: string; area_code: string; step: ScreenStep | null; number?: number }[];
 }
 
 export interface NextSteps {

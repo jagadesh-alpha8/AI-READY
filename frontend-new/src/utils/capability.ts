@@ -102,7 +102,7 @@ export function indicatorScoreLabel(r: Partial<Pick<Result, 'documented'>>, code
   return d ? `${d.score} / 100` : `${lower}–${upper} / 100`;
 }
 
-export const PART_LABEL: Record<string, string> = { full: 'Evidenced', related: 'Related evidence only', not_found: 'Not found' };
+export const PART_LABEL: Record<string, string> = { full: 'Shown in full', related: 'Related evidence only', not_found: 'Not found' };
 export const partLabel = (s: string) => PART_LABEL[s] || s.replace(/_/g, ' ');
 export const partTone = (s: string) => (s === 'full' ? 'good' : s === 'related' ? 'warn' : 'bad');
 

@@ -1,5 +1,6 @@
 import type { DimensionStanding, PlanStatus, PlanStep, PracticeStatus, ReadinessGoal, ReadinessTask } from '../types/api';
 import type { Tone } from './format';
+import { status } from './glossary.ts';
 
 /** The words the Goals and tasks screen uses; kept here so the screen and its tests agree. */
 
@@ -12,9 +13,9 @@ export const PLAN_STATUSES: { value: PlanStatus; label: string }[] = [
 
 /** A practice's standing in the newest published result. */
 export const PRACTICE_WORDS: Record<PracticeStatus, string> = {
-  shown: 'Evidenced',
-  partly: 'Partly evidenced',
-  not_shown: 'Not evidenced',
+  shown: status('shown'),
+  partly: status('partly'),
+  not_shown: status('missing'),
   unknown: 'No published result',
 };
 
@@ -24,10 +25,10 @@ export const practiceTone = (status: PracticeStatus): Tone =>
 /** "Stage 1 result" or "final result", as the rest of the site names the two stages. */
 export const stageName = (stage: string | null | undefined) => (stage === 'final' ? 'final result' : 'Stage 1 result');
 
-/** "2 of 5 practices evidenced". */
+/** "2 of 5 practices in place". */
 export function practicesLine(goal: Pick<ReadinessGoal, 'practices' | 'practices_shown'>): string {
   const n = goal.practices.length;
-  return `${goal.practices_shown} of ${n} practice${n === 1 ? '' : 's'} evidenced`;
+  return `${goal.practices_shown} of ${n} practice${n === 1 ? '' : 's'} in place`;
 }
 
 /** A pillar's line on Goals and tasks (3 Dec 2026): its tasks done out of the plan's tasks for it, and how many of
@@ -80,7 +81,7 @@ export function stepParts(step: PlanStep): { step: string; submit: string } {
 /** "Foundations reached; next: putting them into practice", "Not yet at foundations", "All three stages evidenced". */
 export function standingLine(d: Pick<DimensionStanding, 'reached' | 'reached_name' | 'next' | 'next_name'>): string {
   if (!d.reached) return `Not yet at ${d.next_name.toLowerCase()}`;
-  if (!d.next) return 'All three stages evidenced';
+  if (!d.next) return 'All three levels in place';
   return `${d.reached_name} reached; next: ${d.next_name.toLowerCase()}`;
 }
 

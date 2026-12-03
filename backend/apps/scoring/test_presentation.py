@@ -97,11 +97,13 @@ class ReadingFixesTests(SimpleTestCase):
         by = {c['id']: c for i in release()['indicators'] for c in i['conditions']}
         # The line itself names its object (done-when-3): printed alone it is the register's line, not another sentence.
         alone = step_view({'requirements': [{'id': 'AIQIF-C1.2.F2', 'done_when': done_when(by['AIQIF-C1.2.F2'])}]})
-        self.assertEqual(alone['done_when_text'], 'a defined route exists for escalating digital or AI decisions.')
+        # Since 3 Dec 2026 the line is the practice's standard sentence (one wording per practice).
+        self.assertEqual(alone['done_when_text'], 'there is a set route for referring digital or AI decisions upwards: '
+                                                  'who refers them to whom, and which body decides.')
         step = step_view({'requirements': [{'id': i, 'done_when': done_when(by[i])}
                                            for i in ('AIQIF-C4.2.F2', 'AIQIF-C4.2.F1')]})
-        self.assertLess(step['done_when_text'].index('directed at a named academic role'),
-                        step['done_when_text'].index('includes a practice task'))
+        self.assertLess(step['done_when_text'].index('aimed at a named academic role'),
+                        step['done_when_text'].index('a practice task builds'))
 
 
 class StepFieldTests(SimpleTestCase):
@@ -208,10 +210,10 @@ class DetailedReportTextTests(SimpleTestCase):
                 {'label_short': 'Usage records', 'status': 'partly'},
                 {'label_short': 'Fixing access problems', 'status': 'partly'},
                 {'label_short': 'Recovery test', 'status': 'missing'}]
-        self.assertEqual(topic_line(rows), 'Computing access is evidenced; usage records and fixing access problems '
-                                           'are partly evidenced; recovery test is not evidenced.')
+        self.assertEqual(topic_line(rows), 'Computing access is in place; usage records and fixing access problems '
+                                           'are partly in place; recovery test is not found.')
         self.assertEqual(topic_line([{'label_short': 'A', 'status': 'missing'}]),
-                         'None of these practices is evidenced in the documents reviewed.')
+                         'None of these practices is found in the documents reviewed.')
 
 
 class TopicDefinitionTests(SimpleTestCase):

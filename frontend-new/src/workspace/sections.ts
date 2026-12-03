@@ -47,7 +47,7 @@ export const SECTIONS: Section[] = [
         text: 'Paste your own AI plan: what in it would count, what would not yet, and what we would change. A limited number of checks per assessment.' },
       { page: 'pathway', label: 'Your pathway', hidden: true },
       { page: 'goals', label: 'Goals and tasks', title: 'Goals and tasks',
-        text: 'Your transformation plan as work you can assign and track, one goal for each pillar. A practice counts as evidenced once a published result finds its record.' }] },
+        text: 'Your transformation plan as work you can assign and track, one goal for each pillar. A practice counts as in place once a published result finds its record.' }] },
   { key: 'benchmarks', icon: 'target', label: 'Benchmarks', eyebrow: 'InGage staff', title: 'Benchmarks', staff: true,
     text: 'How the institution compares, the mapping to regulators, and the benchmark library.',
     tabs: [{ page: 'benchmark', label: 'Benchmark comparison' }, { page: 'compliance', label: 'Compliance' },

@@ -25,7 +25,7 @@ class ExecutiveSummaryTests(SimpleTestCase):
         self.assertEqual(len(self.given['pillars']), 9)
         c1 = next(p for p in self.given['pillars'] if p['code'] == 'AIQIF-C1')
         self.assertTrue(c1['headline'].startswith('The university'))
-        rows = self.given['foundations_not_evidenced']
+        rows = self.given['foundations_not_in_place']
         self.assertTrue(rows and all(p['condition_id'].rsplit('.', 1)[-1].startswith('F') for r in rows
                                      for p in r['practices']))
         self.assertEqual(self.given['steps'][0]['pillar'], 'AIQIF-C1')
@@ -45,8 +45,11 @@ class ExecutiveSummaryTests(SimpleTestCase):
         self.assertEqual(executive.check(self.given, good)[1], [])
         first = good['key_findings'][0]
         prio = good['priorities'][0]
-        other = next(p['condition_id'] for r in self.given['foundations_not_evidenced'] for p in r['practices']
+        other = next(p['condition_id'] for r in self.given['foundations_not_in_place'] for p in r['practices']
                      if p['condition_id'] != prio['condition_ids'][0])
+        labels = [p['label'] for r in self.given['foundations_not_in_place'] for p in r['practices']
+                  if len(p['label'].split()) >= 2][:2]
+        names = [p['name'] for p in self.given['pillars']][:2]
         cases = {
             'must begin': {'governing_sentence': 'Rated Getting there, at 26 out of 100.'},
             'name the rating tier': {'governing_sentence': 'The university scores 26 out of 100 overall.'},
@@ -63,6 +66,11 @@ class ExecutiveSummaryTests(SimpleTestCase):
                                                               pillar_codes=['AIQIF-C2'])]},
             'step_id must be': {'priorities': [dict(prio, step_id='AIQIF-C9.1:AIQIF-C9.1.F1')]},
             'give 3': {'key_findings': [first]},
+            # 3 Dec 2026: a priority is a plain title and a sentence, never pasted labels; findings list pillars apart.
+            'title: a plain noun phrase': {'priorities': [dict(prio, title='')]},
+            'pastes practice labels': {'priorities': [dict(prio, text=f"Address {labels[0]} and {labels[1]}.")]},
+            'lists pillars by name': {'key_findings': [dict(first, text=first['text'] + f' {names[0]} and {names[1]}.')] * 3},
+            'evidenced': {'priorities': [dict(prio, text=prio['text'] + ' It is not evidenced.')]},
         }
         for words, change in cases.items():
             with self.subTest(words):
