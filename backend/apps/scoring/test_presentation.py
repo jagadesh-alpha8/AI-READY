@@ -96,14 +96,19 @@ class ReadingFixesTests(SimpleTestCase):
         from .capability.presentation import step_view
         by = {c['id']: c for i in release()['indicators'] for c in i['conditions']}
         # The line itself names its object (done-when-3): printed alone it is the register's line, not another sentence.
-        alone = step_view({'requirements': [{'id': 'AIQIF-C1.2.F2', 'done_when': done_when(by['AIQIF-C1.2.F2'])}]})
+        alone = step_view({'generated': True,
+                           'requirements': [{'id': 'AIQIF-C1.2.F2', 'done_when': done_when(by['AIQIF-C1.2.F2'])}]})
         # Since 3 Dec 2026 the line is the practice's standard sentence (one wording per practice).
         self.assertEqual(alone['done_when_text'], 'there is a set route for referring digital or AI decisions upwards: '
                                                   'who refers them to whom, and which body decides.')
-        step = step_view({'requirements': [{'id': i, 'done_when': done_when(by[i])}
-                                           for i in ('AIQIF-C4.2.F2', 'AIQIF-C4.2.F1')]})
+        step = step_view({'generated': True, 'requirements': [{'id': i, 'done_when': done_when(by[i])}
+                                                              for i in ('AIQIF-C4.2.F2', 'AIQIF-C4.2.F1')]})
         self.assertLess(step['done_when_text'].index('aimed at a named academic role'),
                         step['done_when_text'].index('a practice task builds'))
+        # A plain step's title is already its standard: the screens get no "Done when" rows to repeat it.
+        plain = step_view({'requirements': [{'id': 'AIQIF-C1.2.F2', 'done_when': done_when(by['AIQIF-C1.2.F2'])}]})
+        self.assertEqual(plain['done_when'], [])
+        self.assertTrue(plain['title'].startswith('Make sure'))
 
 
 class StepFieldTests(SimpleTestCase):

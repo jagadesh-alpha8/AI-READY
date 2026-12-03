@@ -30,7 +30,7 @@ const REPORTS = [
 const OUTPUTS = [
   { title: 'Executive readiness report', text: 'Leadership view of standing, gaps and the action plan.', meta: 'PDF · DOCX', live: true },
   { title: 'Detailed audit report', text: 'Pillar scorecards, missing data appendix, recommendations, 90-day plan and 12-month roadmap.', meta: 'Same generated report', live: true },
-  { title: 'Machine-readable export', text: 'The full report data, CRI source and evidence metrics as JSON.', meta: 'JSON', live: true },
+  { title: 'Machine-readable export', text: 'The full report data, score source and evidence metrics as JSON.', meta: 'JSON', live: true },
   { title: 'Evidence register', text: 'Traceable catalogue of submitted, extracted, verified and missing evidence.', meta: 'CSV · from facts and gaps', live: true },
   { title: 'Transformation roadmap', text: 'Selected pace, stage goals, tasks, owners and timelines.', meta: 'Not yet a backend export', live: false },
   { title: 'Board presentation', text: 'Decision-ready story for governing council meetings.', meta: 'Not yet a backend export', live: false },
@@ -59,7 +59,7 @@ function ReportsBody({ sprint }: { sprint: Sprint }) {
     setMsg(null);
     try {
       await generateReport(sprint.id);
-      setMsg({ tone: 'info', text: 'Report generation started. A fresh CRI is calculated first; this list updates when it is ready.' });
+      setMsg({ tone: 'info', text: 'Report generation started. A fresh score is calculated first; this list updates when it is ready.' });
       await reports.refetch();
     } catch (e) { setMsg({ tone: 'error', text: errorMessage(e) }); } finally { setBusy(false); }
   };
@@ -155,7 +155,7 @@ function ReportsBody({ sprint }: { sprint: Sprint }) {
       <h2 className="section-title">Audit report versions</h2>
       {reports.loading && !reports.data ? <Loading /> : reports.error ? <ErrorState error={reports.error} onRetry={() => void reports.refetch()} /> :
         !reports.data?.length ? <Empty title="No reports yet">Generate the first report once the assessment has run.</Empty> : (
-          <Table columns={['Version', 'Status', 'CRI', 'Confidence', 'Generated', 'Download']}>
+          <Table columns={['Version', 'Status', 'Score', 'Confidence', 'Generated', 'Download']}>
             {reports.data.map((r) => (
               <tr key={r.id}>
                 <td>v{r.version}</td>

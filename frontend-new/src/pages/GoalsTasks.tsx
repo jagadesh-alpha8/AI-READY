@@ -172,8 +172,9 @@ function GoalsBody({ sprint }: { sprint: Sprint }) {
                                   { label: 'Suggested size', text: asLine(t.scope) },
                                   { label: 'Builds on', text: asLine(t.builds_on) },
                                   { label: 'Comes after', text: t.after?.length ? asLine(afterLine(t.after).replace(/^After: /, '')) : '' },
+                                  // A plain task's title is already its practice's standard ("done when" line).
                                   ...(t.completes.length > 0
-                                    ? t.completes.map((c) => ({ label: 'Done when', text: asLine(c.done_when) }))
+                                    ? t.completes.map((c) => ({ label: 'Done when', text: t.written ? asLine(c.done_when) : '' }))
                                     : [{ label: 'Done when', text: t.evidence_due ? asLine(t.evidence_due) : '' }]),
                                 ]} />
                                 {t.steps.length > 0 && <SuggestedSteps steps={t.steps} spending={t.spending} />}
