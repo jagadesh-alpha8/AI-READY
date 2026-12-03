@@ -151,14 +151,32 @@ def card_schema():
 
 
 def schema(condition_ids, indicator_codes):
-    return {'type': 'object', 'additionalProperties': False, 'required': ['area', 'indicators', 'requirements'],
-            'properties': {
-                'area': _entry(),
-                'indicators': {'type': 'array', 'items': _entry(
-                    {'code': {'type': 'string', 'enum': list(indicator_codes)}, 'verdict': {'type': 'string'}})},
-                'requirements': {'type': 'array', 'items': _entry(
-                    {'condition_id': {'type': 'string', 'enum': list(condition_ids)},
-                     'quote_ids': {'type': 'array', 'items': {'type': 'string'}}})}}}
+    """The rows' answer. A list with nothing left to write is left out of the schema, never sent as an empty enum:
+    the API refuses a request whose schema allows no value (3 Dec 2026, run 4: the repair for a dimension whose
+    practices had all passed, and only its summary was missing, was rejected with 400 Bad Request, and the job
+    failed)."""
+    properties = {'area': _entry()}
+    if indicator_codes:
+        properties['indicators'] = {'type': 'array', 'items': _entry(
+            {'code': {'type': 'string', 'enum': list(indicator_codes)}, 'verdict': {'type': 'string'}})}
+    if condition_ids:
+        properties['requirements'] = {'type': 'array', 'items': _entry(
+            {'condition_id': {'type': 'string', 'enum': list(condition_ids)},
+             'quote_ids': {'type': 'array', 'items': {'type': 'string'}}})}
+    return {'type': 'object', 'additionalProperties': False, 'required': sorted(properties), 'properties': properties}
+
+
+def _still_to_write(indicator, passed):
+    """One dimension as a retry or repair sends it: the practices still to write under requirements, and the ones
+    already accepted under accepted_practices, as context only. The dimension's summary is checked against the
+    quotations of all its practices, so a summary asked for again must see them (3 Dec 2026: with the accepted ones
+    left out, a summary-only repair was asked to summarise a dimension with no practices in front of it)."""
+    left = [r for r in indicator['requirements'] if r['condition_id'] not in passed['requirements']]
+    accepted = [r for r in indicator['requirements'] if r['condition_id'] in passed['requirements']]
+    out = {**indicator, 'requirements': left, 'already_accepted': len(accepted)}
+    if accepted and indicator['code'] not in passed['indicators']:
+        out['accepted_practices'] = accepted
+    return out, left
 
 
 # ------------------------------------------------------------------ input
@@ -1078,10 +1096,14 @@ def _repair_by_dimension(payload, passed, errors, model, word, take_call, skip_e
                 return passed, errors, calls
             mine = [e for e in errors if e.split(':')[0].split(' ')[0] in
                     {code} | {r['condition_id'] for r in left} or e.startswith('area')]
-            piece = {**payload, 'indicators': [{**indicator, 'requirements': left,
-                                                'already_accepted': len(indicator['requirements']) - len(left)}]}
-            content = {**piece, 'instruction': 'Write the area entry and this one dimension and its practices, one '
-                                               'entry each, fixing every problem listed. Do not leave any out.'}
+            shown, _ = _still_to_write(indicator, passed)
+            piece = {**payload, 'indicators': [shown]}
+            content = {**piece, 'instruction': (
+                'Write the area entry, this one dimension, and each practice under requirements, one entry each, '
+                'fixing every problem listed. Do not leave any out.' if left else
+                'Write the area entry and this one dimension\'s summary, fixing every problem listed.') + (
+                ' The practices under accepted_practices are accepted already: write no entries for them, but base '
+                'the dimension\'s summary on them.' if 'accepted_practices' in shown else '')}
             if mine:
                 content['your_previous_answer_had_these_problems'] = mine[:40]
             calls += 1
@@ -1146,14 +1168,15 @@ def _explain_area(area, target, model, take_call, skip_error=None, verifier=None
         best = best or {'area': None, 'indicators': {}, 'requirements': {}}
         rest = []
         for indicator in payload['indicators']:
-            left = [r for r in indicator['requirements'] if r['condition_id'] not in best['requirements']]
+            shown, left = _still_to_write(indicator, best)
             if left or indicator['code'] not in best['indicators']:
-                rest.append({**indicator, 'requirements': left,
-                             'already_accepted': len(indicator['requirements']) - len(left)})
+                rest.append(shown)
         return json.dumps({**payload, 'indicators': rest, 'your_previous_answer_had_these_problems': problems[:40],
-                           'instruction': 'Some entries were accepted already. Write the area entry and every '
-                                          'dimension and practice given here, one entry each, fixing every problem. '
-                                          'Do not leave any out.'}, ensure_ascii=False)
+                           'instruction': 'Some entries were accepted already. Write the area entry, every dimension '
+                                          'given here, and every practice under requirements, one entry each, fixing '
+                                          'every problem. Do not leave any out. Practices under accepted_practices '
+                                          'are accepted already: write no entries for them, but base their '
+                                          'dimension\'s summary on them.'}, ensure_ascii=False)
 
     passed, errors, calls = _ask(model, rows_prompt(word), json.dumps(payload, ensure_ascii=False),
                                  schema(ids, codes), 'score_explanations', take_call, skip_error, check_rows,
