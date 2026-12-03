@@ -190,7 +190,10 @@ class CapabilityReportTests(APITestCase):
         self.assertEqual((pdf.status_code, pdf.content[:4]), (200, b'%PDF'))
         self.assertEqual(self.client.get(url, {'audience': 'board'}).status_code, 400)
         # A run the new reports can't shape still gets a report: the older one, not an error.
-        with patch('apps.scoring.capability.presentation.build', side_effect=KeyError('x')), self.assertLogs('apps.scoring.capability.report_views', level='ERROR'):
+        # (Made afresh: the page above is kept since 3 Dec 2026.)
+        with patch('apps.scoring.capability.presentation.build', side_effect=KeyError('x')), \
+                patch('apps.scoring.capability.report_views.cache_get', return_value=None), \
+                self.assertLogs('apps.scoring.capability.report_views', level='ERROR'):
             fallback = self.client.get(url, {'audience': 'summary'})
         self.assertEqual(fallback.status_code, 200)
         self.assertIn('leadership', fallback['Content-Disposition'])

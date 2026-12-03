@@ -235,6 +235,35 @@ class RunViewTests(APITestCase):
         row = next(r for r in self.client.get(self.url).data['results'] if r['id'] == str(execution.run_id))
         self.assertEqual(row['completed_indicators'], 1)
 
+    def test_reports_are_prepared_before_the_first_click(self):
+        from .capability import report_views
+        execution = self.completed()
+        url = f'{self.url}/{execution.run_id}/report'
+        ready = {'ready': True, 'reasons': [], 'warnings': []}
+        with patch('apps.scoring.capability.report_views.html_to_pdf', return_value=b'%PDF-1.7 test'), \
+                patch('apps.scoring.capability.publication.readiness', return_value=ready):
+            self.assertEqual(report_views.prepare(execution.run_id), 4)   # summary and detailed, page and PDF
+            self.assertEqual(report_views.prepare(execution.run_id), 0)   # all kept
+            for audience in ('summary', 'detailed'):
+                for file_format in ('html', 'pdf'):
+                    self.assertEqual(self.client.get(url, {'file': file_format, 'audience': audience})['X-Report-Cache'],
+                                     'hit', (audience, file_format))
+        # Not ready: nothing is made.
+        with patch('apps.scoring.capability.publication.readiness', return_value={**ready, 'ready': False}):
+            self.assertEqual(report_views.prepare(execution.run_id), 0)
+
+    def test_preparing_is_asked_for_at_most_once_in_a_while(self):
+        from django.test import override_settings
+        from .capability import report_views
+        with override_settings(CAPABILITY_PREPARE_REPORTS=True), \
+                patch('apps.scoring.tasks.prepare_reports.apply_async') as send, \
+                self.captureOnCommitCallbacks(execute=True):
+            self.assertTrue(report_views.schedule_prepare('11111111-1111-4111-8111-111111111111'))
+            self.assertFalse(report_views.schedule_prepare('11111111-1111-4111-8111-111111111111'))
+        self.assertEqual(send.call_count, 1)
+        with override_settings(CAPABILITY_PREPARE_REPORTS=False):
+            self.assertFalse(report_views.schedule_prepare('22222222-2222-4222-8222-222222222222'))
+
     def test_report_pdf_is_kept_per_version(self):
         execution = self.completed()
         url = f'{self.url}/{execution.run_id}/report'
@@ -253,8 +282,10 @@ class RunViewTests(APITestCase):
                                                      'indicators': {}, 'areas': {}})
             self.assertEqual(self.client.get(url, {'file': 'pdf', 'audience': 'summary'})['X-Report-Cache'], 'miss')
             self.assertEqual(render.call_count, 3)
-        # HTML and JSON are not kept.
-        self.assertNotIn('X-Report-Cache', self.client.get(url, {'file': 'html', 'audience': 'summary'}))
+        # The page a college opens is kept too (3 Dec 2026); JSON (staff-only, every packet) never is.
+        self.assertEqual(self.client.get(url, {'file': 'html', 'audience': 'summary'})['X-Report-Cache'], 'miss')
+        self.assertEqual(self.client.get(url, {'file': 'html', 'audience': 'summary'})['X-Report-Cache'], 'hit')
+        self.assertNotIn('X-Report-Cache', self.client.get(url, {'file': 'json', 'audience': 'summary'}))
         # The integrity check still runs on a kept PDF.
         with patch('apps.scoring.capability.report_views.validate_report_identity',
                    side_effect=ReportIntegrityError()):

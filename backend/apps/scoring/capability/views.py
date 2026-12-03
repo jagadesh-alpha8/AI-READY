@@ -333,4 +333,10 @@ class ReportReadinessView(RunView):
                                       run_id=run_id, sprint=sprint)
         from .publication import require_visible
         require_visible(request.user, execution)
-        return Response({'run_id': str(execution.run_id), **readiness(execution)})
+        state = readiness(execution)
+        if state['ready']:
+            # The Reports page and the Overview ask this before anyone clicks: have the reports made now, so the first
+            # click is served from the kept copy (3 Dec 2026).
+            from .report_views import schedule_prepare
+            schedule_prepare(execution.run_id)
+        return Response({'run_id': str(execution.run_id), **state})
