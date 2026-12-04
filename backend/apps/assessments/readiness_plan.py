@@ -30,7 +30,7 @@ How it is made
   wording while the plan page showed the 3 Dec one.
 
 How progress is measured
-- Work progress: goal and task statuses (Planned, Active, Blocked, Complete), set by the college or staff.
+- Work progress: goal and task statuses (Planned, Active, Deferred, Complete), set by the college or staff.
 - Evidence progress: a practice counts as evidenced only when the sprint's newest published result credits it in
   full. Completing tasks never changes the score; a new assessment that reads the records does.
 """

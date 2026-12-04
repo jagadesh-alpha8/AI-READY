@@ -349,7 +349,7 @@ class Initiative(models.Model):
     class Status(models.TextChoices):
         PLANNED = 'planned', 'Planned'
         ACTIVE = 'active', 'Active'
-        BLOCKED = 'blocked', 'Blocked'
+        BLOCKED = 'blocked', 'Deferred'   # the reader's word since 4 Dec 2026 (Siddharth); the stored key stays
         COMPLETE = 'complete', 'Complete'
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
