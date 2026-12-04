@@ -608,6 +608,40 @@ def level(score):
             'points_to_next': to_next}
 
 
+#: How close (in points, on the unrounded score) a Stage 1 result must be to a tier boundary for the rating to carry
+#: the boundary sentence (walkthrough decision Q1, 4 Dec 2026). The tier follows the printed score, while the held
+#: points and any lowering can still move a Stage 1 score, so a result this close may settle on either side.
+BOUNDARY_MARGIN = 2.0
+
+
+def near_boundary(score, final):
+    """{'lower': tier name, 'upper': tier name, 'boundary': n} when a Stage 1 score is within BOUNDARY_MARGIN of a
+    tier boundary, else None. The site and the reports print it beside the rating as "On the line between {lower} and
+    {upper}. The final result, after the follow-up questions, settles it." (how-the-score-works note, section 4)."""
+    if final:
+        return None
+    rows = levels_table()
+    value = float(score or 0)
+    for below, above in zip(rows, rows[1:]):
+        if abs(value - above['from']) < BOUNDARY_MARGIN:
+            return {'lower': below['name'], 'upper': above['name'], 'boundary': above['from']}
+    return None
+
+
+def follow_up_effect(held_whole):
+    """The one sentence on what follow-up answers can do to a Stage 1 score (Global-3, walkthrough audit 4 Dec): the
+    held points rounded as every score is printed ("about 5", never 4.78), and what else answers can do. Served to
+    the site, the questionnaire notice and the reports so they cannot drift (how-the-score-works note, section 1)."""
+    tail = ('The score goes down only where a document you send shows less than was credited. '
+            '"Not yet in place" never lowers it.')
+    if held_whole > 0:
+        held = 'About 1 point is' if held_whole == 1 else f'About {held_whole} points are'
+        them = 'it' if held_whole == 1 else 'them'
+        return (f'{held} held at Stage 1 for your follow-up answers to confirm. Answers with a document can earn {them} '
+                f'back, and a document for something we did not find can add more. {tail}')
+    return f'Answers with a document can add to the score. {tail}'
+
+
 def levels_table():
     rows = tiers()
     out = []
@@ -895,6 +929,8 @@ def build(payload, sentences=None):
             'final': final, 'stage_label': 'Final result' if final else 'Stage 1 result: from your documents',
             'score': score, 'score_whole': whole(score), 'level': overall, 'levels': levels_table(),
             'held_points': held_points, 'held_whole': whole(held_points),
+            'follow_up_effect': None if final else follow_up_effect(whole(held_points)),
+            'near_boundary': near_boundary(score, final),
             'held_share_text': ('a quarter' if abs(float(reserve.get('share') or 0) - 0.25) < 1e-9
                                 else f"{float(reserve.get('share') or 0) * 100:g}%"),
             'shown_score': min(100.0, score + held_points),
@@ -969,6 +1005,7 @@ def for_screens(view):
         'stage1': view['stage1'], 'level': view['level'], 'levels': view['levels'], 'level_index': view['level_index'],
         'score': view['score'], 'confirmed_whole': view['confirmed_whole'], 'shown_whole': view['shown_whole'],
         'held_whole': view['held_whole'], 'held_points': view['held_points'],
+        'follow_up_effect': view.get('follow_up_effect'), 'near_boundary': view.get('near_boundary'),
         'to_next_if_confirmed': view['to_next_if_confirmed'], 'summary_lines': view['summary_lines'],
         'basics': view['basics'], 'documents': view['documents'], 'pages': view.get('pages', 0),
         'requirements': view['requirements'],

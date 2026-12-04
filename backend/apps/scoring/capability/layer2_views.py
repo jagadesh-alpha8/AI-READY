@@ -148,7 +148,9 @@ class _RunScoped(APIView):
         return Response(serialize_response(response), status=status.HTTP_201_CREATED)
 
 
-NOTICE_VERSION = 'questionnaire-notice-3'
+#: 4 (4 Dec 2026, walkthrough audit Global-3): the held points rounded as every score is printed ("about 5", not
+#: 4.78), and `effect`, the one sentence the site and the reports also print (presentation.follow_up_effect).
+NOTICE_VERSION = 'questionnaire-notice-4'
 
 
 def questionnaire_notice(run):
@@ -156,12 +158,14 @@ def questionnaire_notice(run):
     Served with the questions so the screen and the reports use one wording. Once the stage is closed (the final
     result published), `closed` is true and `closed_text` says so; the front end shows it instead of the invitation."""
     from .layer2_service import stage_closed
+    from .presentation import follow_up_effect, whole
     event = run.events.filter(state='completed', payload__result__isnull=False).last()
     held = ((event.payload.get('result') or {}).get('depth_reserve') or {}) if event else {}
-    points = held.get('held_points') or 0
-    worth = f', up to {points:g} points in total' if points else ''
+    points = whole(held.get('held_points') or 0)
+    worth = f', about {points} point{"" if points == 1 else "s"} in all' if points else ''
     closed = stage_closed(run)
     return {'version': NOTICE_VERSION, 'title': 'Before you start', 'points': points, 'closed': closed,
+            'effect': follow_up_effect(points),
             'intro': ('These questions follow up on your documents. Part of the score your documents earned is on hold '
                       f'until your answers confirm how far the evidence goes{worth}. The questions come in order of how '
                       'much they are worth, so the first ones matter most, and you can stop whenever you like.'),

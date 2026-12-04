@@ -82,7 +82,13 @@ class ReserveTests(SimpleTestCase):
 
     def test_follow_up_notes(self):
         row = {'credit': 1, 'depth_share': '1/4', 'depth_level': 'evidenced'}
-        self.assertIn('held until your follow-up answers', reserve.follow_up_note(row))
+        self.assertEqual(reserve.follow_up_note(row), 'A quarter of this credit is held until a follow-up answer, with a '
+                         'document, shows how widely and how regularly this is done.')
+        # Results-6 (walkthrough audit, 4 Dec): nearly in place (5/8 up to below 1, on the ramp) holds a smaller part.
+        nearly = {**row, 'credit': 0.75, 'depth_min_credit': '0.625', 'depth_ramp': True}
+        self.assertTrue(reserve.follow_up_note(nearly).startswith('A small part of this credit is held'))
+        self.assertIsNone(reserve.follow_up_note({**nearly, 'credit': 0.625}))   # at the line nothing is held
+        self.assertIn('stays held, because', reserve.follow_up_note(row, closed=True))
         self.assertIn('all of the credit', reserve.follow_up_note({**row, 'depth_level': 'strong'}))
         self.assertIsNone(reserve.follow_up_note({**row, 'credit': 0}))
         self.assertIsNone(reserve.follow_up_note({'credit': 1}))
