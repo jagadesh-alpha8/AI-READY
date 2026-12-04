@@ -538,8 +538,11 @@ class ProductFlowTests(APITestCase):
         self.assertNotIn('provisional tier:', evidence.content.decode())
 
         listed = self.client.get(f'{self.base}/{provisional.pk}/questions').data
-        self.assertEqual(listed['notice']['points'], held['held_points'])
-        self.assertIn(f"up to {held['held_points']:g} points in total", listed['notice']['intro'])
+        # Global-3 (walkthrough audit, 4 Dec): one number, rounded as every score is printed, and one sentence.
+        from apps.scoring.capability.presentation import follow_up_effect, whole
+        self.assertEqual(listed['notice']['points'], whole(held['held_points']))
+        self.assertIn(f"about {whole(held['held_points'])} point", listed['notice']['intro'])
+        self.assertEqual(listed['notice']['effect'], follow_up_effect(whole(held['held_points'])))
         self.assertEqual(len(listed['notice']['rules']), 3)
 
         # Nothing answered: a plain re-judge publishes nothing; closing publishes the final result, no model call.
