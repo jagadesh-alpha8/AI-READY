@@ -99,7 +99,7 @@ function OverviewBody({ sprint }: { sprint: Sprint }) {
               <Link className="btn olive" to={pathOf('questionnaire')}><Icon name="assessment" />Continue the questions</Link>
               <div className="mini-stat">
                 <div><b>{progress ? left : '—'}</b><small>Questions left</small></div>
-                {view.heldPoints > 0 && <div><b>up to {whole(view.heldPoints)}</b><small>Points your answers can add</small></div>}
+                {view.heldPoints > 0 && <div><b>about {whole(view.heldPoints)}</b><small>Points held for your answers</small></div>}
               </div>
             </>
           )}
@@ -288,12 +288,11 @@ function NextStepBox({ v, sprintId, runId, final, closed, left, waiting, step, f
       </section>
     );
   }
-  const more = v.held_whole;
   return (
     <section className="v5-next" aria-label="Your next step">
       <div className="eb">{eb}</div>
       <h2>Answer the follow-up questions, and attach a document to each answer.</h2>
-      <p>{more > 0 ? `The answers can add up to ${more} point${more === 1 ? '' : 's'} to this result. ` : ''}An answer counts only when a document supports it. When you have answered what you can, press “Finish and get the final result” under Assessment; the final result is then prepared.{left !== null && left > 0 ? ` ${left} question${left === 1 ? '' : 's'} left.` : ''}</p>
+      <p>{v.follow_up_effect ? `${v.follow_up_effect} ` : ''}An answer counts only when a document supports it. When you have answered what you can, press “Finish and get the final result” under Assessment; the final result is then prepared.{left !== null && left > 0 ? ` ${left} question${left === 1 ? '' : 's'} left.` : ''}</p>
       <div className="row"><Link className="btn-ol" to={pathOf('questionnaire')}>Answer the questions</Link></div>
     </section>
   );

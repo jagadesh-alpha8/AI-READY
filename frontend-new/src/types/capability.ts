@@ -336,8 +336,12 @@ export interface ScreenView {
   /** Since the v6 layout (1 Dec 2026): the page title (the governing sentence, or a plain one), Exhibit 1's sentence,
    * the institution word as fixed text prints it ("University"), and the assessment standard's version. */
   title?: string; tier_spread?: string; word_title?: string; standard_version?: string;
-  /** "Three priorities stand": the opening of the priorities title. */
+  /** "Three priorities come": the opening of the priorities title. */
   priorities_lead?: string;
+  /** Since #171 (4 Dec 2026): the one sentence on what follow-up answers can do (null for a final result), and, at
+   * Stage 1 within 2 points of a tier line, the two tiers it sits between. */
+  follow_up_effect?: string | null;
+  near_boundary?: { lower: string; upper: string; boundary: number } | null;
 }
 export interface ScreenExecutive {
   governing: string; findings: string[]; next_tier: string | null; next_from: number | null; basics_whole: number;

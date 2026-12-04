@@ -369,7 +369,10 @@ function LineTwo({ sprint, run, runId, onFinal }: { sprint: Sprint; run: Run; ru
         <section className="fu-rules">
           <strong>{notice.title}</strong>
           <ul>{notice.rules.map((rule) => <li key={rule}>{rule}</li>)}</ul>
-          {notice.intro && <p>{notice.intro}</p>}
+          {/* The server's one sentence on what answers can do (Global-3; #171), and the rest of the intro without its
+              older held-points sentence. */}
+          {notice.effect ? <p>{notice.effect}</p> : notice.intro && <p>{notice.intro}</p>}
+          {notice.effect && notice.intro && <p>{notice.intro.split(/(?<=\.)\s+/).filter((x) => !/on hold|held/i.test(x)).join(' ')}</p>}
         </section>
       )}
       {notice?.how_we_use && !closed && (

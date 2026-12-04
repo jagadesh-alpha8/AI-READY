@@ -99,7 +99,7 @@ export function ChartV5({ v, areasLink = true }: { v: ScreenView; areasLink?: bo
         <div className="v5-gx-row all">
           <div className="l"><strong>Overall</strong><span>All nine areas together</span></div>
           <div className="b"><BarV5 score={v.score} extra={held ? v.held_points : 0} big />
-            <div className="v5-note">{held ? `Up to ${v.held_whole} more point${v.held_whole === 1 ? '' : 's'} to be confirmed` : toNext}</div></div>
+            <div className="v5-note">{held ? `About ${v.held_whole} point${v.held_whole === 1 ? '' : 's'} held for your follow-up answers` : toNext}</div></div>
           <div className="n">{v.confirmed_whole}{held && <span className="plus">+{v.held_whole}</span>}</div>
         </div>
         {v.cards.map((a) => (

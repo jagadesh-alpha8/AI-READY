@@ -389,3 +389,6 @@
 .v6-drawer .drawer-bottom.v6-dnav button { min-height: 44px; }
 .v6-cm { white-space: nowrap; }
 .v6-cm .v5-mk { display: inline-block; vertical-align: -1px; margin-right: 4px; }
+/* Global-1 / Overview-9: the scoring box's short form at body size. */
+.v6-score-short { font-size: 14px; line-height: 1.55; color: var(--tx2); margin: 10px 0 14px; }
+.v6-effect { grid-column: 1 / -1; font-size: 14px; line-height: 1.55; color: var(--tx2); margin: 0; max-width: 900px; }

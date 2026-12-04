@@ -3,7 +3,7 @@ import { PageHeading } from '../components/ui';
 import { pathOf } from '../navigation';
 import type { PageKey } from '../utils/access';
 import { LEVELS, status, STATUS_MEANINGS, TIERS } from '../utils/glossary';
-import { FOLLOW_UP_ABOUT } from '../utils/wording';
+import { FOLLOW_UP_ABOUT, HALF_PAIRS, PILLAR_SHARES, SCORE_BOX, SCORE_BOX_TITLE } from '../utils/wording';
 
 /**
  * Help (3 Dec 2026): how the assessment works, for someone who has never seen it (Harsha: "someone who doesn't
@@ -77,9 +77,16 @@ export function Help() {
         </section>
 
         <section className="surface surface-pad">
-          <h2>The score and the rating tiers</h2>
-          <p>Each pillar is scored out of 100 from its requirements; the overall score combines the nine pillars. The score
-            places the institution in one of five rating tiers.</p>
+          {/* The scoring box, word for word from the how-the-score-works note (Global-1, -2; Help-1). */}
+          <h2 id="score">{SCORE_BOX_TITLE}</h2>
+          <ul className="help-score">{SCORE_BOX.map((line) => <li key={line}>{line}</li>)}</ul>
+          <table className="help-shares">
+            <thead><tr><th scope="col">Pillar</th><th scope="col">Share of the overall score</th></tr></thead>
+            <tbody>{PILLAR_SHARES.map(([p, share]) => <tr key={p}><td>{p}</td><td>{share}</td></tr>)}</tbody>
+          </table>
+          <p className="muted">{HALF_PAIRS}</p>
+          <h2 style={{ marginTop: 22 }}>The rating tiers</h2>
+          <p>The overall score places the institution in one of five rating tiers.</p>
           <dl className="help-terms">
             {TIERS.map((t, i) => (
               <div key={t.name}><dt>{t.name} ({t.from} to {TIERS[i + 1] ? TIERS[i + 1].from - 1 : 100})</dt><dd>{t.meaning}</dd></div>

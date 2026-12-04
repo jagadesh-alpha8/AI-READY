@@ -10,6 +10,7 @@ import type { ScreenCard, ScreenStep, ScreenView } from '../types/capability';
 import { label } from '../utils/glossary';
 import { asName } from '../utils/lines';
 import { countLine, plainSource } from '../utils/practices';
+import { boundaryText, SCORE_SHORT } from '../utils/wording';
 
 export const round = (n: number | null | undefined) => Math.round(n ?? 0);
 const clamp = (n: number) => Math.max(0, Math.min(100, n));
@@ -65,24 +66,6 @@ export function markerAt(v: Pick<ScreenView, 'confirmed_whole' | 'levels' | 'lev
   return clamp(Math.min(Math.max(v.confirmed_whole, from + 1), to - 0.5));
 }
 
-/** Q1 (4 Dec 2026): at Stage 1, a sentence beside the rating when the score is within two points of a tier line, since
- * the follow-up answers can move it either way. Null otherwise, and always null for a final result. */
-export function boundaryLine(v: Pick<ScreenView, 'stage1' | 'confirmed_whole' | 'levels' | 'level_index'>): string | null {
-  if (!v.stage1) return null;
-  const s = v.confirmed_whole;
-  const tier = v.levels[v.level_index];
-  const below = v.levels[v.level_index - 1];
-  const above = v.levels[v.level_index + 1];
-  if (!tier) return null;
-  if (below && s - tier.from <= 2) {
-    return `${s} is ${s === tier.from ? 'the first point' : 'just inside'} of ${tier.name}, close to the line with ${below.name}. The follow-up answers can move the score either way, so the final result settles the tier.`;
-  }
-  if (above && above.from - s <= 2) {
-    return `${s} is close to the next rating tier, ${above.name}, which begins at ${above.from}. The final result settles the tier.`;
-  }
-  return null;
-}
-
 /** The governing sentence as the page's title. */
 export function TitleV6({ v, kicker }: { v: ScreenView; kicker: string }) {
   return (
@@ -96,15 +79,16 @@ export function TitleV6({ v, kicker }: { v: ScreenView; kicker: string }) {
 /** The score, and the five rating tiers as the axis of its bar, each with its definition. */
 export function ScaleV6({ v }: { v: ScreenView }) {
   const held = v.stage1 && v.held_whole > 0;
-  const boundary = boundaryLine(v);
+  // Q1: the server says when a Stage 1 score sits within 2 points of a tier line (presentation.near_boundary).
+  const boundary = v.near_boundary ? boundaryText(v.near_boundary) : '';
   return (
     <section className="v6-rating" aria-label="The rating">
       <div className="num">
         <div className="big">{v.confirmed_whole}<small>out of 100</small></div>
         <div className="tier">{v.level.name}</div>
         {boundary && <p className="more v6-boundary">{boundary}</p>}
-        <p className="more">{held ? `Answers to the follow-up questions, with a document for each, can add up to ${v.held_whole} point${v.held_whole === 1 ? '' : 's'}.`
-          : v.stage1 ? 'Stage 1 result, from the documents alone.' : 'Final result, after the follow-up questions.'}</p>
+        {/* One sentence on what the answers can do, the server's (Global-3): never "up to 5", never 4.78. */}
+        {!v.follow_up_effect && <p className="more">{v.stage1 ? 'Stage 1 result, from the documents alone.' : 'Final result, after the follow-up questions.'}</p>}
       </div>
       <div className="v6-scale">
         <div className="axis"><b style={{ width: `${clamp(v.score)}%` }} />{held && <i style={{ left: `${clamp(v.score)}%`, width: `${clamp(v.held_points)}%` }} />}
@@ -118,6 +102,7 @@ export function ScaleV6({ v }: { v: ScreenView }) {
           ))}
         </div>
       </div>
+      {v.stage1 && v.follow_up_effect && <p className="v6-effect">{v.follow_up_effect}</p>}
     </section>
   );
 }
@@ -159,8 +144,8 @@ export function PillarChartV6({ v, link = true }: { v: ScreenView; link?: boolea
           </Link>
         ))}
       </div>
-      <p className="v6-src">Each score is out of 100 and counts what the documents show.{v.stage1 && v.held_whole > 0
-        ? ' At Stage 1, part of the credit for each requirement in place is held until the follow-up answers confirm it, so a pillar with every requirement in place scores below 100 until then.' : ''} Select a pillar to see what was found.</p>
+      {/* The scoring box's short form at normal size, with the full box in Help (Global-1, Overview-9). */}
+      <p className="v6-score-short">{SCORE_SHORT} <Link to={pathOf('help')}>How the score works</Link></p>
     </section>
   );
 }

@@ -534,3 +534,6 @@
 .ws .goal-body { justify-items: stretch; }
 .ws .goal-body > button { justify-self: start; }
 .ws .gt-controls select { min-width: 140px; }
+.ws .help-score { margin: 8px 0 14px; padding-left: 18px; display: grid; gap: 6px; font-size: 14px; line-height: 1.55; }
+.ws .help-shares { width: auto; margin: 0 0 8px; }
+.ws .help-shares td, .ws .help-shares th { padding: 6px 18px 6px 0; }

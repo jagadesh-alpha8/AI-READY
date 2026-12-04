@@ -161,6 +161,8 @@ type Reply = { answer?: string; document_ids?: string[]; skip?: boolean; choice?
 /** The text shown before the follow-up questions; served by the back end so every screen uses one wording. */
 export interface QuestionnaireNotice {
   version: string; title: string; intro: string; rules: string[]; closed: boolean; closed_text?: string;
+  /** Since questionnaire-notice-4 (#171): what the answers can do to the score, in the site's and reports' words. */
+  effect?: string; points?: number;
   /** "How we use your answers" (compact re-judge), worded from the run's frozen settings; null on the whole packet. */
   how_we_use?: { title: string; version?: string; lines: string[] } | null;
 }
