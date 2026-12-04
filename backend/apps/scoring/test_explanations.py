@@ -454,6 +454,31 @@ class ExplanationTests(SimpleTestCase):
                 self.assertTrue(errors, name)
                 self.assertNotIn(cid or nothing, passed['requirements'])
 
+    def test_partly_in_place_text_says_only_what_is_missing(self):
+        """Results-2 (walkthrough audit, 4 Dec 2026): the screens and the detailed report print text under "What is
+        missing" after found, so text that says found again is sent back; text about what is missing passes."""
+        def restating(entry, requirement):
+            if entry['condition_id'] == self.partial:
+                entry.update(found='The Governing Council approved the Strategic Plan, which sets an AI-enabled campus.',
+                             text='The Governing Council approved the Strategic Plan, but the documents do not show '
+                                  'who carries it out.')
+        passed, errors = explanations.validate(self.area, writer(self.area, spoil=restating))
+        self.assertTrue(any('says again what found says' in e for e in errors), errors)
+        self.assertNotIn(self.partial, passed['requirements'])
+
+        def missing_only(entry, requirement):
+            if entry['condition_id'] == self.partial:
+                entry.update(found='The Governing Council approved the Strategic Plan, which sets an AI-enabled campus.',
+                             text='The documents do not show who carries the Strategic Plan out.')
+        passed, errors = explanations.validate(self.area, writer(self.area, spoil=missing_only))
+        self.assertEqual(errors, [])
+        self.assertIn(self.partial, passed['requirements'])
+        self.assertIn('What is missing', explanations.rows_prompt())
+        self.assertEqual(explanations.restates('AI workshops for faculty are on record, covering Python.',
+                                               'AI workshops for faculty are on record, but the documents do not '
+                                               'show which role each is aimed at.'),
+                         'AI workshops for faculty are on record')
+
     def test_harmless_slips_are_repaired_not_rejected(self):
         """0.9 (run 4 on live, 1 Dec 2026): found on a practice with no credit, and looked or next_step on one shown in
         full, are never printed, so they are cleared instead of sending the whole pillar to the fallback."""

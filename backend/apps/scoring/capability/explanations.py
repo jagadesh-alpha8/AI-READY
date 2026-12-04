@@ -31,7 +31,7 @@ import re
 from .grounding import names_not_in, strong_words
 from .house_style import add_notes, style_notes, vocabulary_problems
 
-VERSION = 'explanations-0.15'   # 0.15 (3 Dec 2026): in place / partly in place / not found, never "evidenced"; gaps with a short concrete subject, never a practice label in a sentence; the first-time reader. 0.14 (1 Dec 2026): the writer may spell out an abbreviation the documents leave short. 0.13 (1 Dec 2026): fail small, evidence-built fallbacks, names and strong-word checks, the verifier
+VERSION = 'explanations-0.16'   # 0.16 (4 Dec 2026): for a requirement partly in place, text says only what is missing (Results-2: it restated found, and the screens and the detailed report printed both); the report labels it "What is missing". 0.15 (3 Dec 2026): in place / partly in place / not found, never "evidenced"; gaps with a short concrete subject, never a practice label in a sentence; the first-time reader. 0.14 (1 Dec 2026): the writer may spell out an abbreviation the documents leave short. 0.13 (1 Dec 2026): fail small, evidence-built fallbacks, names and strong-word checks, the verifier
 #: 0.8 (30 Nov 2026): the executive summary (executive.py), written after the nine cards: page 1's argument.
 #: 0.7 (30 Nov 2026): the house style (house_style.py): third person, the practice's label and standard in the input,
 #: conclusion first, "evidenced" words; the pillar card written in its own call from the finished findings (it was one
@@ -70,8 +70,10 @@ quotation ids (every id in the pillar is different). The report prints the docum
 it, so the document need not be named. You may quote a few words in double quotes, exactly as given, when they read \
 as a whole phrase; a quotation cut off by the document's layout ("The firewall is upgraded to") is said in your own \
 words. Empty when nothing was found.
-- text: the result, in one or two sentences: in place; partly in place (what is in place, and what is not); or not \
-found in the documents reviewed. Concrete subject first ("No record shows what participants learned.").
+- text: one or two sentences. In place: say so briefly. Partly in place: only what is missing, never what is in \
+place again: found has already said that, and the report prints this field under the heading "What is missing" \
+("No record shows what participants learned.", not "Workshops are on record, but no record shows what participants \
+learned."). Not found: that the documents reviewed do not show it. Concrete subject first.
 - looked: only when the requirement is not in place in full: which documents were reviewed for it (at most three, by \
 name) and that they do not show it ("The Self-Study Report and the Annual Quality Assurance Report were reviewed; \
 neither shows a register of follow-up actions."). Empty when in place in full.
@@ -550,6 +552,35 @@ def _check(where, entry, scope, errors):
         errors.append(f'{where}: text is empty.')
 
 
+#: Words that say where a thing was looked for, not what it is: shared by a finding and its gap without repeating it.
+_SAYING = {'documents', 'document', 'show', 'shows', 'shown', 'reviewed', 'record', 'records', 'recorded', 'place',
+           'partly', 'institution', 'college', 'university', 'which', 'there', 'their', 'these', 'those', 'that',
+           'this', 'with', 'from', 'into', 'also', 'have', 'been', 'were'}
+_NEGATION = re.compile(r"\b(?:not|no|none|nor|without|yet|never|neither|only)\b|n't\b", re.I)
+
+
+def _stems(text):
+    return [w[:4] for w in re.findall(r'[a-z]+', (text or '').lower()) if len(w) > 3 and w not in _SAYING]
+
+
+def restates(found, text):
+    """The clause of text that only says again what found says (Results-2, walkthrough audit of 4 Dec 2026: "The
+    Finance Committee reviews expenditure proposals, but the documents do not compare ..." under a finding that the
+    Finance Committee reviews expenditure proposals), or ''. A clause with a negation is about what is missing and
+    never counts; words compare by their first four letters ("recorded" and "records", "technology" and
+    "technological")."""
+    have = set(_stems(found))
+    if not have:
+        return ''
+    for clause in re.split(r'[.;:]\s+|,\s*(?:but|while|although|though|whereas|yet)\b', text or ''):
+        if _NEGATION.search(clause):
+            continue
+        words = _stems(clause)
+        if len(words) >= 2 and sum(w in have for w in words) / len(words) >= 0.75:
+            return clause.strip()
+    return ''
+
+
 def _summary_scope(requirements, counts, extra=''):
     scope = _scope(requirements, extra=extra)
     scope['numbers'] |= {str(v) for v in counts.values()}
@@ -671,6 +702,9 @@ def validate_rows(area, output):
         scope = _scope([requirement])
         _with_documents(scope, area)
         _check(cid, entry, scope, problems)
+        if requirement['result'] == PARTLY and entry['found'] and restates(entry['found'], entry['text']):
+            problems.append(f'{cid}: text says again what found says ("{restates(entry["found"], entry["text"])}"); '
+                            'for a requirement partly in place, text says only what is missing.')
         if any(p.startswith(f'{cid}: looked') for p in problems):
             # Fail small (1 Dec 2026): "where we looked" is not printed in the v6 reports, so a slip there clears it
             # instead of sending the practice to plain wording.
