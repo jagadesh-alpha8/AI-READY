@@ -70,8 +70,9 @@ def summary_from_input(payload):
     """A valid executive summary for the summary writer's input (explanations-0.8)."""
     word, overall = payload['institution_word'], payload['overall']
     written = [p for p in payload['pillars'] if p['headline']] or payload['pillars'][:1]
-    findings = [{'text': f"{p['name']}: a start has been made in this pillar, and much of it is not yet in place.",
-                 'pillar_codes': [p['code']]} for p in (written * 3)[:3]]
+    findings = [{'text': f"{p['name']}: a start has been made in this pillar" + ('.' if n == 0 else
+                                                                                  ', and much of it is not yet in place.'),
+                 'pillar_codes': [p['code']]} for n, p in enumerate((written * 3)[:3])]
     priorities = []
     for row in payload['foundations_not_in_place'][:3]:
         practice = row['practices'][0]
@@ -444,6 +445,8 @@ class ExplanationTests(SimpleTestCase):
             'second person': (self.full, lambda e: e.update(found='Your Strategic Plan sets an AI-enabled campus.')),
             'owner': (self.partial, lambda e: e.update(next_step='Name an owner for the Strategic Plan.')),
             'absence': (self.partial, lambda e: e.update(text='The institution lacks the rest of it.')),
+            # Results-3 (4 Dec 2026): being near something is not evidence of it.
+            'on the same page': (self.full, lambda e: e.update(found=e['found'] + ' An AI project is listed on the same page.')),
         }
         nothing = next(r['condition_id'] for r in self.area['indicators'][0]['requirements']
                        if r['result'] == 'not found')

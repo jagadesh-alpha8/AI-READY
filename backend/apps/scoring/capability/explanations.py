@@ -31,7 +31,7 @@ import re
 from .grounding import names_not_in, strong_words
 from .house_style import add_notes, style_notes, vocabulary_problems
 
-VERSION = 'explanations-0.16'   # 0.16 (4 Dec 2026): for a requirement partly in place, text says only what is missing (Results-2: it restated found, and the screens and the detailed report printed both); the report labels it "What is missing". 0.15 (3 Dec 2026): in place / partly in place / not found, never "evidenced"; gaps with a short concrete subject, never a practice label in a sentence; the first-time reader. 0.14 (1 Dec 2026): the writer may spell out an abbreviation the documents leave short. 0.13 (1 Dec 2026): fail small, evidence-built fallbacks, names and strong-word checks, the verifier
+VERSION = 'explanations-0.17'   # 0.17 (4 Dec 2026, walkthrough audit): an in-place finding makes its case in the standard's terms, never "on the same page" (Results-3); gaps a principal can picture (Results-4); a weak pillar's caution said once (Results-5); recommendations name the office only where that is the gap (Results-12). 0.16 (4 Dec 2026): for a requirement partly in place, text says only what is missing (Results-2: it restated found, and the screens and the detailed report printed both); the report labels it "What is missing". 0.15 (3 Dec 2026): in place / partly in place / not found, never "evidenced"; gaps with a short concrete subject, never a practice label in a sentence; the first-time reader. 0.14 (1 Dec 2026): the writer may spell out an abbreviation the documents leave short. 0.13 (1 Dec 2026): fail small, evidence-built fallbacks, names and strong-word checks, the verifier
 #: 0.8 (30 Nov 2026): the executive summary (executive.py), written after the nine cards: page 1's argument.
 #: 0.7 (30 Nov 2026): the house style (house_style.py): third person, the practice's label and standard in the input,
 #: conclusion first, "evidenced" words; the pillar card written in its own call from the finished findings (it was one
@@ -69,7 +69,9 @@ a set of indicators."). List the quotations it rests on in quote_ids, using only
 quotation ids (every id in the pillar is different). The report prints the document and page beside \
 it, so the document need not be named. You may quote a few words in double quotes, exactly as given, when they read \
 as a whole phrase; a quotation cut off by the document's layout ("The firewall is upgraded to") is said in your own \
-words. Empty when nothing was found.
+words. For a requirement in place in full, say what the documents show in the terms of its standard, so that a \
+sceptical reader sees why it counts ("The Research Committee recorded its decision to fund the AI-assisted diagnosis \
+project."); something that only sits near it, or on the same page, is not a reason. Empty when nothing was found.
 - text: one or two sentences. In place: say so briefly. Partly in place: only what is missing, never what is in \
 place again: found has already said that, and the report prints this field under the heading "What is missing" \
 ("No record shows what participants learned.", not "Workshops are on record, but no record shows what participants \
@@ -78,8 +80,9 @@ learned."). Not found: that the documents reviewed do not show it. Concrete subj
 name) and that they do not show it ("The Self-Study Report and the Annual Quality Assurance Report were reviewed; \
 neither shows a register of follow-up actions."). Empty when in place in full.
 - next_step: only when the requirement is not in place in full: one recommendation that opens with a verb and says what \
-must exist when it is done ("Record each corrective action from the academic audit in one register, with the office \
-responsible for it."). Empty when in place in full.
+must exist when it is done ("Record each corrective action from the academic audit in one register."). Name who is \
+responsible only where what is missing is that nobody is named; do not end every recommendation with "the office \
+responsible". Empty when in place in full.
 
 For each indicator, and for the pillar as a whole, write the same four fields as a short summary of at most three \
 sentences each, conclusion first.
@@ -110,12 +113,15 @@ quotation names it and draws a measured judgment, citing exactly one quotation (
 requirement in place in full or in part. Empty when nothing in the pillar is in place.
 - gaps: two or three conditions the documents do not show, each one sentence with a short concrete subject, stated \
 once and without blame, listing the condition_ids of the requirements it is about (requirements not in place in full). \
-Never put a requirement's label in the sentence: say what is missing in everyday words. Begin with the most basic. Vary the \
-form: do not open every gap with "No".
+Never put a requirement's label in the sentence: say what is missing in everyday words a principal would use, about \
+something they can picture ("There is no single list of the records behind the institution's quality figures, and no \
+office is named to keep them.", not "The documents do not show repeatable calculations."). Begin with the most basic. \
+Vary the form: do not open every gap with "No".
 
 Some weak pillars come with closest_things_on_the_card: the starting points the card lists in place of strengths. For \
-such a pillar the headline and verdict name those things as they are named there, and say plainly that they do not \
-yet cover AI where that is so; never present anything else as what the pillar has. The strengths then stay empty."""
+such a pillar the headline and verdict name those things as they are named there, and the verdict says once, plainly, \
+that they do not yet cover AI where that is so; the headline and the gaps do not say it again. Never present anything \
+else as what the pillar has. The strengths then stay empty."""
 
 
 def rows_prompt(word='institution'):
@@ -431,6 +437,9 @@ NUMBER = re.compile(r'\d+(?:[.,]\d+)*')
 NUMBER_WORDS = re.compile(r'\b(two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|'
                           r'forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|dozen|lakh|crore)s?\b', re.I)
 PERCENT = re.compile(r'%|\bper ?cent\b', re.I)
+#: Results-3 (walkthrough audit, 4 Dec 2026): "… lists an AI-assisted BOT for diagnosis on the same page" as the reason a
+#: funding decision was in place. Being near something is not evidence of it.
+SAME_PAGE = re.compile(r'\b(?:on|in) the same (?:page|passage|document|list)\b', re.I)
 OVERCLAIM = re.compile(r'\b(fully|completely|entirely)\b', re.I)
 WIDENING = re.compile(r'\b(?:every|all|each)\s+(?:of\s+(?:the|its|your)\s+)?(?:department|student|faculty|teacher|staff|'
                       r'programme|program|course|classroom|school|campus|discipline)s?\b|\b(?:institution|college|'
@@ -545,6 +554,9 @@ def _check(where, entry, scope, errors):
             elif _cut_off(span):
                 errors.append(f'{where}: {field} quotes "{span}", which stops mid-phrase; quote a whole phrase or '
                               'say it in your own words.')
+        if field == 'found' and SAME_PAGE.search(value):
+            errors.append(f'{where}: found rests on what is "on the same page"; say what the documents show that '
+                          'meets the standard, or say what is in place and what is not.')
         if field in CLAIM_FIELDS and not scope['full'] and OVERCLAIM.search(value):
             errors.append(f'{where}: {field} says fully, completely or entirely, but not everything is in place.')
         errors += vocabulary_problems(f'{where}: {field}', value, allowed=' '.join(scope['quotes']))

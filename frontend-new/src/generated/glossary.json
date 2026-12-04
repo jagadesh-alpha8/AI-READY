@@ -286,7 +286,7 @@
   "points_to_next": "{points} points to the next rating tier: {tier}",
   "close_to_next": "Close to the next rating tier: {tier}",
   "strengths": "Strengths",
-  "strengths_weak": "Existing foundations",
+  "strengths_weak": "What can be built on",
   "gaps": "Gaps",
   "key_findings": "Key findings",
   "next_tier_line": "The next rating tier is {tier}, which begins at {start} out of 100. What stands between the {word} and it:",
