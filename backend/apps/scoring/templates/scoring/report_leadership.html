@@ -16,15 +16,16 @@
 <section class="pb x"><div class="run" data-doc="{{ v.institution }}  ·  AI Readiness Assessment  ·  {{ stage }}" data-foot="{{ exported|date:'F Y' }}{% if v.standard_version %}  ·  Assessment standard, version {{ v.standard_version }}{% endif %}"></div>
 <div class="kicker">Executive summary</div><h1 class="title">{{ v.title }}</h1>
 <div class="rating"><div class="num"><div class="big">{{ v.confirmed_whole }}<small>out of 100</small></div><div class="tier">{{ v.level.name }}</div>
-{% if v.stage1 and v.held_whole %}<div class="more">Answers to the follow-up questions, with a document for each, can add up to {{ v.held_whole }} point{{ v.held_whole|pluralize }}.</div>{% elif not v.stage1 %}<div class="more">Final result, after the follow-up questions.</div>{% endif %}</div>
+</div>
 <div class="scale"><div class="axis"><i class="c" style="width:{{ v.score|pct }}%"></i>{% if v.stage1 and v.held_whole %}<i class="h" style="left:{{ v.score|pct }}%;width:{{ v.held_points|pct }}%"></i>{% endif %}</div>
 <div class="cells">{% for l in v.levels %}<div class="cell{% if forloop.counter0 == v.level_index %} on{% endif %}"><div class="n">{{ l.name }}</div><div class="r">{{ l.from }} to {% if l.to is not None %}{{ l.to }}{% else %}100{% endif %}</div><div class="d">{{ l.meaning }}</div></div>{% endfor %}</div></div></div>
+<div class="rnotes">{% include "scoring/report_rating_notes.html" %}</div>
 {% if v.executive and v.executive.finding_refs %}<div class="sec"><div class="kicker">{% term "key_findings" %}</div><div class="findings">{% for f in v.executive.finding_refs %}<div class="finding"><div class="n">{{ forloop.counter }}</div><p>{{ f.text }}</p>{% if f.pillars %}<div class="ref">{{ f.pillars }}</div>{% endif %}</div>{% endfor %}</div></div>{% endif %}
 <div class="sec"><div class="ex-h"><span class="no">Exhibit 1</span><span class="t">{{ v.tier_spread }}</span></div>
 <div class="chart"><div class="crow head"><div class="no"></div><div class="nm">Pillar</div><div class="bars">{% for l in v.levels %}<span>{{ l.name }}</span>{% endfor %}</div><div class="sc">Score</div><div class="tr">Rating tier</div></div>
 {% for a in v.pillars %}<div class="crow"><div class="no">{{ a.number }}</div><div class="nm">{{ a.name }}</div><div class="bars"><i class="c" style="width:{{ a.score|pct }}%"></i></div><div class="sc">{{ a.score|whole }}</div><div class="tr">{{ a.level.name }}</div></div>
 {% endfor %}</div>
-<div class="src">Scores are out of 100 and count what the documents show.{% if v.stage1 and v.held_points %} At Stage 1, {{ v.held_share_text }} of the credit for each requirement in place is held until the follow-up answers confirm it, so a pillar with every requirement in place scores below 100 until then.{% endif %}</div></div>
+<div class="src">{{ v.score_short }}{% if v.stage1 %} {{ v.score_short_stage1 }}{% endif %} How the score works is on <a class="pref" href="#score"></a>.</div></div>
 <div class="basis"><div class="kicker">{% term "how_to_read" %}</div><p>This assessment is based on {{ v.documents|thousands }} document{{ v.documents|pluralize }} submitted by {{ v.institution }}, reviewed against {{ v.requirements }} requirements in nine pillars of AI readiness. Scores reflect documented evidence only: a requirement in operation but not documented is not credited. A requirement is in place when a document shows all of it, partly in place when one shows part of it, and not found when the documents do not show it. Approach and limitations are on <a class="pref" href="#approach"></a>.</p></div>
 </section>
 
@@ -42,8 +43,8 @@
 <div class="sec"><div class="others">{% for o in v.pillars %}{% if o.step %}<div class="orow"><div class="no">{{ o.number }}</div><div class="nm">{{ o.name }}</div><div class="st">{{ o.step.title }}</div><div class="pg"><a class="pref" href="#pillar-{{ o.number }}"></a></div></div>{% endif %}{% endfor %}</div></div>{% endif %}
 {% if v.stage1 %}<div class="sec"><div class="kicker">{% term "next_stage" %}</div>
 <div class="stages"><div class="stage done"><div class="k">Stage 1  ·  complete</div><div class="t">Document review</div><p>The result in this report: {{ v.confirmed_whole }} out of 100, from the documents alone.</p></div>
-<div class="stage now"><div class="k">Stage 2  ·  open</div><div class="t">Follow-up questions</div><p>The {{ v.word_title }} answers questions on the requirements already in place. An answer counts when a document supports it.{% if v.held_whole %} Up to {{ v.held_whole }} further point{{ v.held_whole|pluralize }} can be added.{% endif %}</p></div>
-<div class="stage"><div class="k">Final</div><div class="t">Final result</div><p>Issued once the questions are closed. An answer can raise a score, and it can also lower one.</p></div></div></div>{% endif %}
+<div class="stage now"><div class="k">Stage 2  ·  open</div><div class="t">Follow-up questions</div><p>The {{ v.word_title }} answers questions on the requirements already in place. An answer counts when a document supports it.{% if v.follow_up_effect %} {{ v.follow_up_effect }}{% endif %}</p></div>
+<div class="stage"><div class="k">Final</div><div class="t">Final result</div><p>Issued once the questions are closed.</p></div></div></div>{% endif %}
 </section>
 
 <section class="pb">{% for a in v.pillars %}{% include "scoring/report_v6_pillar.html" with first=forloop.first %}{% endfor %}
