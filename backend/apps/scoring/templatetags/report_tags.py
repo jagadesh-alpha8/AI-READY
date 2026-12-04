@@ -132,3 +132,18 @@ def lowerfirst(value):
     if len(first) > 1 and first[1:2].isupper():
         return text
     return text[:1].lower() + text[1:]
+
+
+@register.simple_tag
+def ingage_logo():
+    """The InGage logo as a data address, for the reports' covers (Leadership-1, 4 Dec 2026): the PDF is made from a
+    page string with no base address, so the image travels inside it."""
+    import base64
+    from functools import lru_cache
+    from pathlib import Path
+
+    @lru_cache(maxsize=1)
+    def data():
+        path = Path(__file__).resolve().parent.parent / 'capability' / 'assets' / 'ingage-logo.png'
+        return 'data:image/png;base64,' + base64.b64encode(path.read_bytes()).decode()
+    return data()

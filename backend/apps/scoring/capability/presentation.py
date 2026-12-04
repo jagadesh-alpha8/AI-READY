@@ -48,9 +48,30 @@ STAGE_WORDS = {'F': 'Foundation', 'A': 'In use', 'O': 'Results'}
 
 
 def short_source(text):
-    """A source as the v6 reports print it: "page" as "p.", "pages" as "pp.", and an acronym dropped where the words
-    after it spell it out ("AQAR Annual Quality Assurance Report" -> "Annual Quality Assurance Report")."""
-    text = re.sub(r',\s+pages\s+', ', pp. ', re.sub(r',\s+page\s+', ', p. ', str(text or '')))
+    """A source as the reports print it, in the site's one style (Global-10; frontend-new utils/practices.plainSource):
+    "Self-Study Report, pages 140 and 141", never "p." or "pp.", each document named once with its pages together; and
+    an acronym dropped where the words after it spell it out ("AQAR Annual Quality Assurance Report" -> "Annual Quality
+    Assurance Report"). Text it cannot read as a list of sources comes back with only "p."/"pp." spelled out."""
+    text = re.sub(r',\s*pp\.\s*', ', pages ', re.sub(r',\s*p\.\s*', ', page ', str(text or '').strip()))
+    pieces = re.split(r';\s*|(?<=\d),\s+(?=[A-Z][^,]*,\s*pages?\s)', text) if text else []
+    by_doc = {}
+    for piece in pieces:
+        found = re.match(r'^(.*?),\s*pages?\s+(.+)$', piece)
+        if not found:
+            return _drop_acronym(text)
+        pages = by_doc.setdefault(_drop_acronym(found.group(1).strip()), [])
+        for page in (x.strip() for x in re.split(r'\s*(?:,|\band\b|&)\s*', found.group(2))):
+            if page and page not in pages:
+                pages.append(page)
+    out = []
+    for doc, pages in by_doc.items():
+        pages = sorted(pages, key=lambda x: int(x) if x.isdigit() else 10 ** 9)
+        out.append(f'{doc}, page {pages[0]}' if len(pages) == 1
+                   else f"{doc}, pages {', '.join(pages[:-1])} and {pages[-1]}")
+    return '; '.join(out)
+
+
+def _drop_acronym(text):
     words = text.split(' ')
     if len(words) > 2 and words[0].isupper() and len(words[0]) >= 2 and words[0].isalpha():
         initials = ''.join(w[0] for w in re.split(r'[\s-]+', ' '.join(words[1:])) if w)
@@ -967,7 +988,8 @@ def build(payload, sentences=None):
             topic['partly_count'] = sum(1 for r in topic['requirements'] if r['status'] == 'partly')
             topic['shown_count'] = len(topic['evidenced']) - topic['partly_count']
             for r in topic['requirements']:
-                r['evidence_short'] = [short_source(e) for e in r['evidence_in']]
+                # One document named once with its pages together (Global-10): the sources as one merged line.
+                r['evidence_short'] = [short_source('; '.join(r['evidence_in']))] if r['evidence_in'] else []
     in_order = sorted(areas, key=lambda a: a['number'])
     page_of = {a['code']: a['card_page'] for a in ordered}
     score_of = {a['code']: a['score'] for a in areas}

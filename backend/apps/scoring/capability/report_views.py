@@ -272,7 +272,10 @@ def produce(run, event, audience, file_format, staff, draft, advice_id=None):
     elif audience in {'summary', 'detailed'}:
         template = 'scoring/report_leadership.html' if audience == 'summary' else 'scoring/report_detailed.html'
         from .presentation import NOTHING_YET
+        # The result's own date (Leadership-1, Results-15): the day the run was made, as the site's Reports tab and the
+        # download's name give it, on the cover and in every footer; never the day the PDF happened to be made.
         content = render_to_string(template, {'v': view, 'exported': payload['exported_at'], 'draft': draft,
+                                              'result_date': run.created_at,
                                               'nothing_yet': NOTHING_YET})
         timer.mark('page')
         if file_format == 'pdf':
