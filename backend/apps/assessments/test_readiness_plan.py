@@ -102,7 +102,9 @@ class TransformationPlanFlowTests(APITestCase):
         # Before writing: the outline the code alone gives, and the three durations with their projections.
         self.assertEqual(before['status'], 'not_started')
         self.assertFalse(before['plan']['written'])
-        self.assertEqual([d['label'] for d in before['durations']], ['3–6 months', '6–12 months', '12–18 months'])
+        # Q8 (4 Dec 2026): short, medium and long term, each with its length.
+        self.assertEqual([d['label'] for d in before['durations']], ['Short term', 'Medium term', 'Long term'])
+        self.assertEqual([d['length'] for d in before['durations']], ['about 6 months', 'about 12 months', 'about 18 months'])
         scores = [d['projection']['score'] for d in before['durations'][:2]]
         self.assertEqual(scores, sorted(scores))
         # 12–18 months takes in every practice: 100 for any college, so it is said in words, never as a number.

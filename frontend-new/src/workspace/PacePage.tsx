@@ -268,10 +268,12 @@ function WhereToStart({ v, plan, word, durations, goTask }: {
     const i = p ? p.tasks.findIndex((t) => t.recommended) : -1;
     return p && i >= 0 ? `${p.number}-${i + 1}` : '';
   };
-  const line = (code: string, lead: string | undefined) => {
+  const line = (code: string, lead: string | undefined, comes?: { word: string } | null) => {
     if (!plan) return lead ? <small className="first-lead">Suggested lead: {asName(lead)}</small> : null;
     const anchor = taskOf(code);
-    if (!anchor) return <small className="first-lead muted">Not in the {word} plan. This step comes in a longer time scale.</small>;
+    // Plan-6: say when the step comes, from the server's time_scale on the step (4 Dec 2026).
+    if (!anchor) return <small className="first-lead muted">Not in the {word} plan. {comes && comes.word !== word
+      ? `This step belongs to the ${comes.word} plan.` : 'This step comes in a longer time scale.'}</small>;
     return (
       <span className="first-line">
         {lead && <small>Suggested lead: {asName(lead)}</small>}
@@ -295,7 +297,7 @@ function WhereToStart({ v, plan, word, durations, goTask }: {
             <b className="n">{i + 1}</b>
             <div className="what">{p.title ? <><p className="t">{p.title}</p><p>{p.text}</p></> : <p className="t">{p.text}</p>}
               <small>Pillar {v.cards.find((c) => c.code === p.area_code)?.number ?? ''} · {p.area}</small></div>
-            <div className="step-panel"><div className="v6-kicker g">First step</div><p>{stop(p.step!.title)}</p>{line(p.area_code, p.step!.lead)}</div>
+            <div className="step-panel"><div className="v6-kicker g">First step</div><p>{stop(p.step!.title)}</p>{line(p.area_code, p.step!.lead, p.step!.time_scale)}</div>
           </div>
         ))}
         {others.length > 0 && <div className="first-divider v6-kicker">First step in the other {others.length === 6 ? 'six' : others.length} pillars</div>}
@@ -303,7 +305,7 @@ function WhereToStart({ v, plan, word, durations, goTask }: {
           <div key={c.code} className="first-row">
             <b className="n small">{c.number}</b>
             <div className="what"><p className="t">{c.name}</p></div>
-            <div><p>{stop(c.step!.title)}</p>{line(c.code, c.step!.lead)}</div>
+            <div><p>{stop(c.step!.title)}</p>{line(c.code, c.step!.lead, c.step!.time_scale)}</div>
           </div>
         ))}
       </div>
@@ -451,7 +453,8 @@ export function aimText(text: string) {
  * into 100 out of 100, so it is said in words rather than as a number (2 Dec 2026). */
 export function ProjectionText({ projection }: { projection: DurationOption['projection'] }) {
   if (projection.every_practice || projection.score === null) {
-    return <>the <strong>{projection.tier}</strong> tier</>;
+    // Plan-4: the reason there is no figure, said on the card.
+    return <>every requirement in place, the <strong>{projection.tier}</strong> tier</>;
   }
   return <>about {projection.score} out of 100, the <strong>{projection.tier}</strong> tier</>;
 }

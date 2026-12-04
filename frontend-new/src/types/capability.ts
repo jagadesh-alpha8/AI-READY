@@ -297,7 +297,10 @@ export interface ScreenStep {
   /** Since 3 Dec 2026: one "done when" line per practice, whether the lead is a generic role, and the lead as a
    * sentence's subject ("the IT Manager"). Absent from an older view. */
   done_when?: string[]; lead_suggested?: boolean; lead_the?: string;
-  written: boolean; first_step: string; area?: string; area_code?: string; area_score?: number;
+  written: boolean; first_step: string;
+  /** Plan-6: the shortest time scale whose plan takes this step in. */
+  time_scale?: { pace: string; name: string; word: string; length: string } | null;
+  area?: string; area_code?: string; area_score?: number;
   /** The pillar's number, 1 to 9 (v6 layout, 1 Dec 2026). */
   number?: number;
 }

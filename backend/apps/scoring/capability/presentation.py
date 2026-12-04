@@ -539,6 +539,11 @@ def with_the(office):
     return 'the ' + office
 
 
+def first_time_scale(practice_ids):
+    from .transformation_plan import first_time_scale as first
+    return first(practice_ids)
+
+
 def step_view(action):
     """A step as the reports print it: the title, its kind, what it builds on, who leads it and when it is done."""
     owner = action.get('owner') or {}
@@ -564,7 +569,10 @@ def step_view(action):
             # (done-when-3, 2 Dec 2026), so none is swapped for another sentence here.
             'done_when_text': _and(lines),
             'start': action.get('kind') == 'start', 'written': written, 'first_step': action.get('first_step') or '',
-            'have': action.get('have') or [], 'related': action.get('related') or []}
+            'have': action.get('have') or [], 'related': action.get('related') or [],
+            # Plan-6 (4 Dec 2026): the shortest time scale whose plan takes this step in, so a step beyond the chosen
+            # one can say when it comes.
+            'time_scale': first_time_scale([r['id'] for r in action.get('requirements') or [] if r.get('id')])}
 
 
 def card_view(area, step, word):
@@ -981,7 +989,8 @@ def for_screens(view):
     (build brief: one set of pieces, so the reports and the website can't drift apart), trimmed to what they show."""
     def step(s):
         return None if not s else {k: s.get(k) for k in ('title', 'kind', 'builds_on', 'lead', 'lead_suggested', 'lead_the',
-                                                        'done_when', 'done_when_text', 'start', 'written', 'first_step')}
+                                                        'done_when', 'done_when_text', 'start', 'written', 'first_step',
+                                                        'time_scale')}
     cards = []
     # The v6 layout (1 Dec 2026): the pillars in rubric order, numbered 1 to 9, as in the reports.
     for a in view.get('pillars') or view['cards']:
