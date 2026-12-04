@@ -19,8 +19,8 @@ test('practice words match the reports (In place / Partly in place / Not found)'
 
 test('practices line counts and agrees in number', () => {
   const p = { id: 'x', label: '', looked_for: '', done_when: '', status: 'shown' as const, status_at_start: 'not_shown' as const };
-  assert.equal(practicesLine({ practices: [p, p, p], practices_shown: 1 }), '1 of 3 practices in place');
-  assert.equal(practicesLine({ practices: [p], practices_shown: 0 }), '0 of 1 practice in place');
+  assert.equal(practicesLine({ practices: [p, p, p], practices_shown: 1 }), '1 of 3 requirements in place');
+  assert.equal(practicesLine({ practices: [p], practices_shown: 0 }), '0 of 1 requirement in place');
 });
 
 test('stage names', () => {
@@ -49,7 +49,7 @@ test('months', () => {
 test('tasks are grouped by phase in the pace, then the work beyond it last', () => {
   const groups = tasksByPhase([task('a', 'planned', 'Measuring results', true), task('b', 'planned', 'Foundations'),
     task('c', 'complete', 'Foundations'), task('d', 'planned', 'Putting them into practice'), task('e', 'planned', null)]);
-  assert.deepEqual(groups.map((g) => g.title), ['Foundations', 'Putting them into practice', 'Your own tasks', 'Later: beyond your pace']);
+  assert.deepEqual(groups.map((g) => g.title), ['Foundations', 'Putting them into practice', 'Your own tasks', 'Later: beyond your time scale']);
   assert.deepEqual(groups[0].tasks.map((t) => t.id), ['b', 'c']);
   assert.ok(groups[3].later);
 });
@@ -80,6 +80,6 @@ test('a pillar line counts tasks out of its tasks, and practices out of the whol
   const t = (status: string, later = false) => ({ status, later }) as never;
   const dim = (evidenced: number) => ({ practices: 6, evidenced }) as never;
   const goal = { tasks: [t('complete'), t('planned'), t('complete', true)], dimensions: [dim(1), dim(1), dim(2), dim(1)] };
-  assert.equal(tasksLine(goal as never, 2), "1 of 2 tasks done · at the last assessment, 5 of this pillar's 24 practices were in place");
+  assert.equal(tasksLine(goal as never, 2), "1 of 2 tasks done · at the last assessment, 5 of this pillar's 24 requirements were in place");
   assert.equal(tasksLine({ tasks: [], dimensions: [] } as never, 1), '0 of 1 task done');
 });

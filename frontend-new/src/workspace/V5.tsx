@@ -43,7 +43,7 @@ export function HowToRead({ v, page = 'page' }: { v: ScreenView; page?: string }
   return (
     <section className="v5-howto" aria-label={`How to read this ${page}`}>
       <h2>How to read this {page}</h2>
-      <p>We read the {v.documents.toLocaleString('en-IN')} documents you sent against {v.requirements} practices in nine areas of AI readiness.
+      <p>We read the {v.documents.toLocaleString('en-IN')} documents you sent against {v.requirements} requirements in nine areas of AI readiness.
         Every score is out of 100 and counts only what those documents show: something you do but have not written down appears as missing.
         {v.stage1 && v.held_whole > 0 && ' The lighter part of a bar is still to be confirmed by your follow-up answers and the documents that support them.'}</p>
     </section>
@@ -132,8 +132,8 @@ export function NextLevelV5({ v }: { v: ScreenView }) {
       {/* The v6 wording (1 Dec 2026), as the reports print it, for a result without the executive summary. */}
       <p>{label('foundations_line', { word: v.word_title || v.institution_word, score: v.basics.whole })}
         {v.basics.reaches_next ? ` That is ${v.basics.level}.`
-          : ` To reach ${v.level.next}, the practices that show them in use are needed as well.`}
-        {' '}The foundational practices are the first two in each dimension: those that show a thing has been set up.</p>
+          : ` To reach ${v.level.next}, the requirements that show them in use are needed as well.`}
+        {' '}The foundational requirements are the first two in each indicator: those that show a thing has been set up.</p>
     </section>
   );
 }
@@ -202,7 +202,7 @@ export function Practice({ p, stage1, followUp }: { p: ScreenPractice; stage1: b
       <i className={`v5-mk ${p.status}`} aria-hidden="true" />
       <div>
         <div className="v5-ps"><strong>{p.label_short}</strong><span className={`v5-st ${p.status}`}>{p.label === 'Not started' ? 'Not started' : STATUS[p.status]}</span></div>
-        <p><em>Standard</em> {p.looked_for}</p>
+        <p><em>Expected standard</em> {p.looked_for}</p>
         {(p.found || p.why) && <p><em>Finding</em> {[p.found, p.why].filter(Boolean).join(' ')}</p>}
         {where && (
           <p className="v5-ev"><em>Source</em> {where}
@@ -211,7 +211,7 @@ export function Practice({ p, stage1, followUp }: { p: ScreenPractice; stage1: b
           </p>
         )}
         {passage && p.quote && <p className="v5-q">“{p.quote}” <small>{p.source}</small></p>}
-        {p.status === 'missing' && p.records && <p><em>Records that would evidence it</em> {p.records}</p>}
+        {p.status === 'missing' && p.records && <p><em>Records that would show it</em> {p.records}</p>}
         {followUp && <p><Link className="text-btn v5-fu" to={followUp}>Answer this in the follow-up questions</Link></p>}
         {stage1 && p.follow_up && <p><em>To be confirmed</em> {p.follow_up}</p>}
         {p.status !== 'shown' && (p.next_step || p.done_when) && <p><em>Recommended</em> {p.next_step || `Complete when ${p.done_when.charAt(0).toLowerCase()}${p.done_when.slice(1)}`}</p>}

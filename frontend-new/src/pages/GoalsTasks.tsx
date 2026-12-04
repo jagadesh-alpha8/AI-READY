@@ -4,7 +4,8 @@ import { ActionDialog, Empty, ErrorState, Loading, Notice, PageHeading, PageLink
 import { useAccess } from '../hooks/useAccess';
 import { useCycle } from '../hooks/useCycle';
 import { aimText, DimensionStandings, SuggestedSteps } from '../workspace/PacePage';
-import { asLine, FactRows } from '../workspace/FactRows';
+import { asLine, asName, FactRows } from '../workspace/FactRows';
+import { StatusWord, TaskFlag } from '../workspace/StatusKey';
 import { useResource } from '../hooks/useResource';
 import {
   addTask, getPlan, getReadinessPlan, refreshReadinessPlan, updateInitiative, updateTask,
@@ -12,7 +13,7 @@ import {
 import type { ImprovementPlan, PlanInitiative, PlanStatus, ReadinessGoal, ReadinessPlan, ReadinessTask, Sprint } from '../types/api';
 import { errorMessage } from '../utils/errors';
 import { date, initials } from '../utils/format';
-import { afterLine, monthsLabel, PLAN_STATUSES, PRACTICE_WORDS, practiceTone, stageName, tasksByPhase, tasksLine, whoLeads } from '../utils/readinessPlan';
+import { afterLine, monthsLabel, phaseWords, PLAN_STATUSES, stageName, tasksByPhase, tasksLine, whoLeads } from '../utils/readinessPlan';
 
 export function GoalsTasks() {
   return <RequireSprint>{(sprint) => <GoalsBody sprint={sprint} />}</RequireSprint>;
@@ -45,9 +46,9 @@ function GoalsBody({ sprint }: { sprint: Sprint }) {
       <>
         <PageHeading page="goals" />
         <Empty title={data.reason === 'not_written' || data.reason === 'not_chosen' ? 'Choose a time scale first' : 'Your goals appear once your result is published'}
-          action={data.reason === 'not_published' ? undefined : <PageLink to="plan">Choose a pace</PageLink>}>
+          action={data.reason === 'not_published' ? undefined : <PageLink to="plan">Choose a time scale</PageLink>}>
           {data.reason === 'not_written' || data.reason === 'not_chosen'
-            ? 'Your goals are made from your transformation plan. Look at the three time scales under Choose a pace, then choose one. The choice sets the due dates here and stays fixed until the next assessment.'
+            ? 'Your goals are made from your transformation plan. Look at the three time scales under Choose a time scale, then choose one. The choice sets the due dates here and stays fixed until the next assessment.'
             : data.reason === 'unreadable'
               ? 'The published result could not be read. InGage staff have been shown this message too.'
               : data.staff
@@ -77,7 +78,7 @@ function GoalsBody({ sprint }: { sprint: Sprint }) {
       <PageHeading page="goals" />
       {msg && <Notice tone={msg.tone} onClose={() => setMsg(null)}>{msg.text}</Notice>}
       <Notice tone="info">
-        Completing a task does not change your score. A practice counts as in place when a new assessment finds its
+        Completing a task does not change your score. A requirement counts as in place when a new assessment finds its
         record in your documents and that result is published.
       </Notice>
       {data.newer_result && data.measured_against && (
@@ -100,7 +101,7 @@ function GoalsBody({ sprint }: { sprint: Sprint }) {
           <p className="muted" style={{ margin: 0 }}>
             Made from your {stageName(data.source.stage)}. The plan: <strong>{pace?.duration || data.pace}</strong>,
             chosen on {date(data.chosen_at || data.starts_on)}{data.chosen_by ? ` by ${data.chosen_by}` : ''}. Due dates count
-            from that day{pace ? `: ${pace.phases.map((p) => `${monthsLabel(p.from, p.to)}, ${p.name.toLowerCase()}`).join('; ')}` : ''}.
+            from that day{pace ? `: ${pace.phases.map((p) => `${monthsLabel(p.from, p.to)}, ${phaseWords(p.name).toLowerCase()}`).join('; ')}` : ''}.
             The time scale stays fixed until the next assessment.
           </p>
         </div>
@@ -115,8 +116,8 @@ function GoalsBody({ sprint }: { sprint: Sprint }) {
       </div>
 
       {data.goals.length === 0 ? (
-        <Empty title="Every practice is in place" action={<PageLink to="actions">See your steps</PageLink>}>
-          Your published result shows every practice in every pillar.
+        <Empty title="Every requirement is in place" action={<PageLink to="actions">See your steps</PageLink>}>
+          Your published result shows every requirement in every pillar.
         </Empty>
       ) : (
         <div className="action-list">
@@ -156,26 +157,30 @@ function GoalsBody({ sprint }: { sprint: Sprint }) {
                     {g.dimensions && g.dimensions.length > 0 && <DimensionStandings dimensions={g.dimensions} />}
                     {tasksByPhase(g.tasks).map((group) => (
                       <section key={group.key}>
-                        <strong style={{ display: 'block', marginTop: 10 }}>{group.title}</strong>
+                        <strong style={{ display: 'block', marginTop: 10 }}>{phaseWords(group.title)}</strong>
                         {group.tasks.map((t) => {
                           const lead = whoLeads(t);
                           return (
                             <div key={t.id} className="task-row">
                               <span>
-                                {t.recommended && <Pill tone="good" label="Start here" />}
-                                {t.kind === 'check_first' && <> <Pill tone="neutral" label="Check first" /></>}
+                                {(t.recommended || t.kind === 'check_first') && (
+                                  <span className="plan-task-head">
+                                    {t.recommended && <TaskFlag kind="start" />}
+                                    {t.kind === 'check_first' && <TaskFlag kind="check" />}
+                                  </span>
+                                )}
                                 <b style={{ display: 'block' }}>{t.title}</b>
                                 {t.detail && t.steps.length === 0 && <small className="cell-sub">{t.detail}</small>}
                                 <FactRows rows={[
-                                  t.owner ? { label: 'Responsible', text: asLine(t.owner) } : { label: 'Suggested lead', text: asLine(lead.name) },
+                                  t.owner ? { label: 'Responsible', text: asName(t.owner) } : { label: 'Suggested lead', text: asName(lead.name) },
                                   { label: 'Due', text: t.due_date ? `${date(t.due_date)}${t.overdue ? ' (overdue)' : ''}` : 'No date yet' },
-                                  { label: 'Suggested size', text: asLine(t.scope) },
-                                  { label: 'Builds on', text: asLine(t.builds_on) },
-                                  { label: 'Comes after', text: t.after?.length ? asLine(afterLine(t.after).replace(/^After: /, '')) : '' },
+                                  { label: 'Suggested size', text: asName(t.scope) },
+                                  { label: 'Builds on', text: asName(t.builds_on) },
+                                  { label: 'Comes after', text: t.after?.length ? asName(afterLine(t.after).replace(/^After: /, '')) : '' },
                                   // A plain task's title is already its practice's standard ("done when" line).
-                                  ...(t.completes.length > 0
-                                    ? t.completes.map((c) => ({ label: 'Done when', text: t.written ? asLine(c.done_when) : '' }))
-                                    : [{ label: 'Done when', text: t.evidence_due ? asLine(t.evidence_due) : '' }]),
+                                  t.completes.length > 0
+                                    ? { label: 'Done when', text: t.written ? <ul className="done-list">{t.completes.map((c, i) => <li key={i}><span>{asLine(c.done_when)}</span></li>)}</ul> : '' }
+                                    : { label: 'Done when', text: t.evidence_due ? asLine(t.evidence_due) : '' },
                                 ]} />
                                 {t.steps.length > 0 && <SuggestedSteps steps={t.steps} spending={t.spending} />}
                                 {data.editable && <button className="text-btn" onClick={() => setEditing({ kind: 'task', task: t })}>Edit</button>}
@@ -195,12 +200,12 @@ function GoalsBody({ sprint }: { sprint: Sprint }) {
 
                     <button className="text-btn" style={{ marginTop: 12 }} aria-expanded={showPractices === g.id}
                       onClick={() => setShowPractices(showPractices === g.id ? null : g.id)}>
-                      {showPractices === g.id ? 'Hide' : 'Show'} the {g.practices.length} practice{g.practices.length === 1 ? '' : 's'} this pillar asks you to show
+                      {showPractices === g.id ? 'Hide' : 'Show'} the {g.practices.length} requirement{g.practices.length === 1 ? '' : 's'} this pillar asks you to show
                     </button>
                     {showPractices === g.id && g.practices.map((p) => (
                       <div key={p.id} className="task-row">
-                        <span><b>{p.label}</b><small className="cell-sub">Complete when {p.done_when}</small></span>
-                        <Pill tone={practiceTone(p.status)} label={PRACTICE_WORDS[p.status]} />
+                        <span><b>{p.label}</b><small className="cell-sub">Done when {p.done_when}</small></span>
+                        <StatusWord status={p.status} />
                       </div>
                     ))}
                   </div>

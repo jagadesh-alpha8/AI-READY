@@ -258,7 +258,7 @@ def build_report_view(report, actions):
                     if cite not in basis:
                         basis.append(cite)
             priorities.append({'title': goal['title'], 'area_key': goal['target_condition_ids'][0].rsplit('.', 1)[0],
-                'reason': ('Verify unresolved practices before implementation; they are not presumed absent.' if goal['conditional'] else 'The recorded requirements identify a documented development need.'),
+                'reason': ('Verify unresolved requirements before implementation; they are not presumed absent.' if goal['conditional'] else 'The recorded requirements identify a documented development need.'),
                 'steps': goal['improvement_steps'],
                 'evidence_steps': advice_steps + goal['evidence_steps'],
                 'improvement_steps': goal['improvement_steps'],

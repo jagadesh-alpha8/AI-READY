@@ -67,9 +67,9 @@ def dimensions_note(areas):
         return ''
     best = max(topics, key=lambda t: t['score'] or 0)
     empty = sum(1 for t in topics if not whole(t['score'] or 0))
-    note = f"Dimension {best['number']} is the strongest, at {whole(best['score'] or 0)}" if best['score'] else ''
+    note = f"Indicator {best['number']} is the strongest, at {whole(best['score'] or 0)}" if best['score'] else ''
     if empty:
-        tail = (f"{NUMBER_WORDS[empty].lower() if empty < 10 else empty} dimension{'s' if empty != 1 else ''} "
+        tail = (f"{NUMBER_WORDS[empty].lower() if empty < 10 else empty} indicator{'s' if empty != 1 else ''} "
                 f"{'have' if empty != 1 else 'has'} nothing in place")
         note = f'{note}; {tail}' if note else tail[:1].upper() + tail[1:]
     return note + '.' if note else ''
@@ -263,7 +263,7 @@ def topic_line(rows):
             parts.append(f"{join(names)} {'is' if len(names) == 1 else 'are'} {STATUS_WORDS[key]}")
     if groups['missing']:
         if not parts:
-            return 'None of these practices is found in the documents reviewed.'
+            return 'None of these requirements is found in the documents reviewed.'
         parts.append(f"{join(low(groups['missing']))} {'is' if len(groups['missing']) == 1 else 'are'} "
                      f"{STATUS_WORDS['missing']}")
     text = '; '.join(parts)

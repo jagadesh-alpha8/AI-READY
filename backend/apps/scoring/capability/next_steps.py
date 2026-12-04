@@ -69,10 +69,12 @@ ACTION_VERBS = frozenset('''Add Adopt Agree Align Appoint Approve Assess Assign 
 Designate Develop Document Embed Establish Extend Formalise Hold Include Integrate Introduce Issue Keep Link List Map
 Measure Name Pilot Prepare Publish Record Run Schedule Set Share Start Track Train Update Use Write'''.split())
 CONFIRM = re.compile(r'^(?:Confirm and document|Document)\b')
-INTERNAL = re.compile(r'\b(?:credit(?:ed)?|indicator|rubric|requirement|passage|P\d+)\b', re.I)
+#: Since 4 Dec 2026 "indicator" and "requirement" are the reader's words again (pillars, indicators, requirements), so
+#: they are no longer refused.
+INTERNAL = re.compile(r'\b(?:credit(?:ed)?|rubric|passage|P\d+)\b', re.I)
 #: Internal words a college's own documents also use ("credit course", "Choice Based Credit System", "programme
 #: requirements"): allowed when the passages themselves use the word, refused otherwise.
-COLLEGE_WORDS = {'credit', 'credits', 'requirement', 'requirements'}
+COLLEGE_WORDS = {'credit', 'credits'}
 NOT_FOUND_WORDS = re.compile(r'\b(?:not evidenced|did not find|not found|not yet in place|have not yet|not started|'
                              r'do(?:es)? not (?:yet )?show|not (?:yet )?(?:on record|written down))\b', re.I)
 COMMON_CAPITALS = {'AI', 'I', 'We', 'You', 'Your', 'Our', 'This', 'That', 'These', 'Those', 'The', 'A', 'An', 'It',
@@ -295,31 +297,31 @@ def stored(run_id, event_id):
 
 TASK = """Your task: one recommended next step for the institution, built only from the passages you are given.
 
-You are given ONE action that has already been chosen, the practice(s) it is about, and passages from the \
-institution's own documents. Each practice has its "label" and "standard" (what it asks, in the words the reader \
-sees), when it counts as done, and its status; and, in the assessors' working language, its "requirement" and \
-"parts". Write from the label, the standard and the done-when line; the requirement and parts say exactly what was \
-assessed and are never copied. Each passage has an id (P1, P2, ...), the document \
+You are given ONE action that has already been chosen, the requirement(s) it is about, and passages from the \
+institution's own documents. Each requirement has its "label" and "standard" (what it asks, in the words the reader \
+sees), when it counts as done, and its status; and, in the assessors' working language, its "requirement" field and \
+"parts". Write from the label, the standard and the done-when line; the "requirement" field and the parts say exactly \
+what was assessed and are never copied. Each passage has an id (P1, P2, ...), the document \
 and page it comes from, and a role:
-- "credited": the assessment found this passage evidences part of this practice.
-- "seen": read for this dimension; it may or may not bear on the practice.
+- "credited": the assessment found this passage evidences part of this requirement.
+- "seen": read for this indicator; it may or may not bear on the requirement.
 - "related": from elsewhere in the documents, close to what this step is about (a policy, office, system, programme \
-or record nearby). Some were credited for another practice ("credited_elsewhere": true), some not at all. It may be \
-something to build on; it is never evidence that this practice exists.
+or record nearby). Some were credited for another requirement ("credited_elsewhere": true), some not at all. It may be \
+something to build on; it is never evidence that this requirement exists.
 - "ai_work": AI work the assessment confirmed the institution already does (a programme, workshop, project, \
 partnership), from any pillar. A step about "an AI initiative" or "an AI activity" can attach to one of these.
 Each passage has "close": true when it is a real starting point (credited here, AI work the institution does, or \
-something of the same kind as this practice). A passage with "close": false only shares words with the practice: \
+something of the same kind as this requirement). A passage with "close": false only shares words with the requirement: \
 never build a step on it alone.
 
-"starting_points" says what there is: credited (part of this practice is in place), like_this (something of the same \
+"starting_points" says what there is: credited (part of this requirement is in place), like_this (something of the same \
 kind exists), ai_work (AI work it could apply to). A good step usually joins two: apply something the institution \
 already does (like_this) to AI work it already runs (ai_work). When all three are false, the step is a "start".
 
 Write these fields:
 - kind: how the step starts.
   "extend": something the institution already has (a "credited", "seen" or "related" passage) can be extended or \
-adapted to this practice. Prefer this whenever a passage names a real starting point, for example extending a \
+adapted to this requirement. Prefer this whenever a passage names a real starting point, for example extending a \
 plagiarism policy to cover AI use. The action opens with a verb such as Extend, Add, Integrate or Adopt.
   "name": the thing exists, but who is responsible for it, or a record of it, is not documented. The action opens \
 with "Confirm and document" or "Document", and says what the document must contain, including the officer in charge \
@@ -330,16 +332,16 @@ would count, not a programme, and says so plainly. The action opens with a verb 
 Define. have and related are then empty.
 - action: one sentence of at most 20 words, opening with a verb, saying what the institution should do in its own \
 terms (its own offices, programmes, systems and documents where the passages name them). It is the step's title in \
-the report. Not a copy of the practice.
+the report. Not a copy of the requirement.
 - builds_on: a short noun phrase of at most 15 words naming what the step builds on, which the report prints after \
 "This builds on" ("the Plagiarism Policy and the Turnitin and DrillBit checks"). Name the thing itself, as the \
 passages name it; never a section, criterion or metric number, and never a document's heading or table title as if \
 it were the thing ("the list of documents the institution uploaded for its self-study", not "the list of documents \
 uploaded under Criteria 2 (2.4.4)"). Lower case unless it begins with a name. Empty for a "start".
-- have: at most three things the institution already has towards THIS practice, each one sentence citing the \
+- have: at most three things the institution already has towards THIS requirement, each one sentence citing the \
 "credited" passages it rests on in passage_ids. Empty when no passage is "credited".
 - related: at most three things the institution has that the step can build on, each citing "seen" or "related" \
-passages, and saying plainly that they are a starting point, not the practice itself.
+passages, and saying plainly that they are a starting point, not the requirement itself.
 - not_found: one sentence on what the documents do not show, beginning "The documents do not show" (or, where \
 the institution reported that it is not yet in place, saying so).
 - first_step: one concrete first step of at most 35 words, opening with a verb.
@@ -349,8 +351,8 @@ office fits, use a generic role of the form "the office responsible for ..." (ki
 empty). Never name a person.
 
 Further rules:
-- No codes, ids, scores or internal words (requirement, indicator, credit, rubric, passage) in any text.
-- Do not decide whether the practice is in place; the labels and points are given and are not yours to change."""
+- No codes, ids, scores or internal words (credit, rubric, passage) in any text.
+- Do not decide whether the requirement is in place; the labels and points are given and are not yours to change."""
 
 
 def prompt(word='institution'):
@@ -755,7 +757,7 @@ def validate(given, output, lenient=False):
     if not NOT_FOUND_WORDS.search(text['not_found']):
         problems.append('not_found must say what the documents do not show ("The documents do not show ...").')
     if not credited and lists['have']:
-        problems.append('have must be empty: nothing was credited for this practice; put what they can build on '
+        problems.append('have must be empty: nothing was credited for this requirement; put what they can build on '
                         'under related.')
     for field, items in lists.items():
         for n, item in enumerate(items, 1):

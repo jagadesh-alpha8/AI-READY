@@ -156,7 +156,7 @@ class ValidationTests(SimpleTestCase):
         related = json.loads(json.dumps(given))
         related['phases'][0]['practices'][0]['found'] = 'something related'
         _, _, problems = tp.validate(related, back, check)
-        self.assertTrue(any('only for practices where nothing was found' in p for p in problems), problems)
+        self.assertTrue(any('only for requirements where nothing was found' in p for p in problems), problems)
         _, _, problems = tp.validate({**given, 'result': 'final result'}, back, check)
         self.assertTrue(any('this is the final result' in p for p in problems), problems)
 

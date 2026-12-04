@@ -68,7 +68,7 @@ class ExecutiveSummaryTests(SimpleTestCase):
             'give 3': {'key_findings': [first]},
             # 3 Dec 2026: a priority is a plain title and a sentence, never pasted labels; findings list pillars apart.
             'title: a plain noun phrase': {'priorities': [dict(prio, title='')]},
-            'pastes practice labels': {'priorities': [dict(prio, text=f"Address {labels[0]} and {labels[1]}.")]},
+            'pastes requirement labels': {'priorities': [dict(prio, text=f"Address {labels[0]} and {labels[1]}.")]},
             'lists pillars by name': {'key_findings': [dict(first, text=first['text'] + f' {names[0]} and {names[1]}.')] * 3},
             'evidenced': {'priorities': [dict(prio, text=prio['text'] + ' It is not evidenced.')]},
         }

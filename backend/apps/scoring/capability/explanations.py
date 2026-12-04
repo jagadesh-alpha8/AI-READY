@@ -57,37 +57,37 @@ MAX_HEADLINE_CHARS = 160   # the pillar's conclusion, its title in the report (0
 
 ROWS_TASK = """Your task: the findings for one pillar of the assessment.
 
-You receive one pillar: its dimensions (key indicators) and their practices. For each practice you get its label and \
+You receive one pillar: its indicators and their requirements. For each requirement you get its label and \
 standard (its reader-facing wording), its result, the parts it asks for and how each was judged, quotations from the \
 institution's documents that the result rests on (each with an id and its document), the documents reviewed for it, \
 and what is still missing (assessor wording: understand it, do not copy it).
 
-For each practice write four fields:
+For each requirement write four fields:
 - found: only when something is in place (in full or in part): what the institution has, with the institution or \
 one of its offices as the subject ("The Internal Quality Assurance Cell (IQAC) runs an annual academic audit against \
-a set of indicators."). List the quotations it rests on in quote_ids, using only that practice's own \
+a set of indicators."). List the quotations it rests on in quote_ids, using only that requirement's own \
 quotation ids (every id in the pillar is different). The report prints the document and page beside \
 it, so the document need not be named. You may quote a few words in double quotes, exactly as given, when they read \
 as a whole phrase; a quotation cut off by the document's layout ("The firewall is upgraded to") is said in your own \
 words. Empty when nothing was found.
 - text: the result, in one or two sentences: in place; partly in place (what is in place, and what is not); or not \
 found in the documents reviewed. Concrete subject first ("No record shows what participants learned.").
-- looked: only when the practice is not in place in full: which documents were reviewed for it (at most three, by \
+- looked: only when the requirement is not in place in full: which documents were reviewed for it (at most three, by \
 name) and that they do not show it ("The Self-Study Report and the Annual Quality Assurance Report were reviewed; \
 neither shows a register of follow-up actions."). Empty when in place in full.
-- next_step: only when the practice is not in place in full: one recommendation that opens with a verb and says what \
+- next_step: only when the requirement is not in place in full: one recommendation that opens with a verb and says what \
 must exist when it is done ("Record each corrective action from the academic audit in one register, with the office \
 responsible for it."). Empty when in place in full.
 
-For each dimension, and for the pillar as a whole, write the same four fields as a short summary of at most three \
+For each indicator, and for the pillar as a whole, write the same four fields as a short summary of at most three \
 sentences each, conclusion first.
 
-For each dimension also write a verdict, which the detailed report prints under the dimension's name: one or two \
+For each indicator also write a verdict, which the detailed report prints under the indicator's name: one or two \
 sentences, at most 45 words in all, first what is in place, named as its quotations name it (a programme, policy, office, system), then what \
 is not. No numbers. When nothing is in place, say so plainly.
 
 Further rules:
-1. A practice that could not be judged because of a processing problem: say only that it will be checked again.
+1. A requirement that could not be judged because of a processing problem: say only that it will be checked again.
 2. If a result went down because the institution's own document contradicts it, say so plainly, citing the quotation.
 3. Use digits only for numbers that appear in the input; do not write numbers out in words unless a quotation does.
 4. Name documents only as they appear in the input (documents_read, documents_searched, quotations).
@@ -95,8 +95,8 @@ Further rules:
 
 CARD_TASK = """Your task: the pillar's card, which the leadership report prints for this pillar.
 
-You receive the pillar's name and definition and its finished findings: each dimension's verdict, and for each \
-practice its label, its result, what was found, and the quotations it rests on (each with an id). Write:
+You receive the pillar's name and definition and its finished findings: each indicator's verdict, and for each \
+requirement its label, its result, what was found, and the quotations it rests on (each with an id). Write:
 - headline: the pillar's conclusion in one sentence of at most 22 words, beginning "The {word}": what the {word} has \
 in this pillar, and the most important thing not yet shown. It is the pillar's title in the report. (Sample College: \
 "The College's digital infrastructure is established, but responsibility for its data and security is not \
@@ -105,10 +105,10 @@ documented.")
 place, named as the quotations name it, and what the documents do not show. No numbers.
 - strengths: two or three things the {word} has in this pillar, each one sentence that names the thing as its \
 quotation names it and draws a measured judgment, citing exactly one quotation (condition_id and quote_id) from a \
-practice in place in full or in part. Empty when nothing in the pillar is in place.
+requirement in place in full or in part. Empty when nothing in the pillar is in place.
 - gaps: two or three conditions the documents do not show, each one sentence with a short concrete subject, stated \
-once and without blame, listing the condition_ids of the practices it is about (practices not in place in full). \
-Never put a practice's label in the sentence: say what is missing in everyday words. Begin with the most basic. Vary the \
+once and without blame, listing the condition_ids of the requirements it is about (requirements not in place in full). \
+Never put a requirement's label in the sentence: say what is missing in everyday words. Begin with the most basic. Vary the \
 form: do not open every gap with "No".
 
 Some weak pillars come with closest_things_on_the_card: the starting points the card lists in place of strengths. For \
@@ -534,7 +534,7 @@ def _check(where, entry, scope, errors):
                 errors.append(f'{where}: {field} names "{name}", which is in none of its quotations.')
             if not scope['full']:
                 for word in strong_words(value, scope.get('raw', '')):
-                    errors.append(f'{where}: {field} says "{word}", more than a practice only partly in place '
+                    errors.append(f'{where}: {field} says "{word}", more than a requirement only partly in place '
                                   'carries. Say plainly what is in place and what is not ("has begun", "in part"); '
                                   'do not soften it with "appears" or "may".')
         for span in _spans(value):
@@ -646,7 +646,7 @@ def validate_rows(area, output):
             entry['found'], cited = '', []
         if set(cited) - ids:
             own = ', '.join(sorted(ids, key=_quote_order)) or 'none'
-            problems.append(f'{cid}: quote_ids {sorted(set(cited) - ids, key=_quote_order)} belong to other practices; '
+            problems.append(f'{cid}: quote_ids {sorted(set(cited) - ids, key=_quote_order)} belong to other requirements; '
                             f'its own quotations are {own}.')
         if credited and requirement['quotations'] and not (set(cited) & ids):
             problems.append(f'{cid}: it is credited, so found must rest on at least one of its quotations.')
@@ -821,7 +821,7 @@ def _check_card(raw, area, given, scope):
     # strengths (presentation.card_view) rather than falling back whole.
     credited = any(r['result'] == EVIDENCED and r['quotations'] for r in given.values())
     if credited and not strengths:
-        problems.append('area: give two or three strengths; a practice in this area is in place.')
+        problems.append('area: give two or three strengths; a requirement in this area is in place.')
     gaps = []
     for n, item in enumerate((raw.get('gaps') or [])[:MAX_CARD_ITEMS + 1], 1):
         text = clean((item or {}).get('text'))
@@ -830,7 +830,7 @@ def _check_card(raw, area, given, scope):
             problems.append(f'area: at most {MAX_CARD_ITEMS} gaps.')
             break
         if not text or not ids or any(c not in given or given[c]['result'] == EVIDENCED for c in ids):
-            problems.append(f'area: gap {n} must name the practices not in place that it is about.')
+            problems.append(f'area: gap {n} must name the requirements not in place that it is about.')
             continue
         sub = []
         _check(f'area gap {n}', {'found': '', 'text': text, 'looked': '', 'next_step': ''}, scope, sub)
@@ -899,9 +899,9 @@ def fallback_summary(requirements, name):
         pieces.append(f"{part} {'is' if part == 1 else 'are'} partly in place")
     if rest:
         pieces.append(f"{rest} {'is' if rest == 1 else 'are'} not found")
-    return {'found': '', 'text': f"Of the {len(results)} practices under {name}, {_list(pieces)}.",
+    return {'found': '', 'text': f"Of the {len(results)} requirements under {name}, {_list(pieces)}.",
             'looked': '',
-            'next_step': 'The recommendations under each practice show what would add most.' if rest or part else '',
+            'next_step': 'The recommendations under each requirement show what would add most.' if rest or part else '',
             'fallback': True}
 
 
@@ -975,24 +975,24 @@ def evidence_card(payload):
     without = [_in_sentence(n) for n, has, _ in dims if not has]
     partial = any(p for _, _, p in dims)
     if not with_:
-        headline = f"The {word}'s documents do not yet show the practices in this pillar."
+        headline = f"The {word}'s documents do not yet show the requirements in this pillar."
     elif not without:
-        headline = (f"The {word} has evidence in all {_count(len(dims))} dimensions of this pillar"
+        headline = (f"The {word} has evidence in all {_count(len(dims))} indicators of this pillar"
                     + (', much of it partial.' if partial else '.'))
     else:
-        rest = f"the other {_count(len(without))} dimension{'s' if len(without) != 1 else ''}"
+        rest = f"the other {_count(len(without))} indicator{'s' if len(without) != 1 else ''}"
         headline = f"The {word} has evidence in {_list(with_)}, but not in {rest} of this pillar."
         if len(headline) > MAX_HEADLINE_CHARS:
-            headline = (f"The {word} has evidence in {_count(len(with_))} of the {_count(len(dims))} dimensions of "
+            headline = (f"The {word} has evidence in {_count(len(with_))} of the {_count(len(dims))} indicators of "
                         f"this pillar, but not in {_list(without)}.")
         if len(headline) > MAX_HEADLINE_CHARS:
-            headline = f"The {word} has evidence in {_count(len(with_))} of the {_count(len(dims))} dimensions of this pillar."
+            headline = f"The {word} has evidence in {_count(len(with_))} of the {_count(len(dims))} indicators of this pillar."
     rows = [r for i in payload['indicators'] for r in i['requirements']]
     pick = lambda result: [_in_sentence(r['label']) for r in sorted((r for r in rows if r['result'] == result),
                                                                      key=_order)][:2]
     full, part, none = pick(EVIDENCED), pick(PARTLY), pick(NOT_EVIDENCED)
-    first = (f"Practices in place include {_list(full)}." if full else
-             f"Some practices are partly in place: {_list(part)}." if part else '')
+    first = (f"Requirements in place include {_list(full)}." if full else
+             f"Some requirements are partly in place: {_list(part)}." if part else '')
     second = f"The documents reviewed do not show {' or '.join(none)}." if none else ''
     verdict = ' '.join(x for x in (first, second) if x)
     if len(verdict) > MAX_VERDICT_CHARS:
@@ -1110,11 +1110,11 @@ def _repair_by_dimension(payload, passed, errors, model, word, take_call, skip_e
             shown, _ = _still_to_write(indicator, passed)
             piece = {**payload, 'indicators': [shown]}
             content = {**piece, 'instruction': (
-                'Write the area entry, this one dimension, and each practice under requirements, one entry each, '
+                'Write the area entry, this one indicator, and each requirement under requirements, one entry each, '
                 'fixing every problem listed. Do not leave any out.' if left else
-                'Write the area entry and this one dimension\'s summary, fixing every problem listed.') + (
-                ' The practices under accepted_practices are accepted already: write no entries for them, but base '
-                'the dimension\'s summary on them.' if 'accepted_practices' in shown else '')}
+                'Write the area entry and this one indicator\'s summary, fixing every problem listed.') + (
+                ' The requirements under accepted_practices are accepted already: write no entries for them, but base '
+                'the indicator\'s summary on them.' if 'accepted_practices' in shown else '')}
             if mine:
                 content['your_previous_answer_had_these_problems'] = mine[:40]
             calls += 1
@@ -1183,11 +1183,11 @@ def _explain_area(area, target, model, take_call, skip_error=None, verifier=None
             if left or indicator['code'] not in best['indicators']:
                 rest.append(shown)
         return json.dumps({**payload, 'indicators': rest, 'your_previous_answer_had_these_problems': problems[:40],
-                           'instruction': 'Some entries were accepted already. Write the area entry, every dimension '
-                                          'given here, and every practice under requirements, one entry each, fixing '
-                                          'every problem. Do not leave any out. Practices under accepted_practices '
+                           'instruction': 'Some entries were accepted already. Write the area entry, every indicator '
+                                          'given here, and every requirement under requirements, one entry each, fixing '
+                                          'every problem. Do not leave any out. Requirements under accepted_practices '
                                           'are accepted already: write no entries for them, but base their '
-                                          'dimension\'s summary on them.'}, ensure_ascii=False)
+                                          'indicator\'s summary on them.'}, ensure_ascii=False)
 
     passed, errors, calls = _ask(model, rows_prompt(word), json.dumps(payload, ensure_ascii=False),
                                  schema(ids, codes), 'score_explanations', take_call, skip_error, check_rows,

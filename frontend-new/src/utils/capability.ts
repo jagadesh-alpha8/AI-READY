@@ -214,9 +214,11 @@ export function heldLine(held?: DepthReserve | null): string | null {
 }
 /** The two stages a college sees (23 Nov): the Stage 1 result before the follow-up questions, and the Final AI-READY
  * Score once the follow-up stage is closed (publishing the final result closes it). */
-export const STAGE_ONE = 'Stage 1 result: Document Review';
-export const FINAL_SCORE = 'Final AI-READY Score';
-export const stageLabel = (stage?: string | null) => (stage === 'final' ? FINAL_SCORE : STAGE_ONE);
+export const STAGE_ONE = 'Stage 1 result: document review';
+/** In a sentence ("your final result"), as every other screen names it; "Final AI-READY Score" was an earlier name
+ * (4 Dec 2026). */
+export const FINAL_SCORE = 'final result';
+export const stageLabel = (stage?: string | null) => (stage === 'final' ? 'Final result' : STAGE_ONE);
 /** The tier is shown only on the final score: before the follow-ups the result is still open. */
 export const tierShown = (stage?: string | null) => stage === 'final';
 export const TIER_LATER = 'The tier is awarded on the final AI-READY Score, once the follow-up questions are complete.';

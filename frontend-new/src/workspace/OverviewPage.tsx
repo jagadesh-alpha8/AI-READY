@@ -168,7 +168,7 @@ function OverviewV5({ v, sprint, runId, final, closed, left }: {
           <TitleV6 v={v} kicker={final ? 'Final result' : 'Stage 1 result · from the documents'} />
           <ScaleV6 v={v} />
           <FindingsV6 v={v} />
-          <p className="muted v6-docs"><strong>How this was reached.</strong> InGage read the {v.documents.toLocaleString('en-IN')} document{v.documents === 1 ? '' : 's'}{v.pages ? ` (${v.pages.toLocaleString('en-IN')} pages)` : ''} the {v.word_title || v.institution_word} sent, and looked for {v.requirements} practices of an AI-ready institution, grouped into nine pillars. A practice counts only where a document shows it.</p>
+          <p className="muted v6-docs"><strong>How this was reached.</strong> InGage read the {v.documents.toLocaleString('en-IN')} document{v.documents === 1 ? '' : 's'}{v.pages ? ` (${v.pages.toLocaleString('en-IN')} pages)` : ''} the {v.word_title || v.institution_word} sent, and looked for {v.requirements} requirements of an AI-ready institution, grouped into nine pillars. A requirement counts only where a document shows it.</p>
         </div>
         <div className="v6-page"><PillarChartV6 v={v} /></div>
         {v.level.next && v.executive?.priorities.length ? <div className="v6-page"><PathV6 v={v} /></div> : <NextLevelV5 v={v} />}
@@ -210,7 +210,7 @@ function ReportsStrip({ sprintId, runId, final }: { sprintId: string; runId: str
     <section className="surface surface-pad v6-reports" aria-label="Your reports">
       <div>
         <h2>Your {final ? 'final' : 'Stage 1'} reports</h2>
-        <p className="muted">{open ? 'The leadership report is the short version for the board. The detailed report lists every practice, with the page it was found on.'
+        <p className="muted">{open ? 'The leadership report is the short version for the board. The detailed report lists every requirement, with the page it was found on.'
           : 'Your reports are being written. They can be downloaded here as soon as they are ready.'}</p>
         {busy && <p role="status">Preparing the report…</p>}
         {failed && <p role="alert">The report could not be downloaded. Try again, or open it from the Reports page.</p>}
@@ -248,7 +248,7 @@ function NextStepBox({ v, sprintId, runId, final, closed, left, step }: {
         <h2>Take the result to your board.</h2>
         {open ? (
           <>
-            <p>The leadership report is the short version for the board. The detailed report lists every practice, with the page it was found on.</p>
+            <p>The leadership report is the short version for the board. The detailed report lists every requirement, with the page it was found on.</p>
             <div className="row">
               <button className="btn-ol" disabled={busy} onClick={() => void get('summary')}>Download the leadership report</button>
               <button className="lnk" disabled={busy} onClick={() => void get('detailed')}>Download the detailed report</button>

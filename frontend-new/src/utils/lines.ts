@@ -8,6 +8,13 @@ export const asLine = (s: string | null | undefined) => {
   return /[.!?]$/.test(c) ? c : `${c}.`;
 };
 
+/** First letter up, no full stop: a name or a short phrase in a row ("Suggested lead: the Chief Information Officer",
+ * "Suggested size: one department, in the next semester"). A noun phrase with a full stop reads as cut off (4 Dec 2026). */
+export const asName = (s: string | null | undefined) => {
+  const t = (s || '').trim().replace(/\.$/, '');
+  return t ? t[0].toUpperCase() + t.slice(1) : '';
+};
+
 const WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
 /** "four suggested steps" */
 export const countWords = (n: number, noun: string) => `${WORDS[n] ?? n} ${noun}${n === 1 ? '' : 's'}`;

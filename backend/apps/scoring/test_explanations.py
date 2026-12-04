@@ -502,7 +502,7 @@ class ExplanationTests(SimpleTestCase):
                         else None)
         _, errors = explanations.validate(self.area, answer)
         own = ', '.join(q['id'] for q in full['quotations'])
-        self.assertIn(f"{self.full}: quote_ids ['{other}'] belong to other practices; its own quotations are {own}.",
+        self.assertIn(f"{self.full}: quote_ids ['{other}'] belong to other requirements; its own quotations are {own}.",
                       errors)
 
     def test_a_long_verdict_is_told_its_length(self):
