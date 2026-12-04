@@ -335,6 +335,10 @@ class ReadinessPlan(models.Model):
                                        related_name='+')
     created_by = models.ForeignKey('accounts.User', on_delete=models.SET_NULL, null=True, blank=True, related_name='+',
                                    help_text='Empty when made automatically on first opening.')
+    # The written transformation plan (CapabilityTransformationPlan id) the goals' text was last taken from. When the
+    # source run's plan is rewritten, the goals follow the new text (readiness_plan.sync; Plan-1, 4 Dec 2026).
+    # Empty: made before this was recorded, so the next read brings it in line.
+    written_plan_id = models.CharField(max_length=64, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
