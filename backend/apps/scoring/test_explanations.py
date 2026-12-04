@@ -70,8 +70,9 @@ def summary_from_input(payload):
     """A valid executive summary for the summary writer's input (explanations-0.8)."""
     word, overall = payload['institution_word'], payload['overall']
     written = [p for p in payload['pillars'] if p['headline']] or payload['pillars'][:1]
-    findings = [{'text': f"{p['name']}: a start has been made in this pillar, and much of it is not yet in place.",
-                 'pillar_codes': [p['code']]} for p in (written * 3)[:3]]
+    findings = [{'text': f"{p['name']}: a start has been made in this pillar" + ('.' if n == 0 else
+                                                                                  ', and much of it is not yet in place.'),
+                 'pillar_codes': [p['code']]} for n, p in enumerate((written * 3)[:3])]
     priorities = []
     for row in payload['foundations_not_in_place'][:3]:
         practice = row['practices'][0]
@@ -444,6 +445,8 @@ class ExplanationTests(SimpleTestCase):
             'second person': (self.full, lambda e: e.update(found='Your Strategic Plan sets an AI-enabled campus.')),
             'owner': (self.partial, lambda e: e.update(next_step='Name an owner for the Strategic Plan.')),
             'absence': (self.partial, lambda e: e.update(text='The institution lacks the rest of it.')),
+            # Results-3 (4 Dec 2026): being near something is not evidence of it.
+            'on the same page': (self.full, lambda e: e.update(found=e['found'] + ' An AI project is listed on the same page.')),
         }
         nothing = next(r['condition_id'] for r in self.area['indicators'][0]['requirements']
                        if r['result'] == 'not found')
@@ -453,6 +456,31 @@ class ExplanationTests(SimpleTestCase):
                 passed, errors = explanations.validate(self.area, answer)
                 self.assertTrue(errors, name)
                 self.assertNotIn(cid or nothing, passed['requirements'])
+
+    def test_partly_in_place_text_says_only_what_is_missing(self):
+        """Results-2 (walkthrough audit, 4 Dec 2026): the screens and the detailed report print text under "What is
+        missing" after found, so text that says found again is sent back; text about what is missing passes."""
+        def restating(entry, requirement):
+            if entry['condition_id'] == self.partial:
+                entry.update(found='The Governing Council approved the Strategic Plan, which sets an AI-enabled campus.',
+                             text='The Governing Council approved the Strategic Plan, but the documents do not show '
+                                  'who carries it out.')
+        passed, errors = explanations.validate(self.area, writer(self.area, spoil=restating))
+        self.assertTrue(any('says again what found says' in e for e in errors), errors)
+        self.assertNotIn(self.partial, passed['requirements'])
+
+        def missing_only(entry, requirement):
+            if entry['condition_id'] == self.partial:
+                entry.update(found='The Governing Council approved the Strategic Plan, which sets an AI-enabled campus.',
+                             text='The documents do not show who carries the Strategic Plan out.')
+        passed, errors = explanations.validate(self.area, writer(self.area, spoil=missing_only))
+        self.assertEqual(errors, [])
+        self.assertIn(self.partial, passed['requirements'])
+        self.assertIn('What is missing', explanations.rows_prompt())
+        self.assertEqual(explanations.restates('AI workshops for faculty are on record, covering Python.',
+                                               'AI workshops for faculty are on record, but the documents do not '
+                                               'show which role each is aimed at.'),
+                         'AI workshops for faculty are on record')
 
     def test_harmless_slips_are_repaired_not_rejected(self):
         """0.9 (run 4 on live, 1 Dec 2026): found on a practice with no credit, and looked or next_step on one shown in
@@ -615,6 +643,11 @@ class ExplanationTests(SimpleTestCase):
                                              {'document_id': 'b', 'filename': 'SSR criterion 3 data.pdf'}])
         self.assertEqual(clash, {'a': 'NAAC Self-Study Report', 'b': 'SSR criterion 3 data'})   # never one name twice
         self.assertEqual(explanations._readable(''), ('an uploaded document', None))
+        # Global-10 (4 Dec 2026): files the rule still names alike are cited by their exact file names.
+        copies = explanations.document_names([{'document_id': 'd0', 'filename': 'criteria 6 - d.pdf'},
+                                              {'document_id': 'd1', 'filename': 'criteria 6 - d (1).pdf'},
+                                              {'document_id': 'x', 'filename': 'criteria 6 - e.pdf'}])
+        self.assertEqual(copies, {'d0': 'Criteria 6 - d.pdf', 'd1': 'Criteria 6 - d (1).pdf', 'x': 'Criteria 6 (e)'})
         manifest = [{'document_id': f'c{n}', 'filename': f'criteria 3 - 3.{n}.pdf'} for n in range(5)]
         manifest += [{'document_id': 'ssr', 'filename': 'SSR.pdf'}, {'document_id': 'aq', 'filename': 'AQAR.pdf'},
                      {'document_id': 'bp', 'filename': 'Best Practice.pdf'}]

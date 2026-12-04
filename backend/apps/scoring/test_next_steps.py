@@ -98,8 +98,7 @@ def good(credited=True):
     return {'kind': 'extend', 'builds_on': 'the e-Varsity ERP records', 'action': 'Extend the e-Varsity ERP records into a register of the data each office holds.',
             'have': [{'text': 'The "e-Varsity ERP digitises student, faculty and staff data".', 'passage_ids': ['P1']}]
             if credited else [],
-            'related': [{'text': 'The Internal Quality Assurance Cell already reviews feedback; a starting point, '
-                                 'not a register.', 'passage_ids': ['P2']}],
+            'related': [{'text': 'The Internal Quality Assurance Cell already reviews feedback.', 'passage_ids': ['P2']}],
             'not_found': 'The documents do not show a list of the datasets and systems with what each holds.',
             'first_step': 'Ask the Board of Studies and the ERP team to list each system and the data it holds.',
             'owner': {'name': 'Internal Quality Assurance Cell', 'kind': 'named_in_documents', 'passage_id': 'P2'}}
@@ -174,6 +173,10 @@ class ValidationTests(SimpleTestCase):
             (lambda o: o.update(kind='name', have=[], related=[]), 'cite it under have or related'),
             (lambda o: o.update(have=[], related=[{'text': 'A workshop, a start.', 'passage_ids': ['P3']}]),
              'real starting point'),
+            # Results-5 (4 Dec 2026): the card says once that these are starting points.
+            (lambda o: o.update(related=[{'text': 'The Internal Quality Assurance Cell reviews feedback; a starting '
+                                                  'point, not AI guidance.', 'passage_ids': ['P2']}]),
+             'the card says that once'),
         ]
         for change, words in cases:
             with self.subTest(words=words):
@@ -337,7 +340,7 @@ class NextStepsFlowTests(APITestCase):
                 'action': (f"Extend the existing {payload['topic'].lower()} work to put this in place." if credited or others
                            else f"Establish a first version of this in the {payload['topic'].lower()} work."),
                 'have': [{'text': 'Part of this is already on record.', 'passage_ids': credited[:1]}] if credited else [],
-                'related': [{'text': 'This is a starting point, not the practice itself.', 'passage_ids': others[:1]}]
+                'related': [{'text': 'Something nearby is already on record.', 'passage_ids': others[:1]}]
                 if others else [],
                 'not_found': 'The documents do not show the rest of this.',
                 'first_step': 'Ask the people involved to write down how it works today.',

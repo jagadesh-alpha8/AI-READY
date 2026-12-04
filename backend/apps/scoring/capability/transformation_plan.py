@@ -58,7 +58,7 @@ from . import glossary
 
 logger = logging.getLogger(__name__)
 
-VERSION = 'transformation-plan-4'   # 4 (3 Dec 2026): in place / partly in place / not found, never "evidenced"; aims that complete "By the end:"; each step's "record" (what it leaves on file), stored as before under "submit". 3 (2 Dec 2026): one layer of how-to (the recommended step's first step is step 1), standalone wording, no framework placeholders; Harsha's pathway: check-first tasks, what is still missing, a proposed scope, what each step leaves on record. 2: suggested implementation steps under every task
+VERSION = 'transformation-plan-5'   # 5 (4 Dec 2026, walkthrough audit): "Start with" says how much to take on first (Plan-8); an aim covers every task of its phase (Plan-9); real posts as leads, the appointing body for a task that creates an office, no short forms (Plan-10, Q12); steps in the order done, results in a sensible home, spending only where money is involved (Plan-11); one name for each body, records in lower case with no full stop, titles that are instructions (Plan-12). 4 (3 Dec 2026): in place / partly in place / not found, never "evidenced"; aims that complete "By the end:"; each step's "record" (what it leaves on file), stored as before under "submit". 3 (2 Dec 2026): one layer of how-to (the recommended step's first step is step 1), standalone wording, no framework placeholders; Harsha's pathway: check-first tasks, what is still missing, a proposed scope, what each step leaves on record. 2: suggested implementation steps under every task
 STAGES = ('F', 'A', 'O')
 # The phases as the reader sees them; the model sees the keys of STAGE_KEYS.
 PHASE_NAMES = {'F': 'Foundations', 'A': 'Putting them into practice', 'O': 'Measuring results'}
@@ -297,7 +297,8 @@ Write:
 - aims: for each phase given, one phrase of at most 30 words that the report prints after "By the end:": what the \
 institution will have in this pillar once that phase is done, in its own terms, starting with the thing itself ("a \
 named office responsible for its digital and AI priority, and a named support contact for each digital service"). \
-Not "The institution will ...", and not a list of the requirements.
+It covers every task of that phase, the first included, and no other work. Not "The institution will ...", and not \
+a list of the requirements.
 - tasks: the work. Every requirement id given must appear in exactly one task, and a task covers requirements of one phase \
 only. Put requirements in one task only where one piece of work genuinely completes them all (at most three); otherwise \
 one task per requirement. For each task:
@@ -314,13 +315,15 @@ what "still_missing" lists, in the institution's terms, and never redoes what is
 digital work found, which the task takes further.
     "start": nothing found and nothing in the passages is a fair starting point (on a final result, the follow-up \
 questions have already asked); the first simple version that would count. builds_on is then empty.
-  - scope: the size of a first version that would count, as a proposal for the institution to confirm, at most 20 \
-words ("two departments, one existing course each, in the next semester"; "the student information system"). Small \
-numbers (one to five) are allowed here and only here. Empty where the requirement is institution-wide by nature (a \
-policy, a register).
+  - scope: how much to take on first, as a proposal for the institution to confirm: a short phrase of at most 20 words \
+that the report prints after "Start with", giving a size and the thing ("two departments, one existing course each, \
+in the next semester"; "one office: the student information system alone"). Never a list of what the task concerns \
+("the strategic plan and its AI priority" is not a size). Small numbers (one to five) are allowed here and only here. \
+Empty where the requirement is institution-wide by nature (a policy, a register).
   - action: one sentence of at most 20 words, opening with a verb (Extend, Adopt, Document, Establish, Assign, \
 Introduce, Integrate ...), saying what the institution should do in its own terms: its own offices, programmes, \
-systems and documents where the passages name them. Not a copy of the requirement.
+systems and documents where the passages name them. It is the task's title: an instruction that reads alone, never a \
+condition ("If the check finds nothing, …") or "Make sure …". Not a copy of the requirement.
   - how: at most two sentences (45 words together): the approach in brief. The suggested implementation, written \
 next, carries it out step by step and is what the reader sees, so this is its brief, not a step.
   - builds_on: a short noun phrase of at most 15 words naming what the task builds on, as the passages name it. Empty \
@@ -328,11 +331,17 @@ when no passage is a fair starting point.
   - owner: the office responsible. Use an office, body, committee or role NAMED in one of the passages (kind \
 "named_in_documents", with the passage id and the name copied exactly as written). Where no named office fits, a \
 generic role of the form "the office responsible for ..." (kind "suggested_role", passage_id empty), or the \
-"generic_owner" given. Never a person.
+"generic_owner" given; prefer a post every institution has (the Registrar, the Principal, the Dean of Academics, the \
+head of IT) over a long invented office. Where the task is to name or create an office or responsibility, the owner is \
+the body that appoints it (the Registrar or the Principal, as the passages name them), never the office that does \
+not exist yet. A short form is written in full ("the head of department", not "HoD"). Never a person.
 
 Further rules:
 - Build on what the institution has wherever a passage marked "close" shows a real starting point; never claim it has \
 something no passage shows.
+- One name for each thing: name each programme, unit, office and body the same way in every task, as the passages \
+name it, with the programme it belongs to; never treat two programmes as one, and never one body under several names \
+("the Entrepreneurship Development Cell" throughout, not also "the Incubation Cell"). No brackets inside brackets.
 - No quotations: never copy words from the passages inside quotation marks.
 - Keep each task in proportion: a first version that would count, never a large new budget, structure or programme.
 - No codes or ids (other than in practice_ids), scores, months, dates or internal words (credit, \
@@ -522,6 +531,7 @@ def validate(given, back, output):
         # Who leads it is repaired, never a reason to send the task back (3 Dec 2026, run 4: the owner line was most
         # of the problems left after the retries, and the retries spent the calls pillars 8 and 9 needed).
         owner = repaired_owner(owner, passages, given.get('generic_owner') or 'the office responsible for this area')
+        owner = appointing_owner(owner, action, passages)
         found += text_problems(f'{where} action', action, True)
         found += text_problems(f'{where} how', how, True)
         if builds_on:
@@ -561,6 +571,31 @@ def validate(given, back, output):
 ROLE = re.compile(r'^the [a-z][a-z\- ]*? responsible for \S.*$')
 
 
+#: Posts every institution has, allowed as a suggested lead in place of a long invented office (Plan-10, walkthrough
+#: audit of 4 Dec 2026).
+COMMON_POSTS = {p.lower(): p for p in ('the Registrar', 'the Principal', 'the Vice-Chancellor', 'the Dean of Academics',
+                                       'the head of IT', 'the head of department', 'the head of the institution')}
+#: A task whose work is to name or create an office or a responsibility (Q12, 4 Dec 2026).
+CREATES_OFFICE = re.compile(r'^(?:Assign|Designate|Appoint|Name|Nominate|Constitute|Set up|Create)\b|'
+                            r'\b(?:name|designate|appoint|assign)\w* (?:\w+ ){0,4}(?:office|officer|role|committee|cell|'
+                            r'responsib\w+)', re.I)
+APPOINTING = ('Registrar', 'Principal', 'Vice-Chancellor', 'Vice Chancellor')
+
+
+def appointing_owner(owner, action, passages):
+    """Q12 (decisions of 4 Dec 2026): where a task is itself to name or create an office, its lead is the body that
+    appoints it, never the office that does not exist yet ("The office responsible for data protection …" leading
+    "Assign … responsibility for personal and sensitive data"). The Registrar or the Principal as the passages name
+    them, else the head of the institution, suggested. Any lead the passages name is kept."""
+    if owner.get('kind') != 'suggested_role' or not CREATES_OFFICE.search(action or ''):
+        return owner
+    for title in APPOINTING:
+        for pid, passage in passages.items():
+            if re.search(rf'\b{re.escape(title)}\b', passage['text']):
+                return {'name': title, 'kind': 'named_in_documents', 'passage_id': pid}
+    return {'name': 'the head of the institution', 'kind': 'suggested_role', 'passage_id': ''}
+
+
 def repaired_owner(owner, passages, generic):
     """A usable owner: a name copied from its passage (or from any passage that has it), a plain role ("the office
     responsible for the ERP system": capitalised words only where the passages use them), or else the pillar's
@@ -574,6 +609,8 @@ def repaired_owner(owner, passages, generic):
             for pid, passage in passages.items():
                 if _norm(name) in _norm(passage['text']):
                     return {**owner, 'passage_id': pid}
+        elif kind == 'suggested_role' and name.lower() in COMMON_POSTS:
+            return {**owner, 'name': COMMON_POSTS[name.lower()]}
         elif kind == 'suggested_role' and ROLE.match(name):
             own = ' '.join(p['text'] for p in passages.values())
             capitals = [w for w in re.findall(r"\b[A-Z][\w'&\-]*", name) if w not in ('IT', 'AI')]
@@ -626,9 +663,15 @@ for word in the report. Write only the steps that follow it (one to five), conti
 repeat or reword it. Give what that first step leaves on file in "first_step_record".
 - Each step has two parts. "step": one sentence of at most 30 words, opening with what to do (Ask, Draft, Hold, \
 Collect, Agree, Circulate, Record, File, Review, Present, Assign, Pilot ...). "record": what the step leaves on \
-file that someone could check later, a short noun phrase of at most 15 words ("the draft escalation route", "the \
-minutes of the meeting that approved it", "the list of courses with their leads"). The report prints it as "Record \
-to keep"; nothing is sent anywhere.
+file that someone could check later, a short noun phrase of at most 15 words, in lower case unless it begins with a \
+name, with no full stop ("the draft escalation route", "the minutes of the meeting that approved it", "the list of \
+courses with their leads"). The report prints it as "Record to keep"; nothing is sent anywhere.
+- Steps run in the order they are done: a step never uses what a later step produces (send the question before \
+filing the replies).
+- Put each result where the people it concerns will look for it: a governing body's decision route in its own rules \
+or minutes, a teaching change in the course's own documents; never in a system or procedure meant for something \
+else (a governing body's route does not belong in the staff appraisal system or the complaints guidance).
+- Name each programme, unit and body exactly as the task names it, in every step.
 - Concrete: who does it, through which office, committee, meeting, document, system, programme or service, and what \
 it produces. Use the names the passages give. Where they name none, describe the kind of thing in plain lower-case \
 words ("the office responsible for IT", "a plagiarism-detection service", "the department's staff meeting"), never a \
@@ -637,7 +680,8 @@ brand, product or organisation the passages do not name.
 says who keeps it.
 - Stay inside the task: nothing its requirements do not ask for.
 - In proportion: existing bodies, meetings, documents and systems first.
-- Where a requirement genuinely needs spending, hiring, a purchase or outside help (computing, a tool, a trainer), \
+- Mention spending, budgets, purchases or hiring only where the task cannot be done without them; a list, a form, a \
+meeting or a review needs none. Where a requirement genuinely needs spending, hiring, a purchase or outside help (computing, a tool, a trainer), \
 recommend it the way a careful finance office would expect, in this order: first check what the institution already \
 has that could serve (an existing licence, system, staff member or partnership, or a free or shared option); then \
 propose the smallest version that would count (a pilot, one department, a short-term arrangement); say what it is \
@@ -693,6 +737,22 @@ def steps_given(base, tasks, practices):
     return {'college': base['college'], 'pillar': base['pillar'], 'passages': base['passages'], 'tasks': rows}
 
 
+#: Words a "Record to keep" phrase may open with that are not names: written in lower case (Plan-12, walkthrough audit of
+#: 4 Dec 2026: "The draft referral section" beside "the draft AI-use section").
+RECORD_OPENERS = {'the', 'a', 'an', 'draft', 'minutes', 'list', 'signed', 'approved', 'written', 'updated', 'final',
+                  'copy', 'notes', 'record', 'records', 'register', 'letter', 'one', 'each', 'agreed', 'filed',
+                  'completed', 'dated', 'revised', 'circulated', 'summary', 'report', 'form', 'forms', 'replies'}
+
+
+def record_phrase(text):
+    """A "Record to keep" phrase in one form: lower case unless it opens with a name, no full stop."""
+    text = (text or '').strip().rstrip('.').strip()
+    first = text.split(' ', 1)[0] if text else ''
+    if first[:1].isupper() and first[1:].islower() and first.lower() in RECORD_OPENERS:
+        text = first.lower() + text[len(first):]
+    return text
+
+
 def first_step_of(task):
     """The fixed first implementation step: a pinned recommended step's own first step, as the reports print it."""
     return (task.get('how') or '').strip() if task.get('recommended') else ''
@@ -726,7 +786,7 @@ def validate_steps(given, output, asked, accepted=None):
         tid = item.get('task_id')
         # The model's "record" is stored as "submit", as plans written before 3 Dec 2026 hold it.
         rows = [{'step': _clean((x or {}).get('step')),
-                 'submit': _clean((x or {}).get('record') or (x or {}).get('submit'))}
+                 'submit': record_phrase(_clean((x or {}).get('record') or (x or {}).get('submit')))}
                 for x in item.get('steps') or [] if isinstance(x, dict) and _clean((x or {}).get('step'))]
         steps = [r['step'] for r in rows]
         found = []
@@ -743,7 +803,7 @@ def validate_steps(given, output, asked, accepted=None):
         least, most = (MIN_STEPS - 1, MAX_STEPS - 1) if fixed else (MIN_STEPS, MAX_STEPS)
         if not least <= len(steps) <= most:
             found.append(f'{tid}: give {least} to {most} steps' + (' after its first_step.' if fixed else '.'))
-        first_submit = _clean(item.get('first_step_record') or item.get('first_step_submit')) if fixed else ''
+        first_submit = record_phrase(_clean(item.get('first_step_record') or item.get('first_step_submit'))) if fixed else ''
         if fixed:
             found += submit_problems(f'{tid} first_step', first_submit)
         for n, (step, row) in enumerate(zip(steps, rows), 2 if fixed else 1):
@@ -777,8 +837,12 @@ def validate_steps(given, output, asked, accepted=None):
 
 
 # Words that mark a step as spending money or taking on people: the task is marked "needs spending approval".
-SPENDING = re.compile(r'\b(budget\w*|purchas\w*|procur\w*|buy\w*|hir(e|es|ed|ing)\b|recruit\w*|subscri\w*|'
-                      r'licen[cs]\w*|consultan\w*|vendor\w*|supplier\w*|fund(s|ed|ing)?\b|spend\w*|cost\w*)',
+#: Words that mean the step spends money. "Fund" and "cost" alone are not among them (Plan-11, walkthrough audit of 4
+#: Dec 2026: a task to record decisions about funding AI projects, whose steps were a list, a form, a meeting and
+#: reviews, was marked "May need spending approval").
+SPENDING = re.compile(r'\b(purchas\w*|procur\w*|buy\w*|hir(e|es|ed|ing)\b|recruit\w*|subscri\w*|'
+                      r'licen[cs](e|es|ing)\b|consultan\w*|vendor\w*|supplier\w*|spend\w*|'
+                      r'budget (?:approval|request|proposal|line|head)\w*|approves? (?:the )?(?:\w+\'s )?budget)',
                       re.IGNORECASE)
 
 

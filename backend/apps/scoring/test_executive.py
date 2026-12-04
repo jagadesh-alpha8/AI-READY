@@ -71,6 +71,9 @@ class ExecutiveSummaryTests(SimpleTestCase):
             'pastes requirement labels': {'priorities': [dict(prio, text=f"Address {labels[0]} and {labels[1]}.")]},
             'lists pillars by name': {'key_findings': [dict(first, text=first['text'] + f' {names[0]} and {names[1]}.')] * 3},
             'evidenced': {'priorities': [dict(prio, text=prio['text'] + ' It is not evidenced.')]},
+            # Overview-3 (4 Dec 2026): the first finding is the main strength, never a gap.
+            'the first finding is the main strength': {'key_findings': [
+                dict(first, text='No review of AI results is on record in this pillar.')] + good['key_findings'][1:]},
         }
         for words, change in cases.items():
             with self.subTest(words):

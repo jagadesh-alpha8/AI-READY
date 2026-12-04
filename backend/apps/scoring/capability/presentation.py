@@ -307,7 +307,11 @@ READER_RECORDS = {
         'standard operating procedure naming a human review step for an AI use',
     'access-control SOP': 'access-control procedure',
     'backup and recovery SOP': 'backup and recovery procedure',
-    'custodian named in an order or SOP': 'custodian named in an order or standard operating procedure',
+    'custodian named in an order or SOP': 'the person named, in an office order or a written procedure, to keep the '
+                                          'records',
+    # Results-11 (walkthrough audit, 4 Dec 2026): "control" and "custodian" are consultants' words.
+    'follow-up review of a revised control': 'follow-up review of a revised rule',
+    'register with custodians': 'register naming who keeps each dataset or system',
     'service owner named in an order or SOP':
         'officer responsible for the service, named in an order or standard operating procedure',
     'inventory with owner column': 'inventory naming who is responsible for each item',
@@ -727,10 +731,22 @@ def near_boundary(score, final):
     return None
 
 
-def follow_up_effect(held_whole):
+def follow_up_effect(held_whole, institution=None):
     """The one sentence on what follow-up answers can do to a Stage 1 score (Global-3, walkthrough audit 4 Dec): the
     held points rounded as every score is printed ("about 5", never 4.78), and what else answers can do. Served to
-    the site, the questionnaire notice and the reports so they cannot drift (how-the-score-works note, section 1)."""
+    the site, the questionnaire notice and the reports so they cannot drift (how-the-score-works note, section 1).
+    institution: the reports' name for the college ("the University"); the reports are written in the third person
+    (Siddharth, 30 Nov and 4 Dec 2026), so they get the same sentence with the institution in place of "you"."""
+    if institution:
+        tail = (f'The score goes down only where a document {institution} sends shows less than was credited. '
+                '"Not yet in place" never lowers it.')
+        if held_whole > 0:
+            held = 'About 1 point is' if held_whole == 1 else f'About {held_whole} points are'
+            them = 'it' if held_whole == 1 else 'them'
+            return (f'{held} held at Stage 1 for {institution}\u2019s follow-up answers to confirm. Answers with a '
+                    f'document can earn {them} back, and a document for something the assessment did not find can add '
+                    f'more. {tail}')
+        return f'Answers with a document can add to the score. {tail}'
     tail = ('The score goes down only where a document you send shows less than was credited. '
             '"Not yet in place" never lowers it.')
     if held_whole > 0:
@@ -1032,6 +1048,9 @@ def build(payload, sentences=None):
             'score': score, 'score_whole': whole(score), 'level': overall, 'levels': levels_table(),
             'held_points': held_points, 'held_whole': whole(held_points),
             'follow_up_effect': None if final else follow_up_effect(whole(held_points)),
+            # The same sentence in the reports' third person (4 Dec 2026): "the University", not "you".
+            'follow_up_effect_report': None if final else follow_up_effect(
+                whole(held_points), 'the ' + (word.capitalize() if word in ('university', 'college') else word)),
             'near_boundary': near_boundary(score, final),
             'held_share_text': ('a quarter' if abs(float(reserve.get('share') or 0) - 0.25) < 1e-9
                                 else f"{float(reserve.get('share') or 0) * 100:g}%"),

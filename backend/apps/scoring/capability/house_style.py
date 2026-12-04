@@ -84,6 +84,11 @@ after ("Internal Quality Assurance Cell (IQAC)"). Where the documents only ever 
 spells it out only when sure of the full name, as for a national body ("National Association of Software and \
 Service Companies (NASSCOM)"); a college's own committee or centre it leaves in the short form rather than guess.
 
+When a requirement speaks of assessments, evaluations, evidence or records, say whose and which: the institution's \
+own quality reviews (its academic audit, its self-study for accreditation), student examinations, or this AI \
+readiness assessment; never "assessments" alone, which a reader cannot place. Where the documents spell a term two \
+ways ("eGovernance", "e-governance"), use one spelling throughout, the hyphenated one where there is a choice.
+
 Where the institution's own documents use a word in another sense ("credit course", "focus areas", "stakeholder \
 feedback", "Best Practices"), use it as the documents do, as their name for their own thing.
 

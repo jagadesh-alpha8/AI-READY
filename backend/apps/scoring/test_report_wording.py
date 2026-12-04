@@ -37,7 +37,8 @@ class ReportWordingTests(APITestCase):
 
     def stage1(self, v, score=19.65, held=4.78):
         v.update(score=score, held_points=held, held_whole=5, stage1=True, final=False,
-                 follow_up_effect=follow_up_effect(5), near_boundary=near_boundary(score, False))
+                 follow_up_effect=follow_up_effect(5), follow_up_effect_report=follow_up_effect(5, 'the University'),
+                 near_boundary=near_boundary(score, False))
         return v
 
     def test_score_box_weights_and_half_weight_indicators(self):
@@ -56,7 +57,12 @@ class ReportWordingTests(APITestCase):
             self.assertNotIn('further point', page)
             self.assertNotIn('can add up to', page)
             self.assertNotIn('4.78', page)
-            self.assertIn(follow_up_effect(5), page)
+            # The site's sentence in the reports' third person (4 Dec 2026): no "you", "your" or "we" anywhere.
+            self.assertIn('About 5 points are held at Stage 1 for the University\u2019s follow-up answers to confirm. '
+                          'Answers with a document can earn them back, and a document for something the assessment '
+                          'did not find can add more. The score goes down only where a document the University sends '
+                          'shows less than was credited. "Not yet in place" never lowers it.', page)
+            self.assertIsNone(re.search(r'\b(you|your|we|our)\b', page, re.I), (name, re.search(r'.{40}\b(you|your|we|our)\b.{40}', page, re.I)))
             self.assertIn('On the line between Starting out and Getting there. The final result, after the follow-up '
                           'questions, settles it.', page)
             self.assertIn('The rating tiers are provisional', page)
@@ -66,7 +72,8 @@ class ReportWordingTests(APITestCase):
 
     def test_final_result_drops_provisional_boundary_and_held_points(self):
         v = self.view()
-        v.update(stage1=False, final=True, follow_up_effect=None, near_boundary=near_boundary(19.65, True),
+        v.update(stage1=False, final=True, follow_up_effect=None, follow_up_effect_report=None,
+                 near_boundary=near_boundary(19.65, True),
                  score=19.65, held_points=4.78, held_whole=5)
         for name, page in self.render(v).items():
             self.assertNotIn('provisional', page.lower(), name)

@@ -12,7 +12,7 @@
 {% if v.stage1 %}<li>The rating tiers are provisional until more institutions have been assessed.</li>{% endif %}
 <li>Completing a step changes the score only when a new assessment reads the document that shows it. A new assessment is suggested every 6 to 12 months.</li></ul></div>
 <div><h4>{% if v.stage1 %}Stage 1 and the final result{% else %}The final result{% endif %}</h4>
-{% if v.stage1 %}<p>The Stage 1 result rests on the documents alone. The final result is issued once the questions are closed.{% if v.follow_up_effect %} {{ v.follow_up_effect }}{% endif %}</p>
+{% if v.stage1 %}<p>The Stage 1 result rests on the documents alone. The final result is issued once the questions are closed.{% if v.follow_up_effect_report %} {{ v.follow_up_effect_report }}{% endif %}</p>
 {% else %}<p>This result combines the documents first submitted with the follow-up answers the {{ v.word_title }} supported with documents. An answer could raise a score, and it could also lower one.</p>{% endif %}
 <p style="margin-top:1.4mm">Results carry the version of the assessment standard that produced them{% if v.standard_version %} (version {{ v.standard_version }}){% endif %}. Results from different versions may differ.</p></div></div></div>
 <div class="sec keep score" id="score"><div class="two"><div><h4>How the score works</h4><ul class="box">{% for line in v.score_box %}<li>{{ line }}</li>{% endfor %}</ul></div>

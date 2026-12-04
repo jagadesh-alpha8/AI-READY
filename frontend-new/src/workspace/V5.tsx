@@ -207,7 +207,9 @@ export function Practice({ p, stage1, followUp }: { p: ScreenPractice; stage1: b
       <div>
         <div className="v5-ps"><strong>{p.label_short}</strong><span className={`v5-st ${p.status}`}>{p.label === 'Not started' ? 'Not started' : STATUS[p.status]}</span></div>
         <p><em>Expected standard</em> {p.looked_for}</p>
-        {(p.found || p.why) && <p><em>Finding</em> {[p.found, p.why].filter(Boolean).join(' ')}</p>}
+        {p.found && <p><em>Finding</em> {p.found}</p>}
+        {/* Results-2 (4 Dec 2026): for a requirement partly in place the writer gives only what is missing. */}
+        {p.why && <p><em>What is missing</em> {p.why}</p>}
         {where && (
           <p className="v5-ev"><em>Source</em> {where}
             {p.quote && <button type="button" className="text-btn v5-passage" aria-expanded={passage} onClick={() => setPassage(!passage)}>

@@ -7,7 +7,7 @@ import { status } from './glossary.ts';
 export const PLAN_STATUSES: { value: PlanStatus; label: string }[] = [
   { value: 'planned', label: 'Planned' },
   { value: 'active', label: 'Active' },
-  { value: 'blocked', label: 'Blocked' },
+  { value: 'blocked', label: 'Deferred' },   // stored as "blocked"; "Deferred" since 4 Dec 2026
   { value: 'complete', label: 'Complete' },
 ];
 
