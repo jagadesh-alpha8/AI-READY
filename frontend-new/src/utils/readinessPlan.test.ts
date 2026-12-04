@@ -73,7 +73,7 @@ test('where a dimension stands, in words', () => {
 test('what a task comes after', () => {
   assert.equal(afterLine([]), '');
   assert.equal(afterLine(['Adopt a policy.']), 'After: Adopt a policy');
-  assert.equal(afterLine(['Adopt a policy.', 'Apply it.', 'Name a lead.']), 'After: Adopt a policy, and 2 more');
+  assert.equal(afterLine(['Adopt a policy.', 'Apply it.', 'Name a lead.']), 'After: Adopt a policy; Apply it; and Name a lead');
 });
 
 test('a pillar line counts tasks out of its tasks, and practices out of the whole pillar', () => {
@@ -82,4 +82,6 @@ test('a pillar line counts tasks out of its tasks, and practices out of the whol
   const goal = { tasks: [t('complete'), t('planned'), t('complete', true)], dimensions: [dim(1), dim(1), dim(2), dim(1)] };
   assert.equal(tasksLine(goal as never, 2), "1 of 2 tasks done · at the last assessment, 5 of this pillar's 24 requirements were in place");
   assert.equal(tasksLine({ tasks: [], dimensions: [] } as never, 1), '0 of 1 task done');
+  assert.equal(tasksLine({ tasks: [], dimensions: [] } as never, 0), 'Nothing in your time scale');
+  assert.equal(tasksLine({ tasks: [], dimensions: [{ practices: 24, evidenced: 1 }] } as never, 0), "Nothing in your time scale · at the last assessment, 1 of this pillar's 24 requirements was in place");
 });

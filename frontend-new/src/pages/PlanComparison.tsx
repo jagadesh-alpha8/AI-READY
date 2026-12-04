@@ -71,7 +71,7 @@ function Body({ sprint }: { sprint: Sprint }) {
     <>
       <PageHeading page="plancompare" />
       {msg && <Notice tone={msg.tone} onClose={() => setMsg(null)}>{msg.text}</Notice>}
-      <Panel title="Paste your plan" sub="Paste the actions of your AI plan. We say which would raise your score once done, which would not yet, and what we would change, keeping your budget, timeline and reach.">
+      <Panel title="Paste your plan" sub="Paste the actions of your AI plan. We say which would raise your score once done, which would not yet, and what we would change, keeping your budget, timetable and scope.">
         {!enabled && <Notice tone="warn">Plan checks are switched off on this server at the moment.</Notice>}
         {usedUp && <Notice tone="warn"><b>Usage limit reached.</b> This assessment allows {limits!.limit} plan checks and all {limits!.limit} have been used. Your checks below can still be read and downloaded.</Notice>}
         <Usage limits={limits} />
@@ -82,7 +82,7 @@ function Body({ sprint }: { sprint: Sprint }) {
         </label>
         <p className="muted" style={{ margin: '4px 0 10px', color: tooLong ? '#a83c37' : undefined }}>
           {text.length ? `${text.length.toLocaleString()} of ${max.toLocaleString()} characters (about ${Math.max(1, Math.round(text.length * PAGES_PER_CHAR))} of ${Math.round(max * PAGES_PER_CHAR)} pages).` : `Up to ${max.toLocaleString()} characters (about ${Math.round(max * PAGES_PER_CHAR)} pages).`}
-          {tooLong ? ' Too long for one check: leave out annexes, budget tables and background, and keep the actions.' : ` Up to ${limits?.max_actions || 40} actions are checked.`}
+          {tooLong ? ' Too long for one check: leave out annexes, budget tables and background, and keep the actions.' : ` Up to ${limits?.max_actions || 40} actions are checked: in a longer plan, steps towards the same goal are taken together, and anything past the ${limits?.max_actions || 40}th action is left out.`}
         </p>
         <button className="primary-action" disabled={!canStart || !!busy} onClick={() => void start()}>
           {active ? 'A check is running' : 'Check this plan'}

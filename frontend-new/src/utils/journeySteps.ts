@@ -26,6 +26,8 @@ export interface Journey {
   /** The result the screens show (utils/capability.shownRun), and whether results publish themselves. */
   shown: ShownRun;
   autoPublish: boolean;
+  /** When the shown result was made, for "Stage 1 result · 27 Nov 2026" (Global-9). */
+  shownDate?: string | null;
 }
 
 /** run.draft: InGage staff are looking at a result the college can't see yet, so its step is current, not done. */

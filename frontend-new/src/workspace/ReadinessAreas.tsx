@@ -22,15 +22,20 @@ function Body({ sprint }: { sprint: Sprint }) {
   const { cap, view } = useResultView(sprint.id);
   const { hash } = useLocation();
   const [params, setParams] = useSearchParams();
-  const area = params.get('area') || (hash ? hash.slice(1) : '');
-  const topic = params.get('topic') || '';
+  // ?pillar=7&indicator=7.3 (Global-11); the older ?area=AIQIF-C7&topic=AIQIF-C7.3 still works.
+  const pillar = params.get('pillar');
+  const indicator = params.get('indicator');
+  const area = (pillar ? `AIQIF-C${pillar}` : params.get('area')) || (hash ? hash.slice(1) : '');
+  const topic = (indicator ? `AIQIF-C${indicator}` : params.get('topic')) || '';
   const stage1 = !!view && !view.final;
   // At Stage 1, a practice not found links to its open follow-up question.
   const questions = useResource(() => getQuestions(sprint.id, cap.provisionalId), `areas-q:${cap.provisionalId}`, stage1 && !!cap.provisionalId);
   const followUps = useMemo(() => followUpLinks(questions.data?.progress?.closed ? [] : questions.data?.questions), [questions.data]);
-  const set = (key: string, value: string) => {
+  const set = (key: 'area' | 'topic', value: string) => {
     const p = new URLSearchParams(params);
-    if (value) p.set(key, value); else p.delete(key);
+    const name = key === 'area' ? 'pillar' : 'indicator';
+    p.delete(key);
+    if (value) p.set(name, value.replace(/^AIQIF-C/, '')); else p.delete(name);
     p.delete('practices');
     setParams(p, { replace: key === 'area' });
   };

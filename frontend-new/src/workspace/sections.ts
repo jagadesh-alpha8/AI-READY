@@ -1,4 +1,5 @@
 import type { PageKey } from '../utils/access';
+import { FOLLOW_UP_ABOUT } from '../utils/wording.ts';
 
 /**
  * The website's sections (merged design of 27 Nov 2026: Harsha's consolidated workspaces holding our result
@@ -20,17 +21,21 @@ export const SECTIONS: Section[] = [
     tabs: [{ page: 'profile', label: 'Profile' }, { page: 'team', label: 'People' },
       { page: 'sprint', label: 'Assessment setup', staff: true }, { page: 'guide', label: 'Setup checklist', staff: true }] },
   { key: 'documents', icon: 'folder', label: 'Documents', eyebrow: 'Your documents', title: 'Your documents',
-    text: 'Send your documents, check what we read from them, and settle anything that disagrees.',
-    tabs: [{ page: 'uploads', label: 'Documents' }, { page: 'requests', label: 'Requests' },
-      { page: 'review', label: 'Facts to check' }, { page: 'gaps', label: 'Conflicts and gaps' },
+    text: 'The documents you sent, and a search across them.',
+    // Q6 (4 Dec 2026): Requests, Facts to check and Conflicts and gaps are staff-only until they are rebuilt.
+    tabs: [{ page: 'uploads', label: 'Documents' }, { page: 'requests', label: 'Requests', staff: true },
+      { page: 'review', label: 'Facts to check', staff: true }, { page: 'gaps', label: 'Conflicts and gaps', staff: true },
       { page: 'processing', label: 'Processing', staff: true }, { page: 'verification', label: 'Verification', staff: true },
       { page: 'aiqif', label: 'AI-QIF mapping', staff: true }, { page: 'evidence', label: 'Catalogue', staff: true },
       { page: 'copilot', label: 'Search your documents', hidden: true, title: 'Search your documents',
         text: 'Find passages in the documents you sent. Every passage names its document and page.' }] },
   { key: 'assessment', icon: 'assessment', label: 'Assessment', eyebrow: 'Your assessment', title: 'Follow-up questions',
-    text: 'Each question asks about something your documents did not show clearly. An answer counts when a document supports it.',
+    text: `${FOLLOW_UP_ABOUT} An answer counts when a document supports it.`,
+    // One row of tabs (Assessment-3): the questions, the answers, and sending a missed document.
     tabs: [{ page: 'questionnaire', label: 'Follow-up questions' },
       { page: 'answers', label: 'Your answers', title: 'Your answers', text: 'Every follow-up question you have answered, and what came of each answer.' },
+      { page: 'missed', label: 'Send a document we missed', title: 'Send a document we missed',
+        text: 'A document you think the assessment missed. It is read against the pillars you choose, and any others it bears on.' },
       { page: 'assessment', label: 'Run and publish', staff: true, title: 'Run and publish', text: 'Run the assessment, and choose which result the college sees.' },
       { page: 'baseline', label: 'Baseline approval', staff: true }] },
   { key: 'results', icon: 'chart', label: 'Results', eyebrow: 'Your result', title: 'The nine pillars',
@@ -40,14 +45,16 @@ export const SECTIONS: Section[] = [
       // The old Summary repeated the Overview (merged design, 27 Nov); its address still works.
       { page: 'cri', label: 'Summary', hidden: true }] },
   { key: 'plan', icon: 'route', label: 'Plan', eyebrow: 'Your plan', title: 'Your plan',
-    text: 'One step in each pillar. The three priorities, and the first step on each, come first.',
-    tabs: [{ page: 'actions', label: 'Steps' },
-      { page: 'plan', label: 'Choose a time scale', text: 'Your transformation plan for every pillar, on three time scales.' },
-      { page: 'plancompare', label: 'Check your own plan', beta: true, title: 'Check your own plan',
-        text: 'Paste your own AI plan: what in it would count, what would not yet, and what we would change. A limited number of checks per assessment.' },
-      { page: 'pathway', label: 'Your pathway', hidden: true },
+    // Merged 4 Dec 2026 (Q5; design claude/ai-ready-plan-tab-design-spec-4-dec.md): Steps is the top of Your plan.
+    text: 'Start with the nine first steps. The full plan below them lists every task for the time scale you choose. Goals and tasks puts a person and a date on those same tasks.',
+    tabs: [{ page: 'plan', label: 'Your plan', title: 'Your plan' },
       { page: 'goals', label: 'Goals and tasks', title: 'Goals and tasks',
-        text: 'Your transformation plan as work you can assign and track, one goal for each pillar. A requirement counts as in place once a published result finds its record.' }] },
+        text: 'The tasks of your plan, with a person and a date on each. They are the same tasks, in the same words, as in Your plan.' },
+      { page: 'plancompare', label: 'Check your own plan', beta: true, title: 'Check your own plan',
+        text: 'Paste your own AI plan: what in it would count, what would not yet, and what we would change, keeping your budget, timetable and scope. A limited number of checks per assessment.' },
+      // The old Steps tab opens Your plan (App.tsx); its address still works.
+      { page: 'actions', label: 'Steps', hidden: true },
+      { page: 'pathway', label: 'Your pathway', hidden: true }] },
   { key: 'benchmarks', icon: 'target', label: 'Benchmarks', eyebrow: 'InGage staff', title: 'Benchmarks', staff: true,
     text: 'How the institution compares, the mapping to regulators, and the benchmark library.',
     tabs: [{ page: 'benchmark', label: 'Benchmark comparison' }, { page: 'compliance', label: 'Compliance' },

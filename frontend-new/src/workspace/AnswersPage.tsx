@@ -35,11 +35,14 @@ function Body({ sprint }: { sprint: Sprint }) {
   const closed = !!list.data?.progress.closed || !!list.data?.progress.final_run_id;
   return (
     <div className="ws-answers">
-      <p className="muted">
-        {answered.length} of {list.data?.progress.questions ?? all.length} questions answered
-        {marked.length ? `, ${marked.length} marked “I need to check”` : ''}.
-        {!closed && open > 0 && <> <Link className="text-btn" to={pathOf('questionnaire')}>Answer the next question</Link></>}
-      </p>
+      {/* No "0 of 0" while there are no questions yet (Assessment-8). */}
+      {(list.data?.progress.questions ?? all.length) > 0 && (
+        <p className="muted">
+          {answered.length} of {list.data?.progress.questions ?? all.length} questions answered
+          {marked.length ? `, ${marked.length} marked “I need to check”` : ''}.
+          {!closed && open > 0 && <> <Link className="text-btn" to={pathOf('questionnaire')}>Answer the next question</Link></>}
+        </p>
+      )}
       {!answered.length && !marked.length ? (
         <Empty title="No answers yet">Your answers appear here as you give them.</Empty>
       ) : (

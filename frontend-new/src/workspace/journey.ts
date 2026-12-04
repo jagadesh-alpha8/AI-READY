@@ -27,5 +27,6 @@ export function useJourney(sprint: Sprint | null): Journey {
   return {
     current, stepNumber: Math.min(current + 1, JOURNEY.length), stage1, final, closed,
     open: progress ? progress.open : null, loading: runs.loading, shown, autoPublish: !!runs.data?.auto_publish,
+    shownDate: list.find((r) => r.id === shown.id)?.created_at || null,
   };
 }

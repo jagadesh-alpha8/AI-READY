@@ -3,6 +3,7 @@ import { PageHeading } from '../components/ui';
 import { pathOf } from '../navigation';
 import type { PageKey } from '../utils/access';
 import { LEVELS, status, STATUS_MEANINGS, TIERS } from '../utils/glossary';
+import { FOLLOW_UP_ABOUT, HALF_PAIRS, PILLAR_SHARES, SCORE_BOX, SCORE_BOX_TITLE } from '../utils/wording';
 
 /**
  * Help (3 Dec 2026): how the assessment works, for someone who has never seen it (Harsha: "someone who doesn't
@@ -13,15 +14,25 @@ import { LEVELS, status, STATUS_MEANINGS, TIERS } from '../utils/glossary';
 const STEPS: [string, string][] = [
   ['Set up', 'InGage sets up the institution and the people taking part.'],
   ['Documents', 'The institution sends its documents: the self-study report, annual quality reports, policies, minutes, syllabi and the like.'],
-  ['Stage 1 result', 'InGage reads every page and looks for each requirement in the documents. The result shows what was found, pillar by pillar.'],
-  ['Follow-up questions', 'Questions about what the documents did not show clearly. An answer counts only when a document supports it, and an answer can lower a score as well as raise it.'],
-  ['Final result', 'The rating, the two reports and the plan, once the questions are closed.'],
+  ['Stage 1 result', 'InGage reads every page and looks for each requirement in the documents. The result shows what was found, pillar by pillar, with a rating, two reports and a plan, from the documents alone.'],
+  ['Follow-up questions', `${FOLLOW_UP_ABOUT} An answer counts only when a document supports it.`],
+  ['Final result', 'The same rating, reports and plan, confirmed by your answers.'],
+];
+
+/** Every tab a college can open, in a line each (Help-1, 4 Dec 2026). */
+const TABS: [string, string][] = [
+  ['Overview', 'The rating, the key findings, the nine pillars and the three priorities, on one page.'],
+  ['Institution', "Your institution's profile, and the people from your institution who can sign in."],
+  ['Documents', 'The documents you sent, with a search across them.'],
+  ['Assessment', 'The follow-up questions, your answers, and a way to send a document we missed.'],
+  ['Results', 'Each pillar and its four indicators, each requirement with what was found and on which page, and the two reports as PDF files.'],
+  ['Plan', 'Your plan for every pillar on the time scale you choose, the same tasks to assign and track in Goals and tasks, and a check of a plan of your own.'],
 ];
 
 const LINKS: [string, string, PageKey][] = [
   ['Your documents', 'Send documents and see what was read from them.', 'uploads'],
   ['Follow-up questions', 'Answer the questions, with a document for each answer.', 'questionnaire'],
-  ['The plan', 'Choose a time scale and see the work, pillar by pillar.', 'plan'],
+  ['Your plan', 'Choose a time scale and see the work, pillar by pillar.', 'plan'],
   ['People', 'Who in your institution can see and do what.', 'team'],
 ];
 
@@ -66,9 +77,16 @@ export function Help() {
         </section>
 
         <section className="surface surface-pad">
-          <h2>The score and the rating tiers</h2>
-          <p>Each pillar is scored out of 100 from its requirements; the overall score combines the nine pillars. The score
-            places the institution in one of five rating tiers.</p>
+          {/* The scoring box, word for word from the how-the-score-works note (Global-1, -2; Help-1). */}
+          <h2 id="score">{SCORE_BOX_TITLE}</h2>
+          <ul className="help-score">{SCORE_BOX.map((line) => <li key={line}>{line}</li>)}</ul>
+          <table className="help-shares">
+            <thead><tr><th scope="col">Pillar</th><th scope="col">Share of the overall score</th></tr></thead>
+            <tbody>{PILLAR_SHARES.map(([p, share]) => <tr key={p}><td>{p}</td><td>{share}</td></tr>)}</tbody>
+          </table>
+          <p className="muted">{HALF_PAIRS}</p>
+          <h2 style={{ marginTop: 22 }}>The rating tiers</h2>
+          <p>The overall score places the institution in one of five rating tiers.</p>
           <dl className="help-terms">
             {TIERS.map((t, i) => (
               <div key={t.name}><dt>{t.name} ({t.from} to {TIERS[i + 1] ? TIERS[i + 1].from - 1 : 100})</dt><dd>{t.meaning}</dd></div>
@@ -82,6 +100,28 @@ export function Help() {
             sets the due dates in Goals and tasks and stays fixed until the next assessment.</p>
           <p>Completing a task does not change the score. Each step names a record to keep: when the next assessment
             reads those records, the requirements they show count.</p>
+        </section>
+
+        <section className="surface surface-pad">
+          <h2>Where to find each part</h2>
+          <dl className="help-terms">
+            {TABS.map(([name, text]) => <div key={name}><dt>{name}</dt><dd>{text}</dd></div>)}
+          </dl>
+        </section>
+
+        <section className="surface surface-pad">
+          <h2>What happens next, and when</h2>
+          <p>The follow-up questions appear under Assessment once they have been prepared from your Stage 1 result.
+            Answer what you can, with a document for each answer. When you have finished, the final result is prepared
+            from your answers and the documents you sent, and appears on the Overview.</p>
+          <p>The next assessment reads your documents afresh, including the records your plan's tasks produce. InGage
+            starts it with you; six to twelve months after this one is a sensible interval.</p>
+        </section>
+
+        <section className="surface surface-pad">
+          <h2>Who can see your institution's information</h2>
+          <p>Only the people from your institution added under Institution › People, and the InGage team running the
+            assessment. No other institution can see your documents, answers or result.</p>
         </section>
 
         <div className="feature-grid help-links">

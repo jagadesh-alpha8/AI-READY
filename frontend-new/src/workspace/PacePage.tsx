@@ -1,27 +1,31 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { RequireSprint } from '../components/RequireSprint';
-import { ErrorState, Loading, Notice, Pill } from '../components/ui';
-import { StatusWord, TaskFlag } from './StatusKey';
+import { ErrorState, Loading, Notice } from '../components/ui';
+import { StatusKey } from './StatusKey';
 import { useResource } from '../hooks/useResource';
 import { pathOf } from '../navigation';
 import { getReadinessPlan, resetReadinessPace, setReadinessPace } from '../services/assessments';
 import { getTransformationPlan, writeTransformationPlan } from '../services/capability';
-import type { DimensionStanding, DurationOption, PaceName, PlanPillarView, PlanStep, PlanTaskView, ReadinessPlan, Sprint, TransformationPlanResponse } from '../types/api';
+import type { DurationOption, PaceName, PlanPillarView, PlanStage, PlanTaskView, ReadinessPlan, Sprint, TransformationPlanResponse } from '../types/api';
+import type { ScreenView } from '../types/capability';
 import { errorMessage } from '../utils/errors';
 import { date } from '../utils/format';
-import { afterLine, monthsLabel, phaseWords, PRACTICE_WORDS, stageStatus, stepParts } from '../utils/readinessPlan';
-import { asLine, asName, countWords, FactRows } from './FactRows';
-import { StatusKey } from './StatusKey';
-import { Icon } from './Icon';
+import { phaseWords } from '../utils/readinessPlan';
+import { asName } from './FactRows';
+import { levelOf } from '../utils/practices';
 import { NoResult } from './NoResult';
 import { useResultView } from './useResult';
+import { AfterLinks, DimensionStandings, monthsWords, ScaleBar, scaleOf, TaskCard, type TaskCardData } from './PlanParts';
+import { inOrder } from './V6';
+
+export { DimensionStandings, SuggestedSteps } from './PlanParts';
 
 /**
- * Transformation › Choose a pace (2 Dec 2026): three time scales as buttons; a click shows that time scale's
- * transformation plan for every pillar (backend capability/transformation_plan.py). The plan is written once for the
- * result, on the first click; every later click, on any time scale, reads what was written. The chosen pace dates
- * the work in Goals and tasks (apps/assessments/readiness_plan.py).
+ * Plan › Your plan (merged 4 Dec 2026, design claude/ai-ready-plan-tab-design-spec-4-dec.md): the records rule, the nine
+ * first steps (the old Steps tab, as an index into the plan), the time scale in one of three states, then the full plan
+ * with its pillars closed. The plan is written once for the result (backend capability/transformation_plan.py); the
+ * chosen time scale dates the work in Goals and tasks (apps/assessments/readiness_plan.py).
  */
 export function PacePage() {
   return <RequireSprint>{(sprint) => <Body sprint={sprint} />}</RequireSprint>;
@@ -33,23 +37,27 @@ function Body({ sprint }: { sprint: Sprint }) {
   const { cap, view } = useResultView(sprint.id);
   const runId = cap.run.data?.id || '';
   const working = useResource<ReadinessPlan>(() => getReadinessPlan(sprint.id), `readiness-plan:${sprint.id}`);
+  const [params] = useSearchParams();
   const [selected, setSelected] = useState<PaceName | null>(null);
   const [data, setData] = useState<TransformationPlanResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState<string | null>(null);
+  const [compare, setCompare] = useState(false);
   // The time scale is chosen once and fixed until the next assessment (Harsha, 3 Dec 2026): `asking` holds the one
   // waiting for the "are you sure" answer.
   const [asking, setAsking] = useState<PaceName | null>(null);
   const chosenPlan = working.data?.has_plan ? working.data : null;
   const chosen = chosenPlan ? chosenPlan.pace : null;
+  // ?task=2-1 opens pillar 2, scrolls to its task 1 and opens its "How to do it" (3.8).
+  const focus = params.get('task') || '';
 
   const load = useCallback(async (pace: PaceName | null, write: boolean | 'retry') => {
     if (!runId) return;
     setError(null);
     try {
       const read = (await getTransformationPlan(sprint.id, runId, pace || undefined)).data;
-      // The first click on a time scale asks for the plan to be written; it is written once for every time scale.
+      // The first look at a time scale asks for the plan to be written; it is written once for every time scale.
       // A failed plan is written again only from "Try again" (write === 'retry'), never by a click on a time scale.
       const needs = (write && (read.status === 'not_started' || read.status === 'waiting' || read.status === 'unavailable'))
         || (write === 'retry' && read.status === 'failed');
@@ -57,18 +65,20 @@ function Body({ sprint }: { sprint: Sprint }) {
     } catch (e) { setError(errorMessage(e)); }
   }, [sprint.id, runId]);
 
-  // The time scales and their projections, and the chosen pace's plan once one has been written.
   useEffect(() => { void load(null, false); }, [load]);
+  // On opening: the college's own plan, or, before a choice, the short-term plan (C3).
+  const shortest = data?.durations.length ? [...data.durations].sort((a, b) => a.months - b.months)[0].pace : null;
   useEffect(() => {
-    if (!selected && data?.status === 'written') setSelected(chosen || 'Progressive');
-  }, [data?.status, chosen, selected]);
+    if (!selected && data && !working.loading) setSelected(chosen || shortest);
+  }, [data, chosen, shortest, selected, working.loading]);
   useEffect(() => { if (selected) void load(selected, true); }, [selected, load]);
-  // While it is being written (or waits for another job of this assessment), ask again every few seconds.
   useEffect(() => {
     if (!selected || !data || !['writing', 'waiting'].includes(data.status)) return undefined;
     const timer = window.setTimeout(() => void load(selected, data.status === 'waiting'), POLL_MS);
     return () => window.clearTimeout(timer);
   }, [data, selected, load]);
+  // A link to a task opens the college's own plan (or the one on show) at that task.
+  useEffect(() => { if (focus && chosen && selected !== chosen) setSelected(chosen); }, [focus]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const adoptPace = async (pace: PaceName) => {
     setError(null);
@@ -77,6 +87,7 @@ function Body({ sprint }: { sprint: Sprint }) {
       working.setData((await setReadinessPace(sprint.id, pace, runId)).data);
       setSaved(pace);
       setAsking(null);
+      setCompare(false);
     } catch (e) { setError(errorMessage(e)); } finally { setBusy(false); }
   };
   const resetPace = async () => {
@@ -87,122 +98,230 @@ function Body({ sprint }: { sprint: Sprint }) {
   };
   const staff = !!working.data?.staff;
 
-  if (cap.loading) return <Loading label="Loading the time scales…" />;
+  if (cap.loading) return <Loading label="Loading your plan…" />;
   if (cap.error) return <ErrorState error={cap.error} onRetry={() => void cap.runs.refetch()} />;
-  if (!view || !runId) return <NoResult cap={cap}>The plan appears once the assessment has run.</NoResult>;
-  if (!data) return error ? <ErrorState error={error} onRetry={() => void load(selected, false)} /> : <Loading label="Loading the time scales…" />;
+  if (!view || !runId) return <NoResult cap={cap}>Your plan appears once the assessment has run.</NoResult>;
+  if (!data) return error ? <ErrorState error={error} onRetry={() => void load(selected, false)} /> : <Loading label="Loading your plan…" />;
 
+  const pv = view.run.next_steps?.presentation;
   const plan = data.plan && selected && data.plan.pace === selected ? data.plan : null;
   const editable = working.data?.editable ?? false;
+  const levels = levelCounts(pv?.cards);
+  const durationOf = (pace: PaceName | null) => data.durations.find((d) => d.pace === pace);
+  const shownInfo = scaleOf(durationOf(selected)?.months || 0, durationOf(selected)?.label);
+  const chosenInfo = chosen ? scaleOf(durationOf(chosen)?.months || 0, durationOf(chosen)?.label) : null;
+  const looking = !!chosen && !!selected && selected !== chosen;
+  const goTask = (anchor: string) => `${pathOf('plan')}?task=${anchor}`;
 
   return (
     <>
       {error && <Notice tone="error" onClose={() => setError(null)}>{error}</Notice>}
-      {chosenPlan ? (
-        <div className="pace-chosen" role="status">
-          <strong>The plan: {data.durations.find((d) => d.pace === chosenPlan.pace)?.label || chosenPlan.pace}</strong>
-          <p>Chosen on {date(chosenPlan.chosen_at)}{chosenPlan.chosen_by ? ` by ${chosenPlan.chosen_by}` : ''}. Due dates in Goals and
-            tasks count from that day. The choice stays fixed until the next assessment; if it was made by mistake,
-            ask InGage to reset it. The other time scales can still be looked at.</p>
-          {staff && <button className="text-btn" disabled={busy} onClick={() => void resetPace()}>Reset the time scale (InGage staff)</button>}
-        </div>
-      ) : (
-        <p style={{ margin: '0 0 14px', maxWidth: 820, lineHeight: 1.55 }}>The same plan at three lengths. Each one works
-          through requirements the documents do not yet show in place; a longer one goes further, from setting things up
-          to using them regularly and then checking their results. Look at each, then choose one. <strong>The choice sets
-          the due dates in Goals and tasks and stays fixed until the next assessment.</strong></p>
-      )}
-      <div className="route-grid" role="tablist" aria-label="Time scale">
-        {data.durations.map((d) => {
-          const isSelected = selected === d.pace;
-          return (
-            <button key={d.pace} type="button" role="tab" aria-selected={isSelected}
-              className={`route route-button ${isSelected ? 'recommended' : ''}`} onClick={() => setSelected(d.pace)}>
-              {chosen === d.pace && <div className="route-band">The plan</div>}
-              <div className="route-content">
-                <div className="duration">{d.label}</div>
-                <p>{d.scope}.</p>
-                <small>Works through {d.practices} requirement{d.practices === 1 ? '' : 's'} not yet in place.</small>
-                <p className="route-projection">If the next assessment finds {d.practices === 1 ? 'it' : 'all of them'} in place: <ProjectionText projection={d.projection} />.</p>
+      {/* The rule that decides whether the work counts, second on the page and once (Plan-14; spec 3.2). */}
+      <RecordsNote />
+
+      {pv && <WhereToStart v={pv} plan={plan} word={shownInfo.word} durations={data.durations} goTask={goTask} />}
+
+      <section className="plan-block" aria-label="The time scale">
+        {chosenPlan && chosenInfo ? (
+          // State B: chosen. One block; the three cards fold away behind "Compare" (C2).
+          <div className="pace-chosen-block">
+            <div className="pace-chosen-top">
+              <div>
+                <div className="v6-kicker">Your time scale</div>
+                <strong className="pace-name">{chosenInfo.name}, {chosenInfo.length}</strong>
+                <p>Chosen on {date(chosenPlan.chosen_at)}{chosenPlan.chosen_by ? ` by ${chosenPlan.chosen_by}` : ''}. Due dates in Goals and
+                  tasks count from that day. The choice stays fixed until the next assessment. Chosen by mistake? Ask InGage to reset it.</p>
+                {staff && <button className="text-btn" disabled={busy} onClick={() => void resetPace()}>Reset the time scale (InGage staff)</button>}
               </div>
-            </button>
-          );
-        })}
-      </div>
-      <p className="muted" style={{ fontSize: 13, margin: '14px 0 0' }}>
-        The scores are estimates: they assume every requirement in the plan is found in place at the next assessment.
-        Confirm staff time, budget and purchasing before committing.
-      </p>
+              <button className="secondary-button" onClick={() => setCompare(!compare)}>{compare ? 'Hide the three time scales' : 'Compare the three time scales'}</button>
+            </div>
+            {compare && <ScaleCards data={data} selected={selected} chosen={chosen} editable={false} onSee={setSelected} onChoose={() => undefined} />}
+          </div>
+        ) : (
+          // State A: nothing chosen.
+          <div className="pace-choose-block">
+            <div className="v6-kicker">Choose a time scale</div>
+            <h2 className="v6-h">How much of the plan will the {pv?.word_title || 'institution'} take on?</h2>
+            <p className="muted">The same plan at three lengths: a longer one goes further, from setting things up to using them
+              regularly and then reviewing their results. <strong>The choice sets the due dates in Goals and tasks and stays fixed
+              until the next assessment.</strong></p>
+            <ScaleCards data={data} selected={selected} chosen={null} editable={editable && !!plan?.written} onSee={setSelected}
+              onChoose={(pace) => { setSelected(pace); setAsking(pace); }} />
+            {asking && (
+              <div className="pace-confirm" role="alertdialog" aria-label="Choose this plan">
+                <strong>Choose the {scaleOf(durationOf(asking)?.months || 0).word} plan?</strong>
+                <p>Goals and tasks will follow this plan, with due dates counted from today. It cannot be changed
+                  until the next assessment.</p>
+                <div className="ws-row">
+                  <button className="primary-action" disabled={busy || !plan?.written || plan.pace !== asking} onClick={() => void adoptPace(asking)}>Yes, choose it</button>
+                  <button className="secondary-button" disabled={busy} onClick={() => setAsking(null)}>Go back</button>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+        <p className="muted plan-estimate">The scores are estimates. They assume every requirement in the plan is found in place at
+          the next assessment. Confirm staff time, budget and purchasing before committing.</p>
+        {saved && chosen === saved && (
+          <Notice tone="success" onClose={() => setSaved(null)}>Goals and tasks now follows the {chosenInfo?.word} plan, with due dates counted from today.</Notice>
+        )}
+      </section>
 
       {selected && (
-        <>
-          <div className="spacer" />
+        <section className="plan-block" aria-label="The full plan">
           <WritingStatus data={data} onRetry={() => void load(selected, 'retry')} />
+          {/* State C: looking at a time scale that is not the college's plan (Plan-5). */}
+          {looking && (
+            <div className="pace-looking" role="status">
+              <p><strong>You are looking at the {shownInfo.word} plan.</strong> Your plan is {chosenInfo?.name.toLowerCase()}, {chosenInfo?.length}.</p>
+              <button className="secondary-button" onClick={() => setSelected(chosen)}>Back to your plan</button>
+            </div>
+          )}
           {plan && (
             <>
-              <div className="section-head">
+              <div className="section-head plan-head">
                 <div>
-                  <h2>The plan over {plan.label}</h2>
-                  <p>{plan.phases.map((p) => `${monthsLabel(p.from, p.to)}: ${phaseWords(p.name).toLowerCase()}`).join(' · ')}</p>
+                  <div className="v6-kicker">The full plan{looking ? ' · not your plan' : ''}</div>
+                  <h2 className="v6-h">The {shownInfo.word} plan: {plan.pillars.reduce((n, p) => n + p.tasks.length, 0)} tasks in {plan.pillars.filter((p) => p.tasks.length).length} pillars</h2>
+                  <p className="muted">{plan.phases.length ? `Months 1 to ${Math.max(...plan.phases.map((p) => p.to))}. ` : ''}
+                    {chosen ? 'Open a pillar to see where it stands and what to do.' : 'Shown so you can read it. Nothing is chosen yet.'}</p>
                 </div>
-                {chosen === plan.pace
-                  ? <Link className="text-btn" to={pathOf('goals')}>Track this plan in Goals and tasks <Icon name="chevron" size={14} /></Link>
-                  : editable && !chosen && (
-                    <button className="primary-action" disabled={busy || !plan.written}
-                      title={plan.written ? '' : 'Available once the plan has been written'}
-                      onClick={() => setAsking(plan.pace)}>Choose this plan</button>
-                  )}
+                {chosen && !looking && <Link className="btn primary" to={pathOf('goals')}>Track these tasks in Goals and tasks</Link>}
               </div>
-              {asking === plan.pace && !chosen && (
-                <div className="pace-confirm" role="alertdialog" aria-label="Choose this plan">
-                  <strong>Choose the {plan.label} plan?</strong>
-                  <p>Goals and tasks will follow this plan, with due dates counted from today. It cannot be changed
-                    until the next assessment.</p>
-                  <div className="ws-row">
-                    <button className="primary-action" disabled={busy} onClick={() => void adoptPace(plan.pace)}>Yes, choose it</button>
-                    <button className="secondary-button" disabled={busy} onClick={() => setAsking(null)}>Go back</button>
-                  </div>
-                </div>
-              )}
-              {saved === plan.pace && chosen === plan.pace && (
-                <Notice tone="success" onClose={() => setSaved(null)}>
-                  Goals and tasks now follows the {plan.label} plan, with due dates counted from today.
-                </Notice>
-              )}
               {plan.written && (
-                <p className="muted" style={{ fontSize: 13 }}>
+                <p className="muted plan-suggest-note">
                   Each task has suggested steps, written from your own documents as a starting point. Adapt them to how
                   your institution works; they are suggestions, not part of the assessment.
                 </p>
               )}
               <StatusKey />
               <div className="plan-pillars">
-                {plan.pillars.map((p) => <PillarPlan key={`${plan.pace}:${p.code}`} pillar={p}
-                  open={p.code === plan.pillars.find((x) => x.tasks.length)?.code} />)}
+                {plan.pillars.map((p) => (
+                  <PillarPlan key={`${plan.pace}:${p.code}`} pillar={p} levels={levels} word={shownInfo.word}
+                    inPlan={plan.phases.map((ph) => ph.stage)} all={plan.pillars} focus={focus} goTask={goTask} />
+                ))}
               </div>
-              <RecordsNote />
             </>
           )}
-        </>
+        </section>
       )}
 
       <div className="spacer" />
-      <div className="callout"><Icon name="route" />
-        <p>Assign the work and track it in Goals and tasks. Have your own plan already? Check it against your assessment.</p>
-        <Link className="text-btn" to={pathOf('goals')}>Goals and tasks <Icon name="chevron" size={14} /></Link>
-        <Link className="text-btn" to={pathOf('plancompare')}>Check your own plan <Icon name="chevron" size={14} /></Link>
+      <div className="callout">
+        <p>Have your own plan already? Check it against your assessment.</p>
+        <Link className="text-btn" to={pathOf('plancompare')}>Check your own plan</Link>
       </div>
     </>
   );
 }
 
-/** How a plan's work comes to count (3 Dec 2026, Harsha: "it says submit; is there a way to submit?"). Nothing is
- * submitted between assessments: the records are what the next assessment reads. */
+/** The three time scale cards (3.4): name, length, sentence, the three-part bar, counts and the projection. */
+function ScaleCards({ data, selected, chosen, editable, onSee, onChoose }: {
+  data: TransformationPlanResponse; selected: PaceName | null; chosen: PaceName | null; editable: boolean;
+  onSee: (p: PaceName) => void; onChoose: (p: PaceName) => void;
+}) {
+  return (
+    <div className="route-grid scale-cards">
+      {[...data.durations].sort((a, b) => a.months - b.months).map((d) => {
+        const info = scaleOf(d.months, d.label);
+        const onShow = selected === d.pace;
+        const tasks = data.plan && data.plan.pace === d.pace ? data.plan.pillars.reduce((n, p) => n + p.tasks.length, 0) : null;
+        return (
+          <article key={d.pace} className={`route scale-card${onShow ? ' recommended' : ''}`}>
+            {chosen === d.pace ? <div className="route-band">Your plan</div> : onShow && <div className="route-band lime">Shown below</div>}
+            <div className="route-content">
+              <h3>{info.name}</h3>
+              <small className="muted">{info.length}</small>
+              {info.sentence && <p>{info.sentence}</p>}
+              <ScaleBar info={info} />
+              <p className="scale-counts">{tasks !== null ? `${tasks} tasks · ` : ''}{d.practices} requirement{d.practices === 1 ? '' : 's'}</p>
+              <p className="route-projection">If all are found in place: <ProjectionText projection={d.projection} />.</p>
+              {chosen !== d.pace && (
+                <div className="ws-row scale-actions">
+                  <button className="secondary-button" disabled={onShow} onClick={() => onSee(d.pace)}>{onShow ? 'Shown below' : 'See this plan'}</button>
+                  {editable && !chosen && <button className="primary-action" onClick={() => onChoose(d.pace)}>Choose this plan</button>}
+                </div>
+              )}
+            </div>
+          </article>
+        );
+      })}
+    </div>
+  );
+}
+
+/**
+ * Where to start (3.3): the three priorities, then the first step in the other six pillars, one list in two weights.
+ * An index into the plan: the action and its lead, with a link to the task, which carries the detail.
+ */
+function WhereToStart({ v, plan, word, durations, goTask }: {
+  v: ScreenView; plan: { pillars: PlanPillarView[] } | null; word: string; durations: DurationOption[]; goTask: (a: string) => string;
+}) {
+  const e = v.executive;
+  const priorities = (e?.priorities || []).filter((p) => p.step);
+  const firstCodes = new Set(priorities.map((p) => p.area_code));
+  const others = inOrder(v.cards).filter((c) => c.step && !firstCodes.has(c.code));
+  const count = priorities.length + others.length;
+  if (!count) return null;
+  // The first step is task 1 of its pillar in the plan on show; else it is not in this time scale (Plan-6).
+  const taskOf = (code: string) => {
+    const p = plan?.pillars.find((x) => x.code === code);
+    const i = p ? p.tasks.findIndex((t) => t.recommended) : -1;
+    return p && i >= 0 ? `${p.number}-${i + 1}` : '';
+  };
+  const line = (code: string, lead: string | undefined) => {
+    if (!plan) return lead ? <small className="first-lead">Suggested lead: {asName(lead)}</small> : null;
+    const anchor = taskOf(code);
+    if (!anchor) return <small className="first-lead muted">Not in the {word} plan. This step comes in a longer time scale.</small>;
+    return (
+      <span className="first-line">
+        {lead && <small>Suggested lead: {asName(lead)}</small>}
+        <Link to={goTask(anchor)}>See this task in the plan</Link>
+      </span>
+    );
+  };
+  // Overview-5's bridge: what reaching the next tier takes, and which time scale does it.
+  const tierIndex = (name: string) => v.levels.findIndex((l) => l.name === name);
+  const next = v.level.next;
+  const reaching = next ? [...durations].sort((a, b) => a.months - b.months).find((d) => tierIndex(d.projection.tier) >= tierIndex(next)) : undefined;
+  const stop = (s: string) => { const t = s.trim(); const c = t ? t[0].toUpperCase() + t.slice(1) : t; return /[.!?]$/.test(c) ? c : `${c}.`; };
+  return (
+    <section className="plan-block where-start" aria-label="Where to start">
+      <div className="v6-kicker">Where to start</div>
+      <h2 className="v6-h">{count === 9 ? 'Nine first steps' : `${count} first steps`}, one in each pillar.{priorities.length ? ` ${['', 'One', 'Two', 'Three'][priorities.length] || priorities.length} of them ${priorities.length === 1 ? 'is a priority' : 'are priorities'}.` : ''}</h2>
+      <p className="muted">The {priorities.length === 1 ? 'priority is the largest gap' : 'priorities are the largest gaps'} in what has been set up: written rules, a named office, a first version. Each first step is also the first task of its pillar in the full plan below.</p>
+      <div className="first-list">
+        {priorities.map((p, i) => (
+          <div key={p.area_code} className="first-row prio">
+            <b className="n">{i + 1}</b>
+            <div className="what">{p.title ? <><p className="t">{p.title}</p><p>{p.text}</p></> : <p className="t">{p.text}</p>}
+              <small>Pillar {v.cards.find((c) => c.code === p.area_code)?.number ?? ''} · {p.area}</small></div>
+            <div className="step-panel"><div className="v6-kicker g">First step</div><p>{stop(p.step!.title)}</p>{line(p.area_code, p.step!.lead)}</div>
+          </div>
+        ))}
+        {others.length > 0 && <div className="first-divider v6-kicker">First step in the other {others.length === 6 ? 'six' : others.length} pillars</div>}
+        {others.map((c) => (
+          <div key={c.code} className="first-row">
+            <b className="n small">{c.number}</b>
+            <div className="what"><p className="t">{c.name}</p></div>
+            <div><p>{stop(c.step!.title)}</p>{line(c.code, c.step!.lead)}</div>
+          </div>
+        ))}
+      </div>
+      {next && reaching && e?.next_from != null && (
+        <p className="muted where-bridge">Reaching the next rating tier, {next} ({e.next_from} out of 100), takes more than these
+          {count === 9 ? ' nine' : ''} steps: {reaching.practices} requirements across the pillars need to be in place. That is the {scaleOf(reaching.months, reaching.label).word} plan.</p>
+      )}
+    </section>
+  );
+}
+
+/** How a plan's work comes to count (3 Dec 2026, Harsha: "it says submit; is there a way to submit?"). */
 export function RecordsNote() {
   return (
-    <p className="plan-records"><strong>Keep the records these steps produce.</strong> Completing a task here does not
-      change the score. A requirement counts when a document shows it, so the records are what the next assessment reads.
-      Send them with your documents then.</p>
+    <p className="plan-records"><strong>Keep the records these tasks produce.</strong> Finishing a task does not change the
+      score. A requirement counts when a document shows it, so the records are what the next assessment reads. Send them
+      with your documents then.</p>
   );
 }
 
@@ -226,42 +345,87 @@ function WritingStatus({ data, onRetry }: { data: TransformationPlanResponse; on
   return null;
 }
 
-function PillarPlan({ pillar, open }: { pillar: PlanPillarView; open: boolean }) {
-  const phases: { name: string; months: [number, number]; tasks: PlanTaskView[] }[] = [];
-  for (const task of pillar.tasks) {
+/** {indicator code: {F|A|O: the level's requirements' statuses, in the rubric's order}} from the result view. */
+export function levelCounts(cards: { topics: { code: string; practices: { id: string; status: string }[] }[] }[] | undefined) {
+  const m = new Map<string, Record<string, string[]>>();
+  for (const c of cards || []) for (const t of c.topics) {
+    const row: Record<string, string[]> = {};
+    for (const p of t.practices) { const l = levelOf(p.id); if (l) (row[l] ||= []).push(p.status); }
+    m.set(t.code, row);
+  }
+  return m;
+}
+
+/** "Task 1 and task 2": the tasks a task comes after, matched by their action in this pillar or another (3.7). */
+export function afterItems(after: string[] | undefined, pillar: PlanPillarView, all: PlanPillarView[], goTask: (a: string) => string) {
+  const norm = (s: string) => s.replace(/\.$/, '').trim().toLowerCase();
+  return (after || []).map((text) => {
+    for (const p of [pillar, ...all.filter((x) => x.code !== pillar.code)]) {
+      const i = p.tasks.findIndex((t) => norm(t.action) === norm(text));
+      if (i >= 0) return { text: p.code === pillar.code ? `task ${i + 1}` : `task ${i + 1} in pillar ${p.number}`, to: goTask(`${p.number}-${i + 1}`) };
+    }
+    return { text: text.replace(/\.$/, '') };
+  }).map((x, i) => (i === 0 ? { ...x, text: x.text[0].toUpperCase() + x.text.slice(1) } : x));
+}
+
+/** A plan task as the shared task card reads it. */
+export function planCard(task: PlanTaskView, n: number, pillar: PlanPillarView, all: PlanPillarView[], goTask: (a: string) => string): TaskCardData {
+  return {
+    anchor: `${pillar.number}-${n}`, number: n, title: task.action, recommended: task.recommended,
+    checkFirst: task.kind === 'check_first' ? checkFirstWhy(task.practices.map((p) => p.status)) : undefined,
+    spending: task.spending, brief: task.how, builds_on: task.builds_on, lead: task.owner.name, scope: task.scope,
+    after: task.after?.length ? <AfterLinks items={afterItems(task.after, pillar, all, goTask)} /> : undefined,
+    // A plain task's title is its requirement's standard: then only the present result under it.
+    done: task.practices.map((p) => ({ id: p.id, text: task.written ? p.done_when : '', status: p.status })).filter((d) => d.text || d.status),
+    steps: task.steps,
+  };
+}
+
+function PillarPlan({ pillar, levels, word, inPlan, all, focus, goTask }: {
+  pillar: PlanPillarView; levels: Map<string, Record<string, string[]>>; word: string; inPlan: PlanStage[];
+  all: PlanPillarView[]; focus: string; goTask: (a: string) => string;
+}) {
+  const focused = focus.split('-')[0] === String(pillar.number);
+  const [open, setOpen] = useState(focused);
+  useEffect(() => { if (focused) setOpen(true); }, [focused]);
+  const phases: { name: string; months: [number, number]; tasks: { task: PlanTaskView; n: number }[] }[] = [];
+  pillar.tasks.forEach((task, i) => {
     let phase = phases.find((p) => p.name === task.phase);
     if (!phase) { phase = { name: task.phase, months: task.months, tasks: [] }; phases.push(phase); }
-    phase.tasks.push(task);
-  }
+    phase.tasks.push({ task, n: i + 1 });
+  });
   const practices = pillar.tasks.reduce((n, t) => n + t.practices.length, 0);
+  const later = word === 'short-term' ? 'the medium-term and long-term plans' : word === 'medium-term' ? 'the long-term plan' : 'a longer time scale';
   return (
-    <details className="plan-pillar surface" open={open}>
+    <details className="plan-pillar surface" open={open} onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)}>
       <summary>
         <span className="plan-pillar-number">{pillar.number}</span>
-        <span className="plan-pillar-title"><strong>{pillar.name}</strong>
-          <small>{pillar.tasks.length ? `${pillar.tasks.length} task${pillar.tasks.length === 1 ? '' : 's'} · ${practices} requirement${practices === 1 ? '' : 's'}` : 'Nothing to do at this time scale'}</small>
-        </span>
+        <span className="plan-pillar-title"><strong>{pillar.name}</strong></span>
+        <small className="plan-pillar-count">{pillar.tasks.length
+          ? `${pillar.tasks.length} task${pillar.tasks.length === 1 ? '' : 's'} · ${practices} requirement${practices === 1 ? '' : 's'}`
+          : pillar.open === 0 ? 'Every requirement is already in place.'
+            : `Nothing in the ${word} plan. Its ${pillar.beyond} open requirement${pillar.beyond === 1 ? '' : 's'} come${pillar.beyond === 1 ? 's' : ''} in ${later}.`}</small>
       </summary>
-      <div className="plan-pillar-body">
-        {pillar.tasks.length === 0 && (
-          <p className="muted">{pillar.open === 0 ? 'Every requirement in this pillar is already in place.'
-            : `The ${pillar.beyond} requirement${pillar.beyond === 1 ? '' : 's'} still open here come${pillar.beyond === 1 ? 's' : ''} in a longer time scale.`}</p>
-        )}
-        {pillar.dimensions && pillar.dimensions.length > 0 && <DimensionStandings dimensions={pillar.dimensions} />}
-        {phases.map((phase) => (
-          <section key={phase.name} className="plan-phase">
-            <h4>{monthsLabel(phase.months[0], phase.months[1])} · {phaseWords(phase.name)}</h4>
-            {/* What the phase leaves the institution with, under its own heading (3 Dec 2026). */}
-            {pillar.aims.filter((a) => a.phase === phase.name).map((a) => <p key={a.stage} className="plan-aim">By the end: {aimText(a.text)}</p>)}
-            <ol className="plan-tasks">
-              {phase.tasks.map((t) => <PlanTask key={t.practice_ids.join('+')} task={t} />)}
-            </ol>
-          </section>
-        ))}
-        {pillar.tasks.length > 0 && pillar.beyond > 0 && (
-          <p className="muted" style={{ fontSize: 13 }}>{pillar.beyond} more requirement{pillar.beyond === 1 ? '' : 's'} in this pillar come{pillar.beyond === 1 ? 's' : ''} in a longer time scale.</p>
-        )}
-      </div>
+      {open && (
+        <div className="plan-pillar-body">
+          {pillar.dimensions && pillar.dimensions.length > 0 && <DimensionStandings dimensions={pillar.dimensions} counts={levels} inPlan={inPlan} planWord={word} />}
+          {phases.map((phase) => (
+            <section key={phase.name} className="plan-phase">
+              <h4>{monthsWords(phase.months[0], phase.months[1])} · {phaseWords(phase.name).toLowerCase()}</h4>
+              {pillar.aims.filter((a) => a.phase === phase.name).map((a) => <p key={a.stage} className="plan-aim">By the end: {aimText(a.text)}</p>)}
+              <ol className="plan-tasks task-cards">
+                {phase.tasks.map(({ task, n }) => (
+                  <TaskCard key={task.practice_ids.join('+')} t={planCard(task, n, pillar, all, goTask)}
+                    focus={focus === `${pillar.number}-${n}`} />
+                ))}
+              </ol>
+            </section>
+          ))}
+          {pillar.tasks.length > 0 && pillar.beyond > 0 && (
+            <p className="muted plan-beyond">{pillar.beyond} more requirement{pillar.beyond === 1 ? '' : 's'} in this pillar come{pillar.beyond === 1 ? 's' : ''} in {later}.</p>
+          )}
+        </div>
+      )}
     </details>
   );
 }
@@ -274,108 +438,21 @@ export function checkFirstWhy(statuses: string[]) {
     : 'Part of this was found in the documents. The rest may already exist, so check and put it on record before starting new work.';
 }
 
-function PlanTask({ task }: { task: PlanTaskView }) {
-  return (
-    <li className={`plan-task${task.recommended ? ' recommended' : ''}`}>
-      {(task.recommended || task.kind === 'check_first') && (
-        <div className="plan-task-head">
-          {task.recommended && <TaskFlag kind="start" />}
-          {task.kind === 'check_first' && <TaskFlag kind="check" />}
-        </div>
-      )}
-      <strong className="v6-step-title">{asLine(task.action)}</strong>
-      {task.kind === 'check_first' && <p className="plan-check-why">{checkFirstWhy(task.practices.map((p) => p.status))}</p>}
-      {/* One layer of how-to: the steps carry out the task's brief (a recommended step's first step is their step 1),
-          so the brief shows only where a task has no steps. */}
-      {task.how && task.steps.length === 0 && <p>{task.how}</p>}
-      <FactRows rows={[
-        { label: 'Suggested size', text: asName(task.scope) },
-        { label: 'Builds on', text: asName(task.builds_on) },
-        { label: 'Suggested lead', text: asName(task.owner.name) },
-        { label: 'Comes after', text: task.after?.length ? asName(afterLine(task.after).replace(/^After: /, '')) : '' },
-        // A plain task's title is its requirement's standard, which is also its "done when" line: then only the
-        // result. One "Done when" row, each line with its result beside it (4 Dec 2026), not a row per requirement.
-        task.written
-          ? { label: 'Done when', text: <ul className="done-list">{task.practices.map((p) => <li key={p.id}><span>{asLine(p.done_when)}</span><StatusWord status={p.status} /></li>)}</ul> }
-          : { label: 'At present', text: <ul className="done-list">{task.practices.map((p) => <li key={p.id}><StatusWord status={p.status} /></li>)}</ul> },
-      ]} />
-      {task.steps.length > 0 && <SuggestedSteps steps={task.steps} spending={task.spending} />}
-    </li>
-  );
-}
-
 /** An aim after "By the end:": "The institution will have a named office ..." reads "a named office ..."; a
- * sentence in another form is kept whole. */
+ * sentence in another form is kept whole, and always ends with a full stop (Plan-9). */
 export function aimText(text: string) {
   const t = (text || '').trim();
   const m = t.match(/^The (?:institution|college|university) will (?:have )?(.+)$/i);
-  const out = m ? m[1] : t;
-  // "By the end: the pillar's foundations…", not "By the end: The pillar's…" (4 Dec 2026).
-  return /^(The|A|An|Each|Every) /.test(out) ? out[0].toLowerCase() + out.slice(1) : out;
+  let out = m ? m[1] : t;
+  out = /^(The|A|An|Each|Every) /.test(out) ? out[0].toLowerCase() + out.slice(1) : out;
+  return out && !/[.!?]$/.test(out) ? `${out}.` : out;
 }
 
-/** "If all are found in place: ..." for a time scale. The longest takes in every practice, which any college would turn into 100
- * out of 100, so it is said in words rather than as a number (2 Dec 2026). */
+/** "If all are found in place: ..." for a time scale. The longest takes in every practice, which any college would turn
+ * into 100 out of 100, so it is said in words rather than as a number (2 Dec 2026). */
 export function ProjectionText({ projection }: { projection: DurationOption['projection'] }) {
   if (projection.every_practice || projection.score === null) {
     return <>the <strong>{projection.tier}</strong> tier</>;
   }
-  return <>about {projection.score} out of 100, in the <strong>{projection.tier}</strong> tier</>;
-}
-
-/** A task's suggested implementation (2 Dec 2026): the steps an administrator could follow, offered as a starting
- * point. Folded by default so the plan stays readable; a mark where a step spends money or takes on people. */
-export function SuggestedSteps({ steps, spending }: { steps: PlanStep[]; spending: boolean }) {
-  return (
-    <details className="plan-steps">
-      <summary>
-        How to do it: {countWords(steps.length, 'suggested step')}
-        {spending && <> <Pill tone="warn" label="May need spending approval" /></>}
-      </summary>
-      <ol>
-        {steps.map((s, i) => {
-          const { step, submit } = stepParts(s);
-          return <li key={i}>{step}{submit && <small className="plan-step-submit">Record to keep: {submit}</small>}</li>;
-        })}
-      </ol>
-    </details>
-  );
-}
-
-/** Where each of a pillar's dimensions stands (Harsha, 2 Dec 2026): the stage reached, strictly in order, and each
- * stage's standing. The stages are the framework's own: two practices each. */
-export function DimensionStandings({ dimensions }: { dimensions: DimensionStanding[] }) {
-  // A table, not a line per dimension (3 Dec 2026, Harsha: "foundation evidence, not one of this many requirements
-  // evidenced is just confusing"): each level is a column with what it means, each cell says the result in words.
-  const levels = [
-    { key: 'F' as const, name: 'Foundations', gloss: 'it is set up' },
-    { key: 'A' as const, name: 'In practice', gloss: 'it is being used' },
-    { key: 'O' as const, name: 'Results', gloss: 'its results are reviewed' },
-  ];
-  return (
-    <div className="plan-standing">
-      <h4>Where this pillar stands</h4>
-      <p className="muted plan-standing-note">Each of the pillar's indicators is assessed at three levels. The plan
-        starts with the earliest level not yet in place.</p>
-      <div className="plan-standing-scroll">
-        <table className="plan-standing-table">
-          <thead>
-            <tr><th scope="col"><span className="sr-only">Indicator</span></th>
-              {levels.map((l) => <th key={l.key} scope="col"><strong>{l.name}</strong><small>{l.gloss}</small></th>)}</tr>
-          </thead>
-          <tbody>
-            {dimensions.map((d) => (
-              <tr key={d.code}>
-                <th scope="row">{d.name}</th>
-                {levels.map((l) => {
-                  const status = stageStatus(d.stages[l.key]);
-                  return <td key={l.key}><span className={`mark ${status}`} aria-hidden="true" />{PRACTICE_WORDS[status]}</td>;
-                })}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </div>
-  );
+  return <>about {projection.score} out of 100, the <strong>{projection.tier}</strong> tier</>;
 }

@@ -5,9 +5,10 @@
  */
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { pathOf } from '../navigation';
+import { pathOf, resultsLink } from '../navigation';
 import type { ScreenPractice, ScreenStep, ScreenView } from '../types/capability';
 import { label, status } from '../utils/glossary';
+import { plainSource } from '../utils/practices';
 
 const STAR = 'M12 2.6l2.9 6.1 6.6.9-4.8 4.6 1.2 6.6L12 17.6 6.1 20.8l1.2-6.6L2.5 9.6l6.6-.9z';
 
@@ -98,7 +99,7 @@ export function ChartV5({ v, areasLink = true }: { v: ScreenView; areasLink?: bo
         <div className="v5-gx-row all">
           <div className="l"><strong>Overall</strong><span>All nine areas together</span></div>
           <div className="b"><BarV5 score={v.score} extra={held ? v.held_points : 0} big />
-            <div className="v5-note">{held ? `Up to ${v.held_whole} more point${v.held_whole === 1 ? '' : 's'} to be confirmed` : toNext}</div></div>
+            <div className="v5-note">{held ? `About ${v.held_whole} point${v.held_whole === 1 ? '' : 's'} held for your follow-up answers` : toNext}</div></div>
           <div className="n">{v.confirmed_whole}{held && <span className="plus">+{v.held_whole}</span>}</div>
         </div>
         {v.cards.map((a) => (
@@ -148,7 +149,7 @@ export function WhereToStartV5({ v }: { v: ScreenView }) {
         <h2>{label('where_to_start')}</h2>
         <div className="v5-start-grid">
           {fromSummary.map((s, i) => (
-            <Link key={`${s.area_code}-${i}`} className="v5-start-card" to={`${pathOf('areas')}?area=${s.area_code}`}>
+            <Link key={`${s.area_code}-${i}`} className="v5-start-card" to={resultsLink(s.area_code || "")}>
               <div className="v5-start-top"><b>{i + 1}</b>{s.kind && <span className="v5-kind">{s.kind}</span>}</div>
               <strong>{s.title}</strong>
               {s.builds_on && <p>Builds on {s.builds_on.replace(/^Nothing/, 'nothing')}.</p>}
@@ -166,7 +167,7 @@ export function WhereToStartV5({ v }: { v: ScreenView }) {
       <p className="muted">{label('where_to_start_note')}</p>
       <div className="v5-start-grid">
         {v.start_here.map((s, i) => (
-          <Link key={s.area_code} className="v5-start-card" to={`${pathOf('areas')}?area=${s.area_code}`}>
+          <Link key={s.area_code} className="v5-start-card" to={resultsLink(s.area_code || "")}>
             <div className="v5-start-top"><b>{i + 1}</b>{s.kind && <span className="v5-kind">{s.kind}</span>}</div>
             <strong>{s.title}</strong>
             {s.builds_on && <p>Builds on {s.builds_on.replace(/^Nothing/, 'nothing')}.</p>}
@@ -196,7 +197,10 @@ const STATUS: Record<string, string> = { shown: status('shown'), partly: status(
 export function Practice({ p, stage1, followUp }: { p: ScreenPractice; stage1: boolean; followUp?: string }) {
   // The page cites the documents as the detailed report does (26 Nov); the passage behind a finding is one click away.
   const [passage, setPassage] = useState(false);
-  const where = p.evidence_in?.length ? p.evidence_in.join('; ') : p.source;
+  const where = plainSource(p.evidence_in?.length ? p.evidence_in.join('; ') : p.source);
+  // Several pages can be cited and one passage shown: the button names the page it shows (Results-13).
+  const quoteFrom = plainSource(p.source);
+  const several = !!p.quote && !!quoteFrom && where !== quoteFrom;
   return (
     <div className="v5-prow">
       <i className={`v5-mk ${p.status}`} aria-hidden="true" />
@@ -207,10 +211,10 @@ export function Practice({ p, stage1, followUp }: { p: ScreenPractice; stage1: b
         {where && (
           <p className="v5-ev"><em>Source</em> {where}
             {p.quote && <button type="button" className="text-btn v5-passage" aria-expanded={passage} onClick={() => setPassage(!passage)}>
-              {passage ? 'Hide the passage' : 'Show the passage'}</button>}
+              {passage ? 'Hide the passage' : several ? `Show the passage from ${quoteFrom}` : 'Show the passage'}</button>}
           </p>
         )}
-        {passage && p.quote && <p className="v5-q">“{p.quote}” <small>{p.source}</small></p>}
+        {passage && p.quote && <p className="v5-q">“{p.quote}” <small>{quoteFrom}</small></p>}
         {p.status === 'missing' && p.records && <p><em>Records that would show it</em> {p.records}</p>}
         {followUp && <p><Link className="text-btn v5-fu" to={followUp}>Answer this in the follow-up questions</Link></p>}
         {stage1 && p.follow_up && <p><em>To be confirmed</em> {p.follow_up}</p>}

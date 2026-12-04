@@ -74,7 +74,9 @@ export async function downloadPlanEvaluation(sprint: string, run: string, scenar
 /** summary and detailed: the reports for people (23 Nov); leadership and evidence: InGage's technical appendix. */
 export type ReportAudience = 'summary' | 'detailed' | 'leadership' | 'evidence';
 
-/** Opens a report's web page in a new tab. The tab is opened before the request so the browser does not block it. */
+/** Opens a report in a new tab. The tab is opened before the request so the browser does not block it. Since 4 Dec 2026
+ * (Results-16) "Open" shows the PDF itself in the browser's viewer, the same document the chairman is sent, not the
+ * print page as a web page (which lost its typefaces, margins and page numbers). */
 export async function openCapabilityReport(sprint: string, run: string, audience: ReportAudience) {
   const tab = window.open('', '_blank');
   // The tab opens at once (a popup blocker allows it only inside the click); say what it is waiting for.
@@ -82,8 +84,8 @@ export async function openCapabilityReport(sprint: string, run: string, audience
     tab?.document.write('<!doctype html><title>Preparing the report</title><p style="font:16px system-ui,sans-serif;margin:40px;color:#26332c">Preparing the report… This can take up to a minute the first time.</p>');
   } catch { /* a tab we cannot write to still receives the report below */ }
   try {
-    const res = await http.get<Blob>(`${root(sprint)}/${run}/report`, { params: { file: 'html', audience }, responseType: 'blob' });
-    const url = URL.createObjectURL(new Blob([res.data], { type: 'text/html' }));
+    const res = await http.get<Blob>(`${root(sprint)}/${run}/report`, { params: { file: 'pdf', audience }, responseType: 'blob' });
+    const url = URL.createObjectURL(new Blob([res.data], { type: 'application/pdf' }));
     if (tab) tab.location.href = url; else window.location.href = url;
     window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
   } catch (e) {
@@ -92,12 +94,13 @@ export async function openCapabilityReport(sprint: string, run: string, audience
   }
 }
 
+/** fileName: the name the college's copy carries (utils/reportName.ts); staff's technical files keep the run id. */
 export async function downloadCapabilityReport(sprint: string, run: string, format: 'html' | 'json' | 'pdf',
-  audience: ReportAudience, advice?: string) {
+  audience: ReportAudience, advice?: string, fileName?: string) {
   const res = await http.get<Blob>(`${root(sprint)}/${run}/report`, {
     params: { file: format, audience, recommendation_id: advice }, responseType: 'blob',
   });
-  saveBlob(res.data, `capability-${run.slice(0, 8)}-${audience}.${format}`);
+  saveBlob(res.data, fileName || `capability-${run.slice(0, 8)}-${audience}.${format}`);
 }
 
 // --- second assessment layer (A2, PR #45): the questionnaire's second line and additional evidence ---------------
@@ -158,6 +161,8 @@ type Reply = { answer?: string; document_ids?: string[]; skip?: boolean; choice?
 /** The text shown before the follow-up questions; served by the back end so every screen uses one wording. */
 export interface QuestionnaireNotice {
   version: string; title: string; intro: string; rules: string[]; closed: boolean; closed_text?: string;
+  /** Since questionnaire-notice-4 (#171): what the answers can do to the score, in the site's and reports' words. */
+  effect?: string; points?: number;
   /** "How we use your answers" (compact re-judge), worded from the run's frozen settings; null on the whole packet. */
   how_we_use?: { title: string; version?: string; lines: string[] } | null;
 }
