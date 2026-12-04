@@ -518,12 +518,13 @@ class NextStepsFlowTests(APITestCase):
         for _ in range(2):
             self.detail(run)
         html = self.client.get(f'{self.base}/{run.pk}/report', {'file': 'html', 'audience': 'summary'})
-        # The pillar block prints the step's title, what it builds on, who leads it and when it is done, as whole
-        # sentences (3 Dec 2026): never "Lead:" or "Complete when" as labels inside the paragraph.
+        # The pillar block prints the step's title, then what it builds on, who leads it and when it is done as the
+        # site's labelled rows (Leadership-4, 4 Dec 2026), never as labels inside a paragraph.
         page = html.content.decode()
         self.assertIn('to put this in place', page)
-        self.assertIn('The step is complete when', page)
-        self.assertIn('should lead it.', page)
+        self.assertIn('<span>Done when</span>', page)
+        self.assertIn('<span>Suggested lead</span>', page)
+        self.assertNotIn('The step is complete when', page)
         self.assertNotIn('<em>Lead:</em>', page)
         self.assertNotIn('<em>Complete when</em>', page)
         self.assertNotIn('no other office is designated', page)

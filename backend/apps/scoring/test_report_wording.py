@@ -69,3 +69,28 @@ class ReportWordingTests(base.CapabilityReportTests):
         self.assertIsNone(v['near_boundary'])
         for page in self.render(v).values():
             self.assertNotIn('On the line between', page)
+
+
+    def test_shared_names_sources_and_date(self):
+        """One name for each thing on the site and in both reports (Global-4, -5, -10, Leadership-1, -4, -5, Detailed-1, -5)."""
+        from .capability.presentation import short_source
+        self.assertEqual(short_source('Self-Study Report, p. 141, Self-Study Report, p. 140'),
+                         'Self-Study Report, pages 140 and 141')
+        self.assertEqual(short_source('Self-Study Report, pp. 135 and 138'), 'Self-Study Report, pages 135 and 138')
+        self.assertEqual(short_source('AQAR Annual Quality Assurance Report, p. 4'), 'Annual Quality Assurance Report, page 4')
+        v = self.stage1(self.view())
+        ctx = {'v': v, 'exported': datetime.datetime(2026, 12, 4), 'draft': False, 'nothing_yet': NOTHING_YET,
+               'result_date': datetime.datetime(2026, 11, 27, 12, 11)}
+        for name in ('leadership', 'detailed'):
+            page = text(render_to_string(f'scoring/report_{name}.html', ctx))
+            for gone in ('Stage 2', 'Immediate next step', 'Recommended next step', 'Complete when',
+                         'Not found in the documents reviewed', 'December 2026', ' pp. ', 'document review'):
+                self.assertNotIn(gone, page, (name, gone))
+            self.assertIn('Stage 1 result · 27 Nov 2026', page)
+            self.assertIn('Prepared for', page)          # both reports have the cover (Detailed-1)
+            self.assertIn('First step', page)
+            self.assertIn('Suggested lead', page)
+        leadership = text(render_to_string('scoring/report_leadership.html', ctx))
+        self.assertIn('The questions ask how far something the documents showed really goes', leadership)
+        self.assertIn('Executive summary: the result', leadership)
+        self.assertIn('Executive summary: priorities', leadership)
