@@ -643,6 +643,11 @@ class ExplanationTests(SimpleTestCase):
                                              {'document_id': 'b', 'filename': 'SSR criterion 3 data.pdf'}])
         self.assertEqual(clash, {'a': 'NAAC Self-Study Report', 'b': 'SSR criterion 3 data'})   # never one name twice
         self.assertEqual(explanations._readable(''), ('an uploaded document', None))
+        # Global-10 (4 Dec 2026): files the rule still names alike are cited by their exact file names.
+        copies = explanations.document_names([{'document_id': 'd0', 'filename': 'criteria 6 - d.pdf'},
+                                              {'document_id': 'd1', 'filename': 'criteria 6 - d (1).pdf'},
+                                              {'document_id': 'x', 'filename': 'criteria 6 - e.pdf'}])
+        self.assertEqual(copies, {'d0': 'Criteria 6 - d.pdf', 'd1': 'Criteria 6 - d (1).pdf', 'x': 'Criteria 6 (e)'})
         manifest = [{'document_id': f'c{n}', 'filename': f'criteria 3 - 3.{n}.pdf'} for n in range(5)]
         manifest += [{'document_id': 'ssr', 'filename': 'SSR.pdf'}, {'document_id': 'aq', 'filename': 'AQAR.pdf'},
                      {'document_id': 'bp', 'filename': 'Best Practice.pdf'}]

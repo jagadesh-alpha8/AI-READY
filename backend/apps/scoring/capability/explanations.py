@@ -264,6 +264,16 @@ def document_names(manifest):
     for doc, filename in entries:
         if counts[names[doc]] > 1:
             names[doc] = _readable(filename, standard=False)[0]
+    # Still the same name (Global-10, walkthrough audit of 4 Dec 2026: "Criteria 6 (d), page 1" was any of nine files,
+    # "criteria 6 - d.pdf", "criteria 6 - d (1).pdf" ...): those files are cited by their exact file names, as the
+    # Documents list shows them, so a coordinator can find the one meant.
+    counts = {}
+    for name in names.values():
+        counts[name] = counts.get(name, 0) + 1
+    for doc, filename in entries:
+        if counts[names[doc]] > 1 and filename:
+            exact = re.sub(r'\s+', ' ', filename).strip()
+            names[doc] = exact[:1].upper() + exact[1:]
     return names
 
 

@@ -307,7 +307,11 @@ READER_RECORDS = {
         'standard operating procedure naming a human review step for an AI use',
     'access-control SOP': 'access-control procedure',
     'backup and recovery SOP': 'backup and recovery procedure',
-    'custodian named in an order or SOP': 'custodian named in an order or standard operating procedure',
+    'custodian named in an order or SOP': 'the person named, in an office order or a written procedure, to keep the '
+                                          'records',
+    # Results-11 (walkthrough audit, 4 Dec 2026): "control" and "custodian" are consultants' words.
+    'follow-up review of a revised control': 'follow-up review of a revised rule',
+    'register with custodians': 'register naming who keeps each dataset or system',
     'service owner named in an order or SOP':
         'officer responsible for the service, named in an order or standard operating procedure',
     'inventory with owner column': 'inventory naming who is responsible for each item',
