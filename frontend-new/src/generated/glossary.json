@@ -1,6 +1,6 @@
 {
- "version": "glossary-4",
- "note": "The one place for the names and terms a reader sees: pillars, dimensions, rating tiers, status words and the labels the reports and the website share. The back end reads this file (capability/glossary.py); the front end reads a copy (frontend-new/src/generated/glossary.json, made by scripts/sync_glossary.py and checked equal by apps/scoring/test_glossary.py). Change it here, run the script, and both ends change together. glossary-1 holds the wording as it stood on 30 Nov 2026, before the consulting-standard rework. glossary-2 (1 Dec 2026): pillar names with \"AI\" and numbered 1 to 9; status words Evidenced / Partly evidenced / Not evidenced; \"rating tier\" for level; labels for the v6 report layout. glossary-3 (1 Dec 2026): the 36 dimension definitions rewritten in the management register, each read against its six practices, one line (11 words at most) each. Glossary 4 (3 Dec 2026): status words In place / Partly in place / Not found, with their meanings; the three levels with a gloss each; tier meanings in plainer words.",
+ "version": "glossary-5",
+ "note": "The one place for the names and terms a reader sees: pillars, indicators, rating tiers, status words and the labels the reports and the website share. The back end reads this file (capability/glossary.py); the front end reads a copy (frontend-new/src/generated/glossary.json, made by scripts/sync_glossary.py and checked equal by apps/scoring/test_glossary.py). Change it here, run the script, and both ends change together. glossary-1 holds the wording as it stood on 30 Nov 2026, before the consulting-standard rework. glossary-2 (1 Dec 2026): pillar names with \"AI\" and numbered 1 to 9; status words Evidenced / Partly evidenced / Not evidenced; \"rating tier\" for level; labels for the v6 report layout. glossary-3 (1 Dec 2026): the 36 dimension (now indicator) definitions rewritten in the management register, each read against its six practices (now requirements), one line (11 words at most) each. Glossary 4 (3 Dec 2026): status words In place / Partly in place / Not found, with their meanings; the three levels with a gloss each; tier meanings in plainer words. Glossary 5 (4 Dec 2026): back to pillars, indicators and requirements (Harsha), and \"Expected standard\" for the sentence each requirement is judged against.",
  "pillars": [
   {
    "code": "AIQIF-C1",
@@ -244,7 +244,7 @@
    "name": "Starting out",
    "from": 0,
    "stars": 1,
-   "meaning": "A few AI practices are in place. Most pillars have yet to start."
+   "meaning": "A few of the AI requirements are in place. Most pillars have yet to start."
   },
   {
    "name": "Getting there",
@@ -256,7 +256,7 @@
    "name": "Prepared",
    "from": 40,
    "stars": 3,
-   "meaning": "The foundations are in place in most pillars, and AI is in use in several."
+   "meaning": "The foundations are in place in most pillars, and AI is already in use in several of them."
   },
   {
    "name": "Advanced",
@@ -290,7 +290,7 @@
   "gaps": "Gaps",
   "key_findings": "Key findings",
   "next_tier_line": "The next rating tier is {tier}, which begins at {start} out of 100. What stands between the {word} and it:",
-  "foundations_line": "Putting the foundational practices in place in every pillar would bring the {word} to about {score} out of 100.",
+  "foundations_line": "Putting the foundational requirements in place in every pillar would bring the {word} to about {score} out of 100.",
   "recommended_step": "Recommended next step",
   "approach": "Approach and limitations",
   "priorities_title": "{count} between the {word} and the next rating tier",

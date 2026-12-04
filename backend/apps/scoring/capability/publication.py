@@ -199,7 +199,7 @@ def _readiness(execution, view):
                            'again.')
         if exp['others_on_plain_wording']:
             n = exp['others_on_plain_wording']
-            warnings.append(f"{n} practice or topic explanation{'s are' if n != 1 else ' is'} on plain wording.")
+            warnings.append(f"{n} requirement or indicator explanation{'s are' if n != 1 else ' is'} on plain wording.")
         if not written.get('executive') and not exp['areas_on_plain_wording']:
             # A reason, not a warning (1 Dec 2026): in the v6 layout the summary is page 1's key findings and page 2's
             # priorities; without it the leadership report has neither.

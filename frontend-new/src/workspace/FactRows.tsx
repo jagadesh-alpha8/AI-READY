@@ -12,4 +12,4 @@ export function FactRows({ rows }: { rows: { label: string; text: ReactNode }[] 
   );
 }
 
-export { asLine, countWords } from '../utils/lines';
+export { asLine, asName, countWords } from '../utils/lines';

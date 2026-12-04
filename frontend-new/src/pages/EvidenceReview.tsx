@@ -67,16 +67,16 @@ function ReviewBody({ sprint }: { sprint: Sprint }) {
   const s = facets.data?.status || {};
   return (
     <>
-      <PageHeading page="review" actions={<PageLink to="gaps">Open contradictions</PageLink>} />
+      <PageHeading page="review" actions={<PageLink to="gaps">Conflicts and gaps</PageLink>} />
       {done && <Notice tone="success" onClose={() => setDone('')}>{done}</Notice>}
       <div className="stat-grid">
-        <Stat label="Review queue" value={facets.data ? s.extracted || 0 : '—'} note="Extracted, undecided" />
-        <Stat label="Approved" value={facets.data ? s.confirmed || 0 : '—'} note="Confirmed" />
-        <Stat label="Edited" value={facets.data ? s.corrected || 0 : '—'} note="Corrected, history kept" />
-        <Stat label="Rejected / insufficient" value={facets.data ? (s.rejected || 0) + (s.evidence_requested || 0) : '—'} note="Not used in scoring" />
+        <Stat label="To check" value={facets.data ? s.extracted || 0 : '—'} note="Read from your documents, not yet checked" />
+        <Stat label="Confirmed" value={facets.data ? s.confirmed || 0 : '—'} note="Checked and correct" />
+        <Stat label="Corrected" value={facets.data ? s.corrected || 0 : '—'} note="Changed, with the original kept" />
+        <Stat label="Set aside" value={facets.data ? (s.rejected || 0) + (s.evidence_requested || 0) : '—'} note="Rejected, or waiting for a document" />
       </div>
       {queue.loading && !queue.data ? <Loading /> : queue.error ? <ErrorState error={queue.error} onRetry={() => void queue.refetch()} /> :
-        !queue.data?.results.length ? <Empty title="The review queue is empty">Every extracted fact has a decision. Run the assessment next.</Empty> : (
+        !queue.data?.results.length ? <Empty title="Nothing to check">Every fact read from your documents has been checked.</Empty> : (
           <>
             <Table columns={['Review queue', 'Suggested fact', 'Issue', 'Confidence', 'Decision']}>
               {queue.data.results.map((f) => (

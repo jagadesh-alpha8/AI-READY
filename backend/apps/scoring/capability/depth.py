@@ -228,7 +228,7 @@ def missing_question(target, *, depth_spec=None):
         forms = '; '.join(entry['evidence_forms'])
         lines.append(f'{n}. {entry["assertion"]} (for example: {forms})')
     where = f'\nInstitutions usually file this under {indicator["where"]}.' if indicator.get('where') else ''
-    return (f'For {topic_title(target["indicator"], indicator["name"])}, the documents submitted do not evidence the '
+    return (f'For {topic_title(target["indicator"], indicator["name"])}, the documents submitted do not show the '
             'following:\n'
             + '\n'.join(lines) + where
             + '\nIf you have documents showing any of these, please upload them and say which item each one supports. '
@@ -287,7 +287,8 @@ def plan_questions(depth_targets, missing_targets, records_by_id, model, *, max_
 #: areas when tied. No total cap unless DEPTH_MAX_QUESTIONS is set.
 PLAN_VERSION = 'questions-0.5'
 #: questions-0.5 (30 Nov 2026): the house style's question register (formal, specific; no "owner" or "lacks"), and
-#: the fixed wording reads "the documents submitted do not evidence".
+#: the fixed wording reads "the documents submitted do not evidence". 4 Dec 2026: "do not show", the status words'
+#: own verb (the plain-reader redesign retired "evidence" as a verb in front of a college).
 
 #: questions-0.4 (26 Nov 2026, Siddharth): follow-up questions ask who is responsible only where a practice that
 #: requires a named person or office is not in place (credit below 1). These are the rubric's ten owner practices
@@ -561,7 +562,7 @@ def plan_indicator(code, rubric_indicator, records_by_id, model, *, depth_spec=N
         keep = f'\nInstitutions usually keep these with {where}.' if where else ''
         stake = sum((1 - Fraction(str(records_by_id[cid].get('credit') or 0))) * (1 - share) * worth for cid in missing)
         missing_q = {'condition_ids': list(missing), 'dimension_ids': [], 'points_at_stake': float(round(stake, 2)),
-                     'text': (f'For {topic_title(code, indicator["name"])}, the documents submitted do not evidence '
+                     'text': (f'For {topic_title(code, indicator["name"])}, the documents submitted do not show '
                               f'the items below. If you have a record of any of them, please upload it and state which '
                               f'item it supports. If an item is not in place, please say so.\n' + '\n'.join(lines)
                               + keep)}

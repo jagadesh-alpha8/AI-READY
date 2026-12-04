@@ -22,7 +22,7 @@ const DOCUMENT_TYPES = [
   { type: 'lab_inventory', label: 'Lab Infrastructure & Software Inventory' },
   { type: 'research_publications', label: 'Research Publications & Patents' },
   { type: 'ai_policy_doc', label: 'Institutional AI Strategy & Policy' },
-  { type: 'unclassified', label: 'Other / let the AI classify' },
+  { type: 'unclassified', label: 'Other, or not sure' },
 ];
 
 const ACTIVE_JOB = new Set(['pending', 'running', 'retrying']);
@@ -32,7 +32,7 @@ export function Uploads() {
 }
 
 function UploadsBody({ sprint }: { sprint: Sprint }) {
-  const { can } = useAccess();
+  const { can, staff } = useAccess();
   const docs = useResource<SprintDocument[]>(() => listSprintDocuments(sprint.id), sprint.id);
   const jobs = useResource<ExtractionJob[]>(() => listExtractionJobs(sprint.id), sprint.id);
   const [docType, setDocType] = useState('unclassified');
@@ -59,7 +59,7 @@ function UploadsBody({ sprint }: { sprint: Sprint }) {
     await docs.refetch();
     setMsg(failures.length
       ? { tone: 'error', text: `${files.length - failures.length} uploaded, ${failures.length} failed. ${failures.join(' ')}` }
-      : { tone: 'success', text: `${files.length} file(s) uploaded. Start processing to extract facts.` });
+      : { tone: 'success', text: `${files.length} file${files.length === 1 ? '' : 's'} uploaded. Press Process to have ${files.length === 1 ? 'it' : 'them'} read.` });
     if (input.current) input.current.value = '';
   };
 
@@ -81,10 +81,11 @@ function UploadsBody({ sprint }: { sprint: Sprint }) {
     <>
       <PageHeading page="uploads" actions={can('documents.contribute') && (
         <>
-          <PageLink to="processing">Processing control</PageLink>
+          {/* Staff tools (4 Dec 2026): a college sends its documents and presses Process; the rest is ours. */}
+          {staff && <PageLink to="processing">Processing control</PageLink>}
           {active.length > 0 && <button className="secondary-button" disabled={!!busy} onClick={() => void run(() => cancelSprintExtraction(sprint.id), 'Processing stopped.', 'stop')}>Stop processing</button>}
-          <button className="secondary-button" disabled={!!busy || active.length > 0} title="Re-run every document that is not completed"
-            onClick={() => void run(() => processIncomplete(sprint.id), 'Incomplete documents queued again.', 'incomplete')}>Re-run incomplete</button>
+          {staff && <button className="secondary-button" disabled={!!busy || active.length > 0} title="Re-run every document that is not completed"
+            onClick={() => void run(() => processIncomplete(sprint.id), 'Incomplete documents queued again.', 'incomplete')}>Re-run incomplete</button>}
           <button className="primary-action" disabled={!!busy || waiting === 0} onClick={() => void run(() => startExtraction(sprint.id), 'Processing started. Progress updates every few seconds.', 'start')}>
             {busy === 'start' ? 'Starting…' : `Process ${waiting || ''} document${waiting === 1 ? '' : 's'}`}
           </button>
@@ -97,7 +98,7 @@ function UploadsBody({ sprint }: { sprint: Sprint }) {
             <div className={`upload-zone ${drag ? 'drag' : ''}`} onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)} onDrop={onDrop}>
               <div>
                 <div className="upload-icon" aria-hidden="true">⇧</div>
-                <strong>Drop institutional evidence here</strong>
+                <strong>Drop your documents here</strong>
                 <span>PDF, DOCX, XLSX, CSV and images</span>
                 <div className="upload-controls">
                   <label className="field inline"><span>Document type</span>
@@ -112,13 +113,12 @@ function UploadsBody({ sprint }: { sprint: Sprint }) {
             </div>
           ) : <p className="muted">Your role can view documents but not upload.</p>}
         </Panel>
-        <Panel title="Processing safeguards">
+        <Panel title="How your documents are handled">
           <div className="check-list">
-            <CheckItem done>Original file preserved with its checksum</CheckItem>
-            <CheckItem done>Pages and source locations retained on every fact</CheckItem>
-            <CheckItem done>Extraction never changes the source file</CheckItem>
-            <CheckItem done>Duplicate files are refused per sprint</CheckItem>
-            <CheckItem done>Every AI suggestion requires human review</CheckItem>
+            <CheckItem done>Your original file is kept as you sent it</CheckItem>
+            <CheckItem done>Everything read from it keeps its document and page</CheckItem>
+            <CheckItem done>The same file is not read twice in one assessment</CheckItem>
+            <CheckItem done>Only your institution's team and InGage can see it</CheckItem>
           </div>
         </Panel>
       </div>
@@ -135,8 +135,8 @@ function UploadsBody({ sprint }: { sprint: Sprint }) {
       )}
       <h2 className="section-title">Documents</h2>
       {docs.loading && !docs.data ? <Loading /> : docs.error ? <ErrorState error={docs.error} onRetry={() => void docs.refetch()} /> :
-        !docs.data?.length ? <Empty title="No documents uploaded">Upload the evidence pack above to begin.</Empty> : (
-          <Table columns={['File', 'Type', 'Pages', 'Extraction', 'Status', '']}>
+        !docs.data?.length ? <Empty title="No documents uploaded">Send your documents above to begin.</Empty> : (
+          <Table columns={['File', 'Type', 'Pages', 'Reading', 'Status', '']}>
             {docs.data.map((d) => {
               const job = (jobs.data || []).find((j) => j.document_id === d.id);
               return (
@@ -145,7 +145,7 @@ function UploadsBody({ sprint }: { sprint: Sprint }) {
                   <td>{d.ai_document_type_label || d.document_type_label}</td>
                   <td>{d.page_count ?? '—'}</td>
                   {/* A finished job keeps its last step's name ("Preparing Review Workspace"): say it is read (3 Dec 2026). */}
-                  <td>{job ? (job.status === 'failed' ? job.error_message || 'Failed' : job.status === 'completed' ? 'Read' : job.current_step_label || job.status) : d.processing_status || '—'}</td>
+                  <td>{job ? (job.status === 'failed' ? job.error_message || 'Failed' : job.status === 'completed' ? 'Read' : job.current_step_label || job.status) : d.processing_status === 'processed' ? 'Read' : d.processing_status || '—'}</td>
                   <td><Pill status={d.status} /></td>
                   <td>
                     <div className="row-actions">
@@ -155,7 +155,7 @@ function UploadsBody({ sprint }: { sprint: Sprint }) {
                         <button className="secondary-button" title={`AI category: ${d.ai_document_type_label || 'none'} · ${d.classification_status || ''}`} onClick={() => setEditing({ doc: d, kind: 'category' })}>Category</button>
                         {job && job.status === 'failed' && <button className="secondary-button" disabled={!!busy} onClick={() => void run(() => processExtractionJob(job.id), `${d.original_filename}: processing again.`, `retry:${job.id}`)}>Retry</button>}
                         {job && ACTIVE_JOB.has(job.status) && <button className="secondary-button" disabled={!!busy} onClick={() => void run(() => cancelExtractionJob(job.id), `${d.original_filename}: stopped.`, `cancel:${job.id}`)}>Stop</button>}
-                        {job && !ACTIVE_JOB.has(job.status) && job.status !== 'completed' && <button className="secondary-button" disabled={!!busy} title="Remove this job record; the document stays" onClick={() => void run(() => deleteExtractionJob(job.id), 'Job record removed.', `deljob:${job.id}`)}>Clear job</button>}
+                        {staff && job && !ACTIVE_JOB.has(job.status) && job.status !== 'completed' && <button className="secondary-button" disabled={!!busy} title="Remove this job record; the document stays" onClick={() => void run(() => deleteExtractionJob(job.id), 'Job record removed.', `deljob:${job.id}`)}>Clear job</button>}
                         <button className="secondary-button" onClick={() => setEditing({ doc: d, kind: 'delete' })}>Delete</button>
                       </>}
                     </div>

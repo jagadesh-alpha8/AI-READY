@@ -65,10 +65,10 @@ export function AreasV6({ v, area, topic, followUps, onArea, onTopic }: {
       <StatusKey />
       <div className="v6-tools">
         <label className="search-box v6-search"><Icon name="search" />
-          <span className="ws-sr">Search dimensions and practices</span>
-          <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search dimensions and practices, for example “privacy”" />
+          <span className="ws-sr">Search indicators and requirements</span>
+          <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search indicators and requirements, for example “privacy”" />
         </label>
-        <div className="v6-chips" role="group" aria-label="Show practices">
+        <div className="v6-chips" role="group" aria-label="Show requirements">
           {FILTERS.map((f) => (
             <button key={f.key} type="button" aria-pressed={status === f.key} className={status === f.key ? 'on' : ''} onClick={() => setStatus(f.key)}>{f.label}</button>
           ))}
@@ -81,7 +81,7 @@ export function AreasV6({ v, area, topic, followUps, onArea, onTopic }: {
       </div>
       {filtering && (
         <p className="muted v6-count" role="status">
-          {shown.reduce((n, x) => n + x.topics.length, 0)} of {topics.length} dimensions match.
+          {shown.reduce((n, x) => n + x.topics.length, 0)} of {topics.length} indicators match.
           {' '}<button type="button" className="text-btn" onClick={() => { setQuery(''); setStatus('all'); }}>Show all</button>
         </p>
       )}
@@ -107,14 +107,14 @@ export function AreasV6({ v, area, topic, followUps, onArea, onTopic }: {
               {v6 && !filtering ? <PillarBodyV6 a={a} /> : a.card.lead
                 ? <p className="v6-verdict"><strong>{a.card.lead}</strong>{a.card.verdict ? ` ${a.card.verdict}` : ''}</p>
                 : a.card.verdict && <p className="v6-verdict">{a.card.verdict}</p>}
-              <h3 className="v6-sub">{filtering ? 'Dimensions that match' : 'The four dimensions in this pillar'}</h3>
+              <h3 className="v6-sub">{filtering ? 'Indicators that match' : 'The four indicators in this pillar'}</h3>
               <ul className="v6-topics">
                 {ts.map((t) => (
                   <li key={t.code}>
                     <span className="t"><strong>{t.number ? `${t.number} ` : ''}{t.name}</strong>{t.definition && <span>{t.definition}</span>}</span>
                     <span className="c">{countsInWords(t.practices)}</span>
                     <button type="button" className="text-btn" onClick={() => onTopic(t.code)}
-                      aria-label={`See the six practices in ${t.name}`}>See the six practices</button>
+                      aria-label={`See the six requirements in ${t.name}`}>See the six requirements</button>
                   </li>
                 ))}
               </ul>
@@ -125,7 +125,7 @@ export function AreasV6({ v, area, topic, followUps, onArea, onTopic }: {
           )}
         </section>
       ))}
-      {!shown.length && <p className="muted">Nothing matches. Try another word, or show all practices.</p>}
+      {!shown.length && <p className="muted">Nothing matches. Try another word, or show all requirements.</p>}
       {at >= 0 && (
         <TopicDrawer key={topics[at].t.code} a={topics[at].a} t={topics[at].t} n={at + 1} total={topics.length} stage1={v.stage1}
           followUps={followUps} onClose={() => onTopic('')}
@@ -169,7 +169,7 @@ function TopicDrawer({ a, t, n, total, stage1, followUps, onClose, onPrev, onNex
             <small>{a.name}</small>
             <h2 id={`dr-${t.code}`} ref={heading} tabIndex={-1}>{t.name}</h2>
             {t.definition && <p className="muted">{t.definition}</p>}
-            <p className="v6-dcount"><strong>{countsInWords(t.practices)}, out of six practices</strong></p>
+            <p className="v6-dcount"><strong>{countsInWords(t.practices)}, out of six requirements</strong></p>
             {summary && <p className="v6-dsum">{summary}</p>}
           </div>
           <button type="button" className="text-btn" onClick={onClose}>Close</button>
@@ -180,9 +180,9 @@ function TopicDrawer({ a, t, n, total, stage1, followUps, onClose, onPrev, onNex
           ))}
         </div>
         <div className="drawer-bottom v6-dnav">
-          <button type="button" className="text-btn" disabled={!onPrev} onClick={onPrev}>Previous dimension</button>
-          <span className="muted">Dimension {n} of {total}</span>
-          <button type="button" className="text-btn" disabled={!onNext} onClick={onNext}>Next dimension</button>
+          <button type="button" className="text-btn" disabled={!onPrev} onClick={onPrev}>Previous indicator</button>
+          <span className="muted">Indicator {n} of {total}</span>
+          <button type="button" className="text-btn" disabled={!onNext} onClick={onNext}>Next indicator</button>
         </div>
       </div>
     </>

@@ -96,7 +96,7 @@ b,strong{font-weight:600}
             background-image:linear-gradient(to right,#D5DAD5 0,#D5DAD5 .5pt,transparent .5pt);background-size:20% 100%;
             border-right:.5pt solid #D5DAD5}
 .crow.head .bars{background:none;border-right:0;display:flex}
-.crow.head .bars span{flex:1;font-size:6.1pt;color:#5B665F;padding-left:1.1mm;white-space:nowrap}
+.crow.head .bars span{flex:1;min-width:0;font-size:6.1pt;line-height:1.15;color:#5B665F;padding-left:1.1mm;padding-right:.6mm}
 .crow .bars i{display:block;height:2.7mm}
 .crow .bars .c{background:#0C4320}
 .crow .bars .h{border:.6pt solid #0C4320;border-left:0;background:#fff}
@@ -162,7 +162,7 @@ b,strong{font-weight:600}
 .sg ul{list-style:none;margin:0;padding:0}
 .sg li{position:relative;padding-left:3.4mm;font-size:8.2pt;line-height:1.41;margin-bottom:1.1mm}
 .sg li:before{content:"";position:absolute;left:0;top:1.75mm;width:1.5mm;height:.5pt;background:#18241D}
-.sg li cite{font-style:normal;font-size:6.9pt;color:#7B857F;display:inline-block;}
+.sg li cite{font-style:normal;font-size:6.9pt;color:#7B857F;display:block;}
 .rec{margin-top:1.6mm}
 .rec .kicker{margin-bottom:1.1mm}
 .rec p{font-size:8.5pt;line-height:1.46;color:#2B3830;max-width:162mm}
@@ -249,6 +249,6 @@ a.pref{color:inherit;text-decoration:none} a.pref::after{content:"page " target-
 .draftbar{display:block;color:#b42318;border:.6pt solid #f3b8b2;padding:2mm 3mm;margin-bottom:4mm;font-size:8pt;font-weight:600}
 .cover .draftbar{margin-top:8mm}
 {% if draft %}@page{@top-center{content:"DRAFT \00B7  text not yet written and checked \00B7  for InGage review";font:700 7.4pt 'DM Sans';color:#b42318;vertical-align:bottom;padding-bottom:2.2mm;border-bottom:.5pt solid #C5CCC6;margin-bottom:5mm}}
-@page{@top-left{width:20%}@top-right{width:36%}}
+@page{@top-left{width:14%}@top-right{width:44%}}
 @page cover{@top-center{content:none;border:0}}{% endif %}
 </style>

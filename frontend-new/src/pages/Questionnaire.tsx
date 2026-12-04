@@ -40,7 +40,7 @@ const ALL_TABS = [
 type Tab = (typeof ALL_TABS)[number]['key'];
 // Demo mode: only what follows the Stage 1 result, in plain words (the evidence review comes before the assessment).
 const TABS: readonly { key: Tab; label: string }[] = DEMO_MODE
-  ? [{ key: 'line1', label: 'Before the assessment: check the facts' }, { key: 'line2', label: 'Follow-up questions' },
+  ? [{ key: 'line1', label: 'Facts to settle' }, { key: 'line2', label: 'Follow-up questions' },
     { key: 'extra', label: 'Send a document we missed' }]
   : ALL_TABS;
 
@@ -197,7 +197,7 @@ function LineOne({ sprint }: { sprint: Sprint }) {
   return (
     <>
       {msg && <Notice tone={msg.tone} onClose={() => setMsg(null)}>{msg.text}</Notice>}
-      <Panel title="Before the assessment" sub="Conflicting values and high-risk facts on the evidence already submitted">
+      <Panel title="Facts to settle" sub="Values that disagree, and facts that matter most, in the documents already sent">
         <ProgressLine done={decided} total={b.cases.length} label="Answered" />
         {skipped.length > 0 && <p className="muted">{skipped.filter((id) => open.some((c) => c.id === id)).length} skipped (left as they are; they come back at the end).</p>}
       </Panel>
@@ -560,7 +560,7 @@ function SecondLayerJobs({ sprint, runId, progress, onChange, onFinal }: {
   const explained = list.some((j) => j.operation === 'explain' && !j.options?.final && j.status === 'completed');
 
   return (
-    <Panel title={DEMO_MODE ? 'Your final result' : 'Follow-up questions and final result'} sub={DEMO_MODE ? `Publishing gives your ${FINAL_SCORE} and readiness level, and closes the follow-up questions.` : "Background jobs on the Stage 1 result; each uses model credits from this assessment's budget"}
+    <Panel title={DEMO_MODE ? 'Your final result' : 'Follow-up questions and final result'} sub={DEMO_MODE ? `Publishing gives your ${FINAL_SCORE} and its rating tier, and closes the follow-up questions.` : "Background jobs on the Stage 1 result; each uses model credits from this assessment's budget"}
       actions={manage && (
         <div className="row-actions">
           {!closed && !hasQuestions && <button className="primary-action" disabled={disabled} onClick={() => void start('questions')}>{busy === 'questions' ? 'Starting…' : 'Plan follow-up questions'}</button>}
@@ -571,7 +571,7 @@ function SecondLayerJobs({ sprint, runId, progress, onChange, onFinal }: {
             onClick={() => void start('explain')}>{busy === 'explain' ? 'Starting…' : DEMO_MODE ? 'Explain the Stage 1 result' : explained ? 'Write explanations again' : 'Write explanations'}</button>}
           {!DEMO_MODE && <button className="secondary-button" disabled={disabled} title="One model call per first step (at most six), checked against this run's record; written once, never on a reload"
             onClick={() => void start('next_steps')}>{busy === 'next_steps' ? 'Starting…' : 'Write next steps'}</button>}
-          {canPublish && <button className="primary-action" disabled={disabled} title="Closes the follow-up stage: after this no answer or document can change the final AI-READY Score"
+          {canPublish && <button className="primary-action" disabled={disabled} title="Closes the follow-up stage: after this no answer or document can change the final result"
             onClick={() => setConfirmPublish(true)}>{busy === 'rejudge' ? 'Starting…' : 'Finish and publish the final result'}</button>}
         </div>
       )}>
@@ -641,7 +641,7 @@ function CollegeFinish({ progress: p, active, enabled, busy, msg, onClear, onFin
   const working = !!active || !!p.checks_waiting;
   const finishing = active?.operation === 'rejudge' || busy === 'rejudge';
   return (
-    <Panel title="Finish the follow-up questions" sub={`When you have answered what you can, finish to get your ${FINAL_SCORE} and readiness level.`}
+    <Panel title="Finish the follow-up questions" sub={`When you have answered what you can, finish to get your ${FINAL_SCORE} and its rating tier.`}
       actions={manage && !finishing && (
         <button className="primary-action" disabled={working || !!busy || !enabled} onClick={() => setConfirm(true)}
           title={working ? 'Available once your latest answers have been checked' : undefined}>Finish and get the final result</button>
@@ -694,7 +694,7 @@ function listLabel(q: Layer2Question, topics: Topics) {
   if (q.kind === 'missing') {
     const n = q.condition_ids.length;
     const name = !t ? 'this topic' : /^[A-Z]{2}/.test(t.topic) ? t.topic : t.topic[0].toLowerCase() + t.topic.slice(1);
-    return `What your documents did not show about ${name} (${n} practice${n === 1 ? '' : 's'})`;
+    return `What your documents did not show about ${name} (${n} requirement${n === 1 ? '' : 's'})`;
   }
   const first = q.text.split('\n')[0].split(/(?<=[.?!])\s/)[0];
   return first.length > 120 ? `${first.slice(0, 117).trimEnd()}…` : first;
@@ -749,11 +749,20 @@ function QuestionHead({ q, position, total, topics, extra }: { q: Layer2Question
 
 /** A question's text: the first line as the question, the numbered practices of a missing-evidence question below. */
 function QuestionText({ text }: { text: string }) {
-  const [first, ...rest] = text.split('\n');
+  // The question's first sentence is its heading; the instructions after it are body text (4 Dec 2026: the whole
+  // first paragraph, instructions included, was set as one large bold heading).
+  const [firstLine, ...rest] = text.split('\n');
+  const [heading, ...more] = firstLine.split(/(?<=[.?!])\s+(?=[A-Z])/);
+  const intro = more.join(' ');
   return (
     <>
-      <h2 className="fu-q">{first}</h2>
-      {rest.length > 0 && <div className="fu-q-rest">{rest.map((line, i) => <p key={i}>{line}</p>)}</div>}
+      <h2 className="fu-q">{heading}</h2>
+      {(intro || rest.length > 0) && (
+        <div className="fu-q-rest">
+          {intro && <p className="fu-q-intro">{intro}</p>}
+          {rest.map((line, i) => <p key={i}>{line}</p>)}
+        </div>
+      )}
     </>
   );
 }

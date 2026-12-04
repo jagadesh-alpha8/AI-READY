@@ -286,3 +286,37 @@
 .help-terms dt { font-weight: 600; }
 .help-terms dd { margin: 0; color: #3f4b44; }
 @media (max-width: 640px) { .help-terms div { grid-template-columns: minmax(0, 1fr); gap: 2px; } }
+
+/* Results and task flags in sentence case (4 Dec 2026, Harsha: the boxed capital-letter chips looked ugly). */
+.ws .status { text-transform: none; font-weight: 600; font-size: 12px; height: 22px; padding: 0 8px; border-radius: 4px; letter-spacing: 0; }
+.status-word { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: #5a665e; white-space: nowrap; }
+.status-word .mark { display: inline-block; width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid #0c4320; box-sizing: border-box; flex: none; }
+.status-word .mark.shown { background: #0c4320; }
+.status-word .mark.partly { background: linear-gradient(90deg, #0c4320 50%, #fff 50%); }
+.status-word .mark.not_shown, .status-word .mark.unknown { background: #fff; }
+.status-word .mark.unknown { border-color: #9aa39c; }
+.status-word.shown { color: #0c4320; }
+.task-flag { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 650; line-height: 1.2; }
+.task-flag::before { content: ''; width: 8px; height: 8px; border-radius: 50%; flex: none; }
+.task-flag.start { color: #0c4320; }
+.task-flag.start::before { background: #8db600; }
+.task-flag.check { color: #8a5a14; }
+.task-flag.check::before { background: #d9a441; }
+.ws .plan-task.recommended { border-left: 3px solid #8db600; padding-left: 12px; }
+.done-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.done-list li { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; }
+@media (max-width: 640px) { .done-list li { flex-direction: column; gap: 2px; } }
+
+/* The standing table's row names were in the global table-head style (11px, grey band, no wrapping). */
+.ws .plan-standing-table th { background: transparent; white-space: normal; padding: 8px 10px 8px 0; }
+.ws .plan-standing-table tbody th { font-size: 13.5px; font-weight: 500; color: #26332c; }
+.ws .plan-standing-table thead th { font-size: 12.5px; }
+.ws .fu-q-rest .fu-q-intro { margin-bottom: 6px; color: #4a564e !important; }
+.ws .help-links { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 1000px) { .ws .help-links { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .ws .help-links { grid-template-columns: minmax(0, 1fr); } }
+/* A closed pillar in the plan says it opens (4 Dec 2026): the same + and − as the pillars on the Results page. The
+   number box already says which pillar it is, so the title no longer repeats "Pillar 3:". */
+.ws .plan-pillar > summary::after { content: '+'; margin-left: auto; font-size: 20px; color: var(--green); line-height: 1; }
+.ws .plan-pillar[open] > summary::after { content: '−'; }
+.ws .plan-pillars + .plan-records, .ws .plan-pillar:last-child + .plan-records { margin-top: 18px; }

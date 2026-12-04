@@ -83,9 +83,9 @@ function GapsBody({ sprint }: { sprint: Sprint }) {
       {done && <Notice tone="success" onClose={() => setDone('')}>{done}</Notice>}
       <div className="stat-grid">
         <Stat label="Open gaps" value={f ? f.open : '—'} note={f ? `${f.total} raised in this sprint` : ''} />
-        <Stat label="Critical gaps" value={f ? f.priority.blocking || 0 : '—'} note="Blocking, any status" />
-        <Stat label="Evidence-only gaps" value={evidenceOnly ?? '—'} note="Any status; no capability change needed" />
-        <Stat label="Contradictions" value={f ? f.gap_type.conflict || 0 : '—'} note="Any status; values that disagree" />
+        <Stat label="Must be settled" value={f ? f.priority.blocking || 0 : '—'} note="Open or closed" />
+        <Stat label="A document is missing" value={evidenceOnly ?? '—'} note="Open or closed; the requirement may still be in place" />
+        <Stat label="Conflicts" value={f ? f.gap_type.conflict || 0 : '—'} note="Open or closed; two documents disagree" />
       </div>
       <div className="filter-bar">
         <label className="field inline"><span>Status</span>

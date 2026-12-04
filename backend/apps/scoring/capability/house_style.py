@@ -26,8 +26,8 @@ REPORT, QUESTION, SCREEN = 'report', 'question', 'screen'
 def _framework():
     pillars = '; '.join(f"{p['number']}. {p['name']}" for p in glossary.data()['pillars'])
     tiers = ', '.join(t['name'] for t in glossary.data()['tiers'])
-    return (f'The nine pillars, in order: {pillars}. Each pillar has four dimensions, and each dimension six '
-            f'practices. The rating tiers, lowest first: {tiers}.')
+    return (f'The nine pillars, in order: {pillars}. Each pillar has four indicators, and each indicator six '
+            f'requirements. The rating tiers, lowest first: {tiers}.')
 
 
 PREAMBLE = """You are writing part of an AI readiness assessment report on a higher-education institution. InGage \
@@ -54,12 +54,14 @@ where they name none, say plainly what it is ("the committee that approves the b
 they exist, and never more than the results allow (see "Results" below).
 - It uses the ordinary name of a thing: a policy, a committee, minutes, a budget, a register, the office \
 responsible. Where a concrete word exists, it never uses an abstract one ("a record of who was trained", not "a \
-documented capability baseline"). Your input also describes each practice in the assessors' working language (its \
-"requirement", "parts" and "still_missing"). That language is there so that you understand exactly what was \
+documented capability baseline"). Your input also describes each requirement in the assessors' working language \
+(its "requirement" field, "parts" and "still_missing"). That language is there so that you understand exactly what was \
 assessed; never copy it: say what it means in everyday terms. Not "a sampled-use review records the disposition of \
 a policy exception" but "a record of a check on how AI was actually being used, showing what was decided when \
-someone used it outside the policy". Each practice's "standard" is its reader-facing sentence; its "label" is a \
-table heading, never to be put inside a sentence.
+someone used it outside the policy". Each requirement's "standard" is its reader-facing sentence (the report prints \
+it as the requirement's expected standard); its "label" is a table heading, never to be put inside a sentence. When \
+you need a word for the framework's parts, they are pillars, indicators and requirements; never "practices" or \
+"dimensions".
 - It names a thing, never the place it was filed: no section, criterion or metric numbers from the documents \
 ("2.4.4", "Criterion 3"), and never a document's heading as the name of a thing ("the list of documents uploaded \
 under Criteria 2"); say what the thing is ("the list of documents the institution uploaded for its self-study").
@@ -85,7 +87,7 @@ Service Companies (NASSCOM)"); a college's own committee or centre it leaves in 
 Where the institution's own documents use a word in another sense ("credit course", "focus areas", "stakeholder \
 feedback", "Best Practices"), use it as the documents do, as their name for their own thing.
 
-Results. Each practice comes with a result: in place (a document shows all of it), partly in place (a document \
+Results. Each requirement comes with a result: in place (a document shows all of it), partly in place (a document \
 shows part of it) or not found (the documents do not show it). Match your words to it:
 - In place: you may say established, in place, operates, conducts.
 - Partly in place: say what is in place and what is not; never established, systematic or fully.

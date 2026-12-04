@@ -167,7 +167,7 @@
 .v6-verdict { font-weight: 600; margin: 0; line-height: 1.5; max-width: 860px; }
 .v6-sub { font-size: 13px; color: var(--g); margin: 0; }
 .v6-topics { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
-.v6-topics li { display: grid; grid-template-columns: minmax(0, 1fr) 230px auto; gap: 16px; align-items: center; border: 1px solid var(--ln); border-radius: 6px; padding: 12px 16px; }
+.v6-topics li { display: grid; grid-template-columns: minmax(0, 1fr) 280px auto; gap: 16px; align-items: center; border: 1px solid var(--ln); border-radius: 6px; padding: 12px 16px; }
 .v6-topics .t strong { display: block; font-size: 14px; }
 .v6-topics .t span { font-size: 12.5px; color: var(--mu); }
 .v6-topics .c { font-size: 13px; color: var(--tx); }
@@ -251,7 +251,7 @@
 .v6-chart .nm { font-size: 14.5px; font-weight: 500; }
 .v6-chart .bars { align-self: stretch; display: flex; align-items: center; background-image: linear-gradient(to right, #d5dad5 0, #d5dad5 1px, transparent 1px); background-size: 20% 100%; border-right: 1px solid #d5dad5; }
 .v6-chart .head .bars { background: none; border: 0; display: grid; grid-template-columns: repeat(5, 1fr); }
-.v6-chart .head .bars span { font-size: 11px; color: var(--mu2); padding-left: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.v6-chart .head .bars span { font-size: 11px; line-height: 1.2; color: var(--mu2); padding: 0 2px 0 4px; min-width: 0; }
 .v6-chart .sc { text-align: right; font-size: 16px; font-weight: 600; }
 .v6-chart .sc small { font-size: 12px; font-weight: 400; color: var(--mu2); margin-left: 3px; }
 .v6-chart .tr { text-align: right; font-size: 13px; color: var(--mu2); }
@@ -332,3 +332,13 @@
 }
 
 .v6-area-head.v6-head .v6-strip span { font-size: 12px; color: var(--mu2); }
+
+/* 4 Dec 2026 polish: the filter chips kept the page's 16px (the workspace's button rule won), and a strength's source
+   sat on the same line as some strengths and under others. */
+.ws .v6-chips button { font-size: 13px; padding: 6px 13px; line-height: 1.3; }
+.v6-sg li cite, .v6-card li cite { display: block; margin-top: 1px; }
+/* A requirement's result beside its name: the word in the result's colour, no box (4 Dec 2026; the mark on the left
+   already shows it, and the boxed chips looked heavy). */
+.v5-st { background: none !important; padding: 0; border-radius: 0; font-size: 12.5px; font-weight: 600; color: var(--g); }
+.v5-st.partly { color: #6b7d17; }
+.v5-st.missing { color: var(--mu); font-weight: 500; }

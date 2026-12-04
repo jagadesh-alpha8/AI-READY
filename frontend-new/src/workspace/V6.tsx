@@ -8,6 +8,7 @@ import { Link } from 'react-router-dom';
 import { pathOf } from '../navigation';
 import type { ScreenCard, ScreenStep, ScreenView } from '../types/capability';
 import { label, status } from '../utils/glossary';
+import { asName } from '../utils/lines';
 
 export const round = (n: number | null | undefined) => Math.round(n ?? 0);
 const clamp = (n: number) => Math.max(0, Math.min(100, n));
@@ -49,7 +50,7 @@ export function PracticeStrip({ a }: { a: ScreenCard }) {
         {Array.from({ length: partly }, (_, i) => <i key={`p${i}`} className="p" />)}
         {Array.from({ length: none }, (_, i) => <i key={`n${i}`} />)}
       </span>
-      <span>Of {total} practices: {a.in_place} {status('shown').toLowerCase()}, {partly} {status('partly').toLowerCase()}, {none} {status('missing').toLowerCase()}</span>
+      <span>Of {total} requirements: {a.in_place} {status('shown').toLowerCase()}, {partly} {status('partly').toLowerCase()}, {none} {status('missing').toLowerCase()}</span>
     </div>
   );
 }
@@ -126,7 +127,8 @@ export function PillarChartV6({ v, link = true }: { v: ScreenView; link?: boolea
           </Link>
         ))}
       </div>
-      <p className="v6-src">Each score is out of 100 and counts what the documents show. Select a pillar to see what was found.</p>
+      <p className="v6-src">Each score is out of 100 and counts what the documents show.{v.stage1 && v.held_whole > 0
+        ? ' At Stage 1, part of the credit for each requirement in place is held until the follow-up answers confirm it, so a pillar with every requirement in place scores below 100 until then.' : ''} Select a pillar to see what was found.</p>
     </section>
   );
 }
@@ -146,9 +148,11 @@ export function StepRows({ s, showTitle = true }: { s: ScreenStep; showTitle?: b
     <div className="v6-step">
       {showTitle && <p className="v6-step-title">{stop(cap(s.title))}</p>}
       <dl className="v6-step-rows">
-        {builds && <div className="row"><dt>Builds on</dt><dd>{stop(cap(builds))}</dd></div>}
-        {s.lead && <div className="row"><dt>Suggested lead</dt><dd>{stop(cap(s.lead))}</dd></div>}
-        {doneLines(s).map((line, i) => <div key={i} className="row"><dt>Done when</dt><dd>{stop(cap(line))}</dd></div>)}
+        {builds && <div className="row"><dt>Builds on</dt><dd>{asName(builds)}</dd></div>}
+        {s.lead && <div className="row"><dt>Suggested lead</dt><dd>{asName(s.lead)}</dd></div>}
+        {/* One "Done when" row, a line per requirement (4 Dec 2026), not the label repeated on every line. */}
+        {doneLines(s).length > 0 && <div className="row"><dt>Done when</dt><dd>{doneLines(s).length === 1 ? stop(cap(doneLines(s)[0]))
+          : <ul className="done-list">{doneLines(s).map((line, i) => <li key={i}><span>{stop(cap(line))}</span></li>)}</ul>}</dd></div>}
       </dl>
     </div>
   );
@@ -172,7 +176,7 @@ export function PathV6({ v, full = false }: { v: ScreenView; full?: boolean }) {
             <div className="s">{p.step && <>
               <div className="v6-kicker g">First step</div>
               <p><strong>{stop(cap(p.step.title))}</strong></p>
-              {full ? <StepRows s={p.step} showTitle={false} /> : p.step.lead && <small>Suggested lead: {cap(p.step.lead)}</small>}
+              {full ? <StepRows s={p.step} showTitle={false} /> : p.step.lead && <small>Suggested lead: {asName(p.step.lead)}</small>}
             </>}</div>
           </div>
         ))}
@@ -217,7 +221,7 @@ export function PillarBodyV6({ a }: { a: ScreenCard }) {
           {c.strengths.length ? <ul>{c.strengths.map((x, i) => <li key={i}>{x.text}{x.source && <cite> {x.source}</cite>}</li>)}</ul>
             : <p className="muted">Nothing yet in the documents submitted.</p>}</div>
         <div><div className="v6-kicker">{label('gaps')}</div>
-          {c.gaps.length ? <ul>{c.gaps.map((g, i) => <li key={i}>{g}</li>)}</ul> : <p className="muted">Every practice in this pillar is in place.</p>}</div>
+          {c.gaps.length ? <ul>{c.gaps.map((g, i) => <li key={i}>{g}</li>)}</ul> : <p className="muted">Every requirement in this pillar is in place.</p>}</div>
       </div>
       {a.step && <div className="v6-rec"><div className="v6-kicker g">{label('recommended_step')}</div><StepRows s={a.step} /></div>}
     </div>

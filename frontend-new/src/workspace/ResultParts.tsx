@@ -68,7 +68,7 @@ export function StrengthCards({ view }: { view: ResultView }) {
       {view.strengths.map((a) => (
         <article className="ws-card strong" key={a.code}>
           <div className="ws-row" style={{ justifyContent: 'space-between' }}><h3>{a.name}</h3><Stars stars={a.level.stars} size={14} /></div>
-          <p>{a.inPlace} of {a.requirements} practices shown in full{a.partly ? `, ${a.partly} in part` : ''}.</p>
+          <p>{a.inPlace} of {a.requirements} requirements shown in full{a.partly ? `, ${a.partly} in part` : ''}.</p>
         </article>
       ))}
     </div>
@@ -81,7 +81,7 @@ export function FocusCards({ view }: { view: ResultView }) {
       {view.focus.map((a) => (
         <article className="ws-card focus" key={a.code}>
           <div className="ws-row" style={{ justifyContent: 'space-between' }}><h3>{a.name}</h3><Stars stars={a.level.stars} size={14} /></div>
-          <p>{a.score === 0 ? 'Nothing found in your documents yet.' : `${a.inPlace + a.partly} of ${a.requirements} practices shown so far.`}</p>
+          <p>{a.score === 0 ? 'Nothing found in your documents yet.' : `${a.inPlace + a.partly} of ${a.requirements} requirements shown so far.`}</p>
           {a.missing[0] && <p><strong>Start with</strong> ({a.missing[0].label.toLowerCase()}): done when {a.missing[0].done_when}</p>}
           {a.room >= 0.5 && <span className="ws-source">Up to {pts(a.room)} to gain here</span>}
         </article>
