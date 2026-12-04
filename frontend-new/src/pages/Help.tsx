@@ -97,7 +97,7 @@ export function Help() {
         <section className="surface surface-pad">
           <h2>The plan, and how its work comes to count</h2>
           <p>The plan sets out the work in every pillar, on three time scales. The institution chooses one; the choice
-            sets the due dates in Goals and tasks and stays fixed until the next assessment.</p>
+            decides which tasks Goals and tasks tracks, and stays fixed until the next assessment.</p>
           <p>Completing a task does not change the score. Each step names a record to keep: when the next assessment
             reads those records, the requirements they show count.</p>
         </section>
