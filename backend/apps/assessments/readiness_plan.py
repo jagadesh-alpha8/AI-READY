@@ -18,9 +18,17 @@ How it is made
   Its tasks are the plan's tasks for that pillar, every stage: the recommended next step first, word for word.
 - The suggested lead of a task is the office the plan names (or a role marked suggested); the owner is the person
   actually responsible and starts empty.
-- Dates follow the chosen pace (transformation_plan.PACES): a task is due at the end of its stage's window, counted
-  from the day the plan was made; a task whose stage lies beyond the pace has no date ("Later"). A date set by hand
+- Dates follow the chosen pace (transformation_plan.PACES), counted from the day the time scale was chosen: a pillar's
+  tasks in each stage are spread across that stage's window in task order, each due at the end of a whole month, so
+  the first task comes first and the last is due when the window ends (Plan-2, 4 Dec 2026; until then every task was
+  due on the window's last day). A task whose stage lies beyond the pace has no date ("Later"). A date set by hand
   stays when the pace changes.
+- One plan text (Plan-1, 4 Dec 2026). The goals and tasks follow the newest written transformation plan of their
+  source run, the one the plan page shows: when that plan is rewritten (a new version, a rewrite of the run's text),
+  the next read brings the goals and tasks in line (sync). What a person set is kept: owner, status, a date or title
+  or evidence line changed by hand, and tasks added by hand. A task the new text no longer has is removed only when
+  nobody has touched it. Until 4 Dec the tasks were copied once, so run 890f2b7e's Goals and tasks kept a 2 Dec
+  wording while the plan page showed the 3 Dec one.
 
 How progress is measured
 - Work progress: goal and task statuses (Planned, Active, Blocked, Complete), set by the college or staff.
@@ -121,6 +129,44 @@ def stage_dates(pace, starts_on):
     return {stage: (n, _add_months(starts_on, last)) for n, (stage, _, last) in enumerate(phases, 1)}
 
 
+def task_dates(pace, starts_on, tasks):
+    """{task id: due date or None} for one goal's tasks, given in task order (Plan-2). The tasks of each stage inside the
+    pace share that stage's window: task k of n is due at the end of month first - 1 + ceil(span x k / n), so they are
+    spread across the window in order and the last is due when it ends. A stage beyond the pace has no date."""
+    from apps.scoring.capability.transformation_plan import pace as pace_row
+    _, _, _, phases = pace_row(pace)
+    windows = {stage: (first, last) for stage, first, last in phases}
+    by_stage = {}
+    for t in tasks:
+        by_stage.setdefault(t.stage, []).append(t)
+    out = {}
+    for stage, group in by_stage.items():
+        window = windows.get(stage)
+        for k, t in enumerate(group, 1):
+            if window is None:
+                out[t.id] = None
+                continue
+            first, last = window
+            span = last - first + 1
+            out[t.id] = _add_months(starts_on, first - 1 + -(-span * k // len(group)))
+    return out
+
+
+def _redate(goal, pace, starts_on):
+    """Re-date a goal's tasks still dated by the pace (a date set by hand stays), and the goal when it is."""
+    tasks = list(goal.tasks.order_by('order', 'id'))
+    dates = task_dates(pace, starts_on, [t for t in tasks if t.stage])
+    for t in tasks:
+        if t.dated_by_pace and t.stage and t.due_date != dates.get(t.id):
+            t.due_date = dates.get(t.id)
+            t.save(update_fields=['due_date'])
+    if goal.dated_by_pace:
+        target = _goal_date(tasks)
+        if goal.target_date != target:
+            goal.target_date = target
+            goal.save(update_fields=['target_date'])
+
+
 def _goal_date(tasks):
     dates = [t.due_date for t in tasks if t.due_date]
     return max(dates) if dates else None
@@ -133,36 +179,39 @@ def _evidence_line(practice_ids, conditions):
     return ('Complete when ' + '; and '.join(line.rstrip('.') for line in lines) + '.')[:300] if lines else ''
 
 
-def _add_task(goal, task, conditions, dates, order):
-    stage = task['stage']
-    _, due = dates.get(stage, (None, None))
+def _task_fields(task, conditions):
+    """The fields of a Task that come from the written plan's task (never the person's: owner, status, dates)."""
     owner = task.get('owner') or {}
     steps = list(task.get('steps') or [])
-    return Task.objects.create(
+    return {
         # One layer of how-to (2 Dec 2026): a task with suggested steps keeps them as its how-to; the plan's "how" is
         # their brief (a recommended step's first step is their step 1), so it becomes the detail only where there
-        # are no steps. The detail stays free for the college's own notes.
-        initiative=goal, title=(task.get('action') or '')[:300], detail='' if steps else task.get('how') or '',
-        builds_on=(task.get('builds_on') or '')[:200], suggested_lead=(owner.get('name') or '')[:200],
-        lead_is_suggested=bool(owner.get('suggested')), recommended=bool(task.get('recommended')),
-        written=bool(task.get('written')), stage=stage, practice_ids=list(task['practice_ids']),
-        steps=steps, spending=bool(task.get('spending')),
-        kind=(task.get('kind') or '')[:20], scope=(task.get('scope') or '')[:300],
-        practice_id=task['practice_ids'][0] if task['practice_ids'] else '',
-        evidence_due=_evidence_line(task['practice_ids'], conditions), order=order, due_date=due,
-        dated_by_pace=True)
+        # are no steps.
+        'title': (task.get('action') or '')[:300], 'detail': '' if steps else task.get('how') or '',
+        'builds_on': (task.get('builds_on') or '')[:200], 'suggested_lead': (owner.get('name') or '')[:200],
+        'lead_is_suggested': bool(owner.get('suggested')), 'recommended': bool(task.get('recommended')),
+        'written': bool(task.get('written')), 'stage': task['stage'], 'practice_ids': list(task['practice_ids']),
+        'steps': steps, 'spending': bool(task.get('spending')),
+        'kind': (task.get('kind') or '')[:20], 'scope': (task.get('scope') or '')[:300],
+        'practice_id': task['practice_ids'][0] if task['practice_ids'] else '',
+        'evidence_due': _evidence_line(task['practice_ids'], conditions)}
 
 
-def _add_goal(plan, pillar_code, written, conditions, dates):
+def _add_task(goal, task, conditions, order):
+    """A task from the written plan; dated afterwards with the rest of its goal (_redate)."""
+    return Task.objects.create(initiative=goal, order=order, dated_by_pace=True, **_task_fields(task, conditions))
+
+
+def _add_goal(plan, pillar_code, written, conditions):
     from apps.scoring.capability import glossary
     number, name = glossary.pillar_numbers().get(pillar_code), glossary.pillars().get(pillar_code, pillar_code)
     practice_ids = [c for t in written['tasks'] for c in t['practice_ids']]
     goal = Initiative.objects.create(
         readiness_plan=plan, goal_key=pillar_code, title=f'Pillar {number}: {name}'[:300],
         aims=written.get('aims') or {}, practice_ids=practice_ids, phase=number, dated_by_pace=True)
-    tasks = [_add_task(goal, t, conditions, dates, n) for n, t in enumerate(written['tasks'])]
-    goal.target_date = _goal_date(tasks)
-    goal.save(update_fields=['target_date'])
+    for n, t in enumerate(written['tasks']):
+        _add_task(goal, t, conditions, n)
+    _redate(goal, plan.pace, plan.starts_on)
     return goal
 
 
@@ -182,7 +231,8 @@ def ensure_plan(sprint, user=None, pace=None):
     if published is None:
         return None
     run_id = published[0]
-    written = _written(run_id)
+    from apps.scoring.capability.transformation_plan import stored
+    written_row, written = stored(run_id)
     found = _assessment(run_id) if written else None
     if found is None:
         return None
@@ -193,12 +243,12 @@ def ensure_plan(sprint, user=None, pace=None):
         with transaction.atomic():
             by = user if user and user.is_authenticated else None
             plan = ReadinessPlan.objects.create(sprint=sprint, source_run_id=run_id, starts_on=starts_on, pace=pace,
-                                                created_by=by, pace_chosen_at=timezone.now(), pace_chosen_by=by)
-            dates = stage_dates(pace, starts_on)
+                                                created_by=by, pace_chosen_at=timezone.now(), pace_chosen_by=by,
+                                                written_plan_id=str(written_row.pk))
             goals = 0
             for code, pillar in (written.get('pillars') or {}).items():
                 if pillar.get('tasks'):
-                    _add_goal(plan, code, pillar, conditions, dates)
+                    _add_goal(plan, code, pillar, conditions)
                     goals += 1
             _audit(user, 'readiness_plan.created', plan, after={'run': run_id, 'goals': goals, 'pace': pace})
     except IntegrityError:   # two people opened it at once: the other request made it
@@ -224,16 +274,8 @@ def set_pace(plan, user, pace):
         plan.pace_chosen_at = timezone.now()
         plan.pace_chosen_by = user if user and user.is_authenticated else None
         plan.save(update_fields=['pace', 'starts_on', 'pace_chosen_at', 'pace_chosen_by', 'updated_at'])
-        dates = stage_dates(pace, plan.starts_on)
-        for goal in plan.goals.prefetch_related('tasks'):
-            tasks = list(goal.tasks.all())
-            for task in tasks:
-                if task.dated_by_pace:
-                    task.due_date = dates.get(task.stage, (None, None))[1]
-                    task.save(update_fields=['due_date'])
-            if goal.dated_by_pace:
-                goal.target_date = _goal_date(tasks)
-                goal.save(update_fields=['target_date'])
+        for goal in plan.goals.all():
+            _redate(goal, pace, plan.starts_on)
         _audit(user, 'readiness_plan.pace', plan, after={'from': before, 'to': pace, 'starts_on': str(plan.starts_on)})
     return plan
 
@@ -272,13 +314,12 @@ def refresh(plan, user):
     added = {'goals': 0, 'tasks': 0}
     with transaction.atomic():
         have = {g.goal_key: g for g in plan.goals.prefetch_related('tasks') if g.goal_key}
-        dates = stage_dates(plan.pace, plan.starts_on)
         for code, pillar in (written.get('pillars') or {}).items():
             if not pillar.get('tasks'):
                 continue
             goal = have.get(code)
             if goal is None:
-                _add_goal(plan, code, pillar, conditions, dates)
+                _add_goal(plan, code, pillar, conditions)
                 added['goals'] += 1
                 continue
             covered = {c for t in goal.tasks.all() for c in (t.practice_ids or [t.practice_id]) if c}
@@ -286,19 +327,125 @@ def refresh(plan, user):
             new_ids = []
             for task in pillar['tasks']:
                 if set(task['practice_ids']) - covered:
-                    _add_task(goal, task, conditions, dates, order)
+                    _add_task(goal, task, conditions, order)
                     order += 1
                     added['tasks'] += 1
                     new_ids += [c for c in task['practice_ids'] if c not in covered and c not in new_ids]
             if new_ids:
                 goal.practice_ids = list(goal.practice_ids) + [c for c in new_ids if c not in goal.practice_ids]
-                fields = ['practice_ids']
-                if goal.dated_by_pace:
-                    goal.target_date = _goal_date(list(goal.tasks.all()))
-                    fields.append('target_date')
-                goal.save(update_fields=fields)
+                goal.save(update_fields=['practice_ids'])
+                _redate(goal, plan.pace, plan.starts_on)
         _audit(user, 'readiness_plan.refreshed', plan, after={'run': published[0], **added})
     return added
+
+
+def _hand_edits(tasks):
+    """{task id: set of fields a person changed} from the audit log (plan.update_task writes one event per change)."""
+    from apps.benchmarks.models import SourceAuditEvent
+    out = {}
+    rows = SourceAuditEvent.objects.filter(action='assessment.task_updated',
+                                           object_id__in=[str(t.id) for t in tasks]).values_list('object_id', 'after')
+    for object_id, after in rows:
+        out.setdefault(object_id, set()).update((after or {}).keys())
+    return out
+
+
+def _untouched(task, edits):
+    """A task nobody has worked on: still planned, no owner, its date the pace's, nothing changed by hand."""
+    return (task.status == Initiative.Status.PLANNED and not task.owner and task.dated_by_pace
+            and not edits.get(str(task.id)))
+
+
+def _best_match(task, candidates):
+    """The unused existing task covering most of this written task's practices (the earliest on a tie), or None."""
+    wanted = set(task['practice_ids'])
+    scored = [(len(wanted & set(t.practice_ids or [])), -n, t) for n, t in enumerate(candidates)]
+    scored = [x for x in scored if x[0] > 0]
+    return max(scored, key=lambda x: (x[0], x[1]))[2] if scored else None
+
+
+#: Fields a person can change on a task (plan.TASK_FIELDS) that a sync keeps when they were changed by hand.
+KEPT_WHEN_EDITED = ('title', 'evidence_due')
+
+
+def sync(plan, user=None):
+    """Bring the goals and tasks in line with the newest written plan of their source run (Plan-1). Returns True when
+    anything was brought in line. Idempotent; the plan row is locked so two readers cannot both apply it.
+
+    Each written task, in the plan's order, takes the existing task of its pillar that covers most of its practices
+    (else a new one) and gets the plan's text, practices, stage and order. Kept: owner, status, a due date set by hand,
+    and a title or evidence line a person changed. Existing tasks the new text no longer has are deleted when nobody
+    touched them, and otherwise kept after the plan's tasks. Tasks a person added (no practices) are never touched.
+    A pillar that no longer has tasks loses its goal only when none of its tasks was touched."""
+    from apps.scoring.capability.transformation_plan import stored
+    row, written = stored(str(plan.source_run_id))
+    if row is None or plan.written_plan_id == str(row.pk):
+        return False
+    found = _assessment(str(plan.source_run_id))
+    if found is None:
+        return False
+    conditions = _conditions(found[0])
+    with transaction.atomic():
+        plan = ReadinessPlan.objects.select_for_update().get(pk=plan.pk)
+        if plan.written_plan_id == str(row.pk):
+            return False
+        goals = {g.goal_key: g for g in plan.goals.all() if g.goal_key}
+        counts = {'tasks_updated': 0, 'tasks_added': 0, 'tasks_removed': 0, 'goals_added': 0, 'goals_removed': 0}
+        for code, pillar in (written.get('pillars') or {}).items():
+            if not pillar.get('tasks'):
+                continue
+            goal = goals.pop(code, None)
+            if goal is None:
+                _add_goal(plan, code, pillar, conditions)
+                counts['goals_added'] += 1
+                continue
+            goal.aims = pillar.get('aims') or {}
+            goal.practice_ids = [c for t in pillar['tasks'] for c in t['practice_ids']]
+            goal.save(update_fields=['aims', 'practice_ids'])
+            existing = [t for t in goal.tasks.order_by('order', 'id') if t.practice_ids or t.practice_id]
+            added_by_hand = [t for t in goal.tasks.order_by('order', 'id') if not (t.practice_ids or t.practice_id)]
+            edits = _hand_edits(existing)
+            unused = list(existing)
+            for n, task in enumerate(pillar['tasks']):
+                match = _best_match(task, unused)
+                if match is None:
+                    _add_task(goal, task, conditions, n)
+                    counts['tasks_added'] += 1
+                    continue
+                unused.remove(match)
+                kept = edits.get(str(match.id), set())
+                for field, value in _task_fields(task, conditions).items():
+                    if field not in kept or field not in KEPT_WHEN_EDITED:
+                        setattr(match, field, value)
+                match.order = n
+                match.save()
+                counts['tasks_updated'] += 1
+            order = len(pillar['tasks'])
+            for t in unused:
+                if _untouched(t, edits):
+                    t.delete()
+                    counts['tasks_removed'] += 1
+                else:
+                    t.order = order
+                    t.save(update_fields=['order'])
+                    order += 1
+            for t in added_by_hand:
+                t.order = order
+                t.save(update_fields=['order'])
+                order += 1
+            _redate(goal, plan.pace, plan.starts_on)
+        for goal in goals.values():   # pillars the new text has no tasks for
+            tasks = list(goal.tasks.all())
+            edits = _hand_edits(tasks)
+            if goal.status == Initiative.Status.PLANNED and not goal.owner and all(_untouched(t, edits) for t in tasks):
+                goal.delete()
+                counts['goals_removed'] += 1
+        before = plan.written_plan_id
+        plan.written_plan_id = str(row.pk)
+        plan.save(update_fields=['written_plan_id', 'updated_at'])
+        _audit(user, 'readiness_plan.synced', plan, after={'from': before, 'to': str(row.pk), 'version': row.version,
+                                                           **counts})
+    return True
 
 
 # ------------------------------------------------------------------ what the screen reads
@@ -362,6 +509,9 @@ def payload(sprint, user):
         # Made before 3 Dec 2026 without a recorded choice, or reset by staff: shown once a time scale is chosen.
         return {**base, 'has_plan': False, 'reason': 'not_chosen',
                 'published_run_id': published[0] if published else None}
+    if plan is not None:
+        # Plan-1 (4 Dec 2026): the goals and tasks follow the plan page's text when it has been rewritten.
+        sync(plan, user)
     if plan is None:
         reason = ('not_published' if published is None else
                   'not_written' if _written(published[0]) is None else

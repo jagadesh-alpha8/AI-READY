@@ -1,6 +1,7 @@
 """The transformation plan and Goals and tasks on the product's own flow: a real run with the stand-in model, published
 by staff, a duration opened on "Choose a pace" (which writes the plan once), then Goals and tasks.
 (scoring/capability/transformation_plan.py, transformation_views.py; assessments/readiness_plan.py)"""
+from copy import deepcopy
 from datetime import date, timedelta
 from unittest.mock import patch
 
@@ -13,7 +14,27 @@ from apps.scoring.models import CapabilityExecution, CapabilityTransformationPla
 from apps.scoring.tasks import run_capability_assessment
 
 from .models import Initiative, ReadinessPlan, Task
-from .readiness_plan import _add_months, stage_dates
+from .readiness_plan import _add_months, stage_dates, task_dates
+
+
+def spread(pace, start, tasks):
+    """The due dates Plan-2 gives a goal's tasks (in order): each stage's tasks spread across its window in order,
+    task k of n due at the end of month first - 1 + ceil(span x k / n); 'None' beyond the pace."""
+    from math import ceil
+    from apps.scoring.capability.transformation_plan import pace as pace_row
+    windows = {s: (a, b) for s, a, b in pace_row(pace)[3]}
+    count = {}
+    for t in tasks:
+        count[t['stage']] = count.get(t['stage'], 0) + 1
+    seen, out = {}, []
+    for t in tasks:
+        seen[t['stage']] = seen.get(t['stage'], 0) + 1
+        if t['stage'] not in windows:
+            out.append('None')
+            continue
+        first, last = windows[t['stage']]
+        out.append(str(_add_months(start, first - 1 + ceil((last - first + 1) * seen[t['stage']] / count[t['stage']]))))
+    return out
 
 
 @override_settings(**flow.SETTINGS)
@@ -237,9 +258,14 @@ class TransformationPlanFlowTests(APITestCase):
             self.assertEqual(sorted(p['id'] for p in goal['practices']),
                              sorted(c for t in source['tasks'] for c in t['practice_ids']))
         start = date.fromisoformat(str(data['starts_on']))
-        due = {s: str(d) for s, (_, d) in stage_dates('Gradual', start).items()}
-        for t in (t for g in data['goals'] for t in g['tasks']):
-            self.assertEqual(str(t['due_date']), due[t['stage']])
+        for g in data['goals']:
+            self.assertEqual([str(t['due_date']) for t in g['tasks']], spread('Gradual', start, g['tasks']))
+            # Plan-2: within a stage, dates never go backwards and the last is the stage's end.
+            for stage, (_, end) in stage_dates('Gradual', start).items():
+                dates = [t['due_date'] for t in g['tasks'] if t['stage'] == stage]
+                self.assertEqual(dates, sorted(dates))
+                if dates:
+                    self.assertEqual(str(dates[-1]), str(end))
         self.assertEqual(data['summary']['tasks_later'], 0)
         # Opening it again makes nothing new.
         self.goals()
@@ -259,13 +285,15 @@ class TransformationPlanFlowTests(APITestCase):
         r = self.client.patch(self.goals_url, {'pace': 'Immediate'}, format='json')
         self.assertEqual(r.status_code, 200, r.data)
         after = {t['id']: t for g in r.data['goals'] for t in g['tasks']}
-        six = str(_add_months(start, 6))
+        start = date.fromisoformat(str(r.data['starts_on']))
+        expected = {t['id']: d for g in r.data['goals'] for t, d in zip(g['tasks'], spread('Immediate', start, g['tasks']))}
         for t in after.values():
             if t['id'] == pinned['id']:
                 self.assertEqual(str(t['due_date']), when)
                 self.assertFalse(t['later'])
             elif t['stage'] == 'F':
-                self.assertEqual(str(t['due_date']), six)
+                self.assertEqual(str(t['due_date']), expected[t['id']])
+                self.assertLessEqual(str(t['due_date']), str(_add_months(start, 6)))
             else:
                 self.assertIsNone(t['due_date'])
                 self.assertTrue(t['later'])
@@ -341,6 +369,61 @@ class TransformationPlanFlowTests(APITestCase):
         goal = next(g for g in data['goals'] if g['id'] == goal['id'])
         self.assertGreater(goal['practices_shown'], 0)
         self.assertEqual(goal['owner'], 'Dr Rao, IQAC')   # the college's work is kept
+
+    def test_goals_follow_the_plan_page_when_its_text_is_rewritten(self):
+        """Plan-1 (walkthrough audit, 4 Dec): Goals and tasks shows the plan page's tasks word for word, also after the
+        plan is rewritten, keeping what a person set."""
+        run = self.ready('Gradual')
+        first = CapabilityTransformationPlan.objects.get()
+        plan = ReadinessPlan.objects.get()
+        self.assertEqual(plan.written_plan_id, str(first.pk))
+        data = self.goals()
+        goal = next(g for g in data['goals'] if len(g['tasks']) >= 3)
+        owned, done, renamed = goal['tasks'][:3]
+        for task, change in ((owned, {'owner': 'Dr Rao'}), (done, {'status': 'complete'}),
+                             (renamed, {'title': 'Our own name for this task'})):
+            r = self.client.patch(f"/api/v1/assessments/tasks/{task['id']}", change, format='json')
+            self.assertEqual(r.status_code, 200, r.data)
+        # The run's plan is rewritten (a newer row of the same version, as a text rewrite stores it): new wording
+        # everywhere, and one untouched task of another pillar dropped.
+        payload = deepcopy(first.payload)
+        for code, pillar in payload['pillars'].items():
+            for t in pillar['tasks']:
+                t['action'] = 'Rewritten: ' + t['action']
+        other = next(code for code, p in payload['pillars'].items() if code != goal['goal_key'] and len(p['tasks']) >= 2)
+        dropped = payload['pillars'][other]['tasks'].pop()
+        second = CapabilityTransformationPlan.objects.create(run=run, event_id=first.event_id, version=first.version,
+                                                             model=first.model, payload=payload)
+        after = self.goals()
+        self.assertEqual(ReadinessPlan.objects.get().written_plan_id, str(second.pk))
+        by_id = {t['id']: t for g in after['goals'] for t in g['tasks']}
+        self.assertEqual(by_id[owned['id']]['owner'], 'Dr Rao')
+        self.assertTrue(by_id[owned['id']]['title'].startswith('Rewritten: '))
+        self.assertEqual(by_id[done['id']]['status'], 'complete')
+        self.assertEqual(by_id[renamed['id']]['title'], 'Our own name for this task')   # changed by hand: kept
+        for g in after['goals']:
+            source = payload['pillars'][g['goal_key']]['tasks']
+            titles = [t['title'] for t in g['tasks']]
+            expected = [t['action'][:300] for t in source]
+            if g['goal_key'] == goal['goal_key']:
+                expected[2] = 'Our own name for this task'
+            self.assertEqual(titles, expected)
+        self.assertNotIn(dropped['practice_ids'][0],
+                         [c for g in after['goals'] if g['goal_key'] == other for t in g['tasks'] for c in t['practice_ids']])
+        # Reading again changes nothing.
+        from apps.benchmarks.models import SourceAuditEvent
+        self.goals()
+        self.assertEqual(SourceAuditEvent.objects.filter(action='readiness_plan.synced').count(), 1)
+
+    def test_a_plan_made_before_the_text_was_recorded_is_brought_in_line_once(self):
+        self.ready('Progressive')
+        plan = ReadinessPlan.objects.get()
+        Task.objects.filter(initiative__readiness_plan=plan).update(title='Old wording')
+        ReadinessPlan.objects.filter(pk=plan.pk).update(written_plan_id='')
+        data = self.goals()
+        self.assertFalse(any(t['title'] == 'Old wording' for g in data['goals'] for t in g['tasks']))
+        self.assertEqual(ReadinessPlan.objects.get().written_plan_id,
+                         str(CapabilityTransformationPlan.objects.get().pk))
 
     def test_access(self):
         self.ready()
@@ -433,6 +516,19 @@ class TransformationPlanFlowTests(APITestCase):
 
 
 class StageDateTests(APITestCase):
+    def test_tasks_are_spread_across_their_stage_in_order(self):
+        """Plan-2: not every task due on one day."""
+        from types import SimpleNamespace as T
+        start = date(2026, 12, 4)
+        tasks = [T(id=n, stage=s) for n, s in enumerate('FFFAAO')]
+        due = task_dates('Progressive', start, tasks)
+        # Foundations, months 1-4, three tasks: ends of months 2, 3, 4 (ceil(4k/3)); practice, months 5-12, two: 8, 12.
+        self.assertEqual([due[n] for n in range(5)], [date(2027, 2, 4), date(2027, 3, 4), date(2027, 4, 4),
+                                                       date(2027, 8, 4), date(2027, 12, 4)])
+        self.assertIsNone(due[5])   # results lie beyond the Progressive time scale
+        one = task_dates('Immediate', start, [T(id='x', stage='F')])
+        self.assertEqual(one['x'], date(2027, 6, 4))   # a lone task is due when its window ends
+
     def test_months(self):
         self.assertEqual(_add_months(date(2026, 1, 31), 1), date(2026, 2, 28))
         self.assertEqual(_add_months(date(2027, 11, 30), 3), date(2028, 2, 29))
