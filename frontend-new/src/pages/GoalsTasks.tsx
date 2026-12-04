@@ -79,7 +79,7 @@ function GoalsBody({ sprint }: { sprint: Sprint }) {
         <Empty title={data.reason === 'not_written' || data.reason === 'not_chosen' ? 'Choose a time scale first' : 'Your goals appear once your result is published'}
           action={data.reason === 'not_published' ? undefined : <PageLink to="plan">Open your plan</PageLink>}>
           {data.reason === 'not_written' || data.reason === 'not_chosen'
-            ? 'Your goals are made from your transformation plan. Look at the three time scales under Your plan, then choose one. The choice sets the due dates here and stays fixed until the next assessment.'
+            ? 'Your goals are made from your transformation plan. Look at the three time scales under Your plan, then choose one. The choice decides which tasks are in your plan and stays fixed until the next assessment.'
             : data.reason === 'unreadable'
               ? 'The published result could not be read. InGage staff have been shown this message too.'
               : data.staff
@@ -102,6 +102,7 @@ function GoalsBody({ sprint }: { sprint: Sprint }) {
   const openTasks = data.goals.flatMap((g) => g.tasks).filter((t) => t.due_date && t.status !== 'complete' && !t.later);
   const due = openTasks.map((t) => t.due_date as string).sort()[0];
   const dueThen = openTasks.filter((t) => t.due_date === due);
+  const anyDated = data.goals.some((g) => g.tasks.some((t) => !!t.due_date));
   const next = due ? { due, count: dueThen.length, pillars: new Set(data.goals.filter((g) => g.tasks.some((t) => dueThen.includes(t))).map((g) => g.id)).size } : null;
   const pace = data.paces.find((p) => p.name === data.pace);
   // "Months 1 to 6" for a phase, from the chosen pace's own schedule.
@@ -130,14 +131,15 @@ function GoalsBody({ sprint }: { sprint: Sprint }) {
       )}
 
 
-      {/* One strip, four parts (spec 4): the time scale, tasks done, overdue, next due. No bar drawings. */}
+      {/* The time scale and tasks done (spec 4). No due dates are set for the college (4 Dec 2026): Overdue and Next
+          due appear only once someone gives a task a date. */}
       <div className="goals-strip">
         <div className="gs-scale"><small>Your time scale</small><strong>{scale.name}, {scale.length}</strong>
-          <span>Chosen on {date(data.chosen_at || data.starts_on)}{data.chosen_by ? ` by ${data.chosen_by}` : ''}. Due dates count from that day.</span></div>
+          <span>Chosen on {date(data.chosen_at || data.starts_on)}{data.chosen_by ? ` by ${data.chosen_by}` : ''}. Tasks have no due dates unless you set one.</span></div>
         <div><small>Tasks done</small><strong>{s.tasks_done} of {s.tasks}</strong></div>
-        <div><small>Overdue</small><strong>{s.tasks_overdue}</strong></div>
-        <div><small>Next due</small><strong>{next ? date(next.due) : '—'}</strong>
-          <span>{next ? `${next.count} task${next.count === 1 ? '' : 's'}${next.pillars > 1 ? `, in ${next.pillars} pillars` : ''}` : 'Nothing dated is still open'}</span></div>
+        {next && <div><small>Overdue</small><strong>{s.tasks_overdue}</strong></div>}
+        {next && <div><small>Next due</small><strong>{date(next.due)}</strong>
+          <span>{`${next.count} task${next.count === 1 ? '' : 's'}${next.pillars > 1 ? `, in ${next.pillars} pillars` : ''}`}</span></div>}
       </div>
 
       {data.goals.length === 0 ? (
@@ -146,7 +148,7 @@ function GoalsBody({ sprint }: { sprint: Sprint }) {
         </Empty>
       ) : (
         <div className="goals-list">
-          <div className="goals-head" aria-hidden="true"><span>Pillar</span><span>Lead</span><span>Next due</span></div>
+          <div className="goals-head" aria-hidden="true"><span>Pillar</span><span>Lead</span><span>{anyDated ? 'Next due' : ''}</span></div>
           {data.goals.map((g) => {
             const dated = g.tasks.filter((t) => !t.later);
             const later = g.tasks.filter((t) => t.later);
@@ -163,7 +165,7 @@ function GoalsBody({ sprint }: { sprint: Sprint }) {
                     <small>{dated.length ? `${done} of ${dated.length} task${dated.length === 1 ? '' : 's'} done`
                       : `No tasks in your ${scale.word} plan.${later.length ? ` This pillar's ${later.length} task${later.length === 1 ? '' : 's'} come${later.length === 1 ? 's' : ''} later.` : ''}`}</small></span>
                   <span className="gr-lead">{g.owner || <em>No one named yet</em>}</span>
-                  <span className={`gr-due${g.overdue ? ' text-danger' : ''}`}>{nextDue ? date(nextDue) : '—'}</span>
+                  <span className={`gr-due${g.overdue ? ' text-danger' : ''}`}>{nextDue ? date(nextDue) : anyDated ? '—' : ''}</span>
                 </button>
                 {isOpen && (
                   <div className="goal-body">
@@ -198,7 +200,7 @@ function GoalsBody({ sprint }: { sprint: Sprint }) {
                                   {t.recommended && <TaskFlag kind="start" />}
                                   {t.kind === 'check_first' && <TaskFlag kind="check" />}
                                   <span><small>Lead</small> {t.owner ? t.owner : <em>No one named yet{lead.name ? ` (suggested: ${asName(lead.name)})` : ''}</em>}</span>
-                                  <span><small>Due</small> {t.due_date ? `${date(t.due_date)}${t.overdue ? ' (overdue)' : ''}` : 'No date yet'}</span>
+                                  {t.due_date && <span><small>Due</small> {`${date(t.due_date)}${t.overdue ? ' (overdue)' : ''}`}</span>}
                                 </div>
                                 <button className="text-btn gt-more" aria-expanded={shown} onClick={() => setDetail(shown ? null : t.id)}>
                                   {shown ? 'Hide the detail' : 'Done when, and how to do it'}</button>

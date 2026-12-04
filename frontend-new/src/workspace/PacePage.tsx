@@ -129,8 +129,7 @@ function Body({ sprint }: { sprint: Sprint }) {
               <div>
                 <div className="v6-kicker">Your time scale</div>
                 <strong className="pace-name">{chosenInfo.name}, {chosenInfo.length}</strong>
-                <p>Chosen on {date(chosenPlan.chosen_at)}{chosenPlan.chosen_by ? ` by ${chosenPlan.chosen_by}` : ''}. Due dates in Goals and
-                  tasks count from that day. The choice stays fixed until the next assessment. Chosen by mistake? Ask InGage to reset it.</p>
+                <p>Chosen on {date(chosenPlan.chosen_at)}{chosenPlan.chosen_by ? ` by ${chosenPlan.chosen_by}` : ''}. The choice stays fixed until the next assessment. Chosen by mistake? Ask InGage to reset it.</p>
                 {staff && <button className="text-btn" disabled={busy} onClick={() => void resetPace()}>Reset the time scale (InGage staff)</button>}
               </div>
               <button className="secondary-button" onClick={() => setCompare(!compare)}>{compare ? 'Hide the three time scales' : 'Compare the three time scales'}</button>
@@ -143,14 +142,14 @@ function Body({ sprint }: { sprint: Sprint }) {
             <div className="v6-kicker">Choose a time scale</div>
             <h2 className="v6-h">How much of the plan will the {pv?.word_title || 'institution'} take on?</h2>
             <p className="muted">The same plan at three lengths: a longer one goes further, from setting things up to using them
-              regularly and then reviewing their results. <strong>The choice sets the due dates in Goals and tasks and stays fixed
-              until the next assessment.</strong></p>
+              regularly and then reviewing their results. <strong>The choice decides which tasks Goals and tasks tracks, and stays
+              fixed until the next assessment.</strong></p>
             <ScaleCards data={data} selected={selected} chosen={null} editable={editable && !!plan?.written} onSee={setSelected}
               onChoose={(pace) => { setSelected(pace); setAsking(pace); }} />
             {asking && (
               <div className="pace-confirm" role="alertdialog" aria-label="Choose this plan">
                 <strong>Choose the {scaleOf(durationOf(asking)?.months || 0).word} plan?</strong>
-                <p>Goals and tasks will follow this plan, with due dates counted from today. It cannot be changed
+                <p>Goals and tasks will follow this plan. It cannot be changed
                   until the next assessment.</p>
                 <div className="ws-row">
                   <button className="primary-action" disabled={busy || !plan?.written || plan.pace !== asking} onClick={() => void adoptPace(asking)}>Yes, choose it</button>
@@ -163,7 +162,7 @@ function Body({ sprint }: { sprint: Sprint }) {
         <p className="muted plan-estimate">The scores are estimates. They assume every requirement in the plan is found in place at
           the next assessment. Confirm staff time, budget and purchasing before committing.</p>
         {saved && chosen === saved && (
-          <Notice tone="success" onClose={() => setSaved(null)}>Goals and tasks now follows the {chosenInfo?.word} plan, with due dates counted from today.</Notice>
+          <Notice tone="success" onClose={() => setSaved(null)}>Goals and tasks now follows the {chosenInfo?.word} plan.</Notice>
         )}
       </section>
 

@@ -14,27 +14,7 @@ from apps.scoring.models import CapabilityExecution, CapabilityTransformationPla
 from apps.scoring.tasks import run_capability_assessment
 
 from .models import Initiative, ReadinessPlan, Task
-from .readiness_plan import _add_months, stage_dates, task_dates
-
-
-def spread(pace, start, tasks):
-    """The due dates Plan-2 gives a goal's tasks (in order): each stage's tasks spread across its window in order,
-    task k of n due at the end of month first - 1 + ceil(span x k / n); 'None' beyond the pace."""
-    from math import ceil
-    from apps.scoring.capability.transformation_plan import pace as pace_row
-    windows = {s: (a, b) for s, a, b in pace_row(pace)[3]}
-    count = {}
-    for t in tasks:
-        count[t['stage']] = count.get(t['stage'], 0) + 1
-    seen, out = {}, []
-    for t in tasks:
-        seen[t['stage']] = seen.get(t['stage'], 0) + 1
-        if t['stage'] not in windows:
-            out.append('None')
-            continue
-        first, last = windows[t['stage']]
-        out.append(str(_add_months(start, first - 1 + ceil((last - first + 1) * seen[t['stage']] / count[t['stage']]))))
-    return out
+from .readiness_plan import _add_months, stage_dates
 
 
 @override_settings(**flow.SETTINGS)
@@ -257,15 +237,9 @@ class TransformationPlanFlowTests(APITestCase):
             self.assertEqual(len(goal['dimensions']), 4)
             self.assertEqual(sorted(p['id'] for p in goal['practices']),
                              sorted(c for t in source['tasks'] for c in t['practice_ids']))
-        start = date.fromisoformat(str(data['starts_on']))
-        for g in data['goals']:
-            self.assertEqual([str(t['due_date']) for t in g['tasks']], spread('Gradual', start, g['tasks']))
-            # Plan-2: within a stage, dates never go backwards and the last is the stage's end.
-            for stage, (_, end) in stage_dates('Gradual', start).items():
-                dates = [t['due_date'] for t in g['tasks'] if t['stage'] == stage]
-                self.assertEqual(dates, sorted(dates))
-                if dates:
-                    self.assertEqual(str(dates[-1]), str(end))
+        # No due dates are set for the college (4 Dec 2026): the time scale says what is in the plan, not when.
+        self.assertTrue(all(t['due_date'] is None for g in data['goals'] for t in g['tasks']))
+        self.assertTrue(all(g['target_date'] is None for g in data['goals']))
         self.assertEqual(data['summary']['tasks_later'], 0)
         # Opening it again makes nothing new.
         self.goals()
@@ -285,15 +259,13 @@ class TransformationPlanFlowTests(APITestCase):
         r = self.client.patch(self.goals_url, {'pace': 'Immediate'}, format='json')
         self.assertEqual(r.status_code, 200, r.data)
         after = {t['id']: t for g in r.data['goals'] for t in g['tasks']}
-        start = date.fromisoformat(str(r.data['starts_on']))
-        expected = {t['id']: d for g in r.data['goals'] for t, d in zip(g['tasks'], spread('Immediate', start, g['tasks']))}
         for t in after.values():
             if t['id'] == pinned['id']:
-                self.assertEqual(str(t['due_date']), when)
+                self.assertEqual(str(t['due_date']), when)   # set by hand: kept
                 self.assertFalse(t['later'])
             elif t['stage'] == 'F':
-                self.assertEqual(str(t['due_date']), expected[t['id']])
-                self.assertLessEqual(str(t['due_date']), str(_add_months(start, 6)))
+                self.assertIsNone(t['due_date'])
+                self.assertFalse(t['later'])
             else:
                 self.assertIsNone(t['due_date'])
                 self.assertTrue(t['later'])
@@ -418,10 +390,14 @@ class TransformationPlanFlowTests(APITestCase):
     def test_a_plan_made_before_the_text_was_recorded_is_brought_in_line_once(self):
         self.ready('Progressive')
         plan = ReadinessPlan.objects.get()
-        Task.objects.filter(initiative__readiness_plan=plan).update(title='Old wording')
+        # As run 890f2b7e's plan stands on live: an older wording, and every task dated by the pace.
+        Task.objects.filter(initiative__readiness_plan=plan).update(title='Old wording', due_date=date(2027, 6, 4))
+        plan.goals.update(target_date=date(2027, 6, 4))
         ReadinessPlan.objects.filter(pk=plan.pk).update(written_plan_id='')
         data = self.goals()
         self.assertFalse(any(t['title'] == 'Old wording' for g in data['goals'] for t in g['tasks']))
+        self.assertTrue(all(t['due_date'] is None for g in data['goals'] for t in g['tasks']))
+        self.assertTrue(all(g['target_date'] is None for g in data['goals']))
         self.assertEqual(ReadinessPlan.objects.get().written_plan_id,
                          str(CapabilityTransformationPlan.objects.get().pk))
 
@@ -516,19 +492,6 @@ class TransformationPlanFlowTests(APITestCase):
 
 
 class StageDateTests(APITestCase):
-    def test_tasks_are_spread_across_their_stage_in_order(self):
-        """Plan-2: not every task due on one day."""
-        from types import SimpleNamespace as T
-        start = date(2026, 12, 4)
-        tasks = [T(id=n, stage=s) for n, s in enumerate('FFFAAO')]
-        due = task_dates('Progressive', start, tasks)
-        # Foundations, months 1-4, three tasks: ends of months 2, 3, 4 (ceil(4k/3)); practice, months 5-12, two: 8, 12.
-        self.assertEqual([due[n] for n in range(5)], [date(2027, 2, 4), date(2027, 3, 4), date(2027, 4, 4),
-                                                       date(2027, 8, 4), date(2027, 12, 4)])
-        self.assertIsNone(due[5])   # results lie beyond the Progressive time scale
-        one = task_dates('Immediate', start, [T(id='x', stage='F')])
-        self.assertEqual(one['x'], date(2027, 6, 4))   # a lone task is due when its window ends
-
     def test_months(self):
         self.assertEqual(_add_months(date(2026, 1, 31), 1), date(2026, 2, 28))
         self.assertEqual(_add_months(date(2027, 11, 30), 3), date(2028, 2, 29))
