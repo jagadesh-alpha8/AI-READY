@@ -18,11 +18,10 @@ How it is made
   Its tasks are the plan's tasks for that pillar, every stage: the recommended next step first, word for word.
 - The suggested lead of a task is the office the plan names (or a role marked suggested); the owner is the person
   actually responsible and starts empty.
-- Dates follow the chosen pace (transformation_plan.PACES), counted from the day the time scale was chosen: a pillar's
-  tasks in each stage are spread across that stage's window in task order, each due at the end of a whole month, so
-  the first task comes first and the last is due when the window ends (Plan-2, 4 Dec 2026; until then every task was
-  due on the window's last day). A task whose stage lies beyond the pace has no date ("Later"). A date set by hand
-  stays when the pace changes.
+- No due dates are set for the college (Siddharth, 4 Dec 2026; Plan-2 had found all 33 tasks due on one day). The
+  chosen pace decides which tasks are in the plan and which come later (a task whose stage lies beyond the pace is
+  "Later"), not when each is due. A person may still give a task a date by hand (Edit); it stays as set. Plans made
+  before this lose the dates the pace gave them on their next read; dates set by hand stay.
 - One plan text (Plan-1, 4 Dec 2026). The goals and tasks follow the newest written transformation plan of their
   source run, the one the plan page shows: when that plan is rewritten (a new version, a rewrite of the run's text),
   the next read brings the goals and tasks in line (sync). What a person set is kept: owner, status, a date or title
@@ -129,42 +128,15 @@ def stage_dates(pace, starts_on):
     return {stage: (n, _add_months(starts_on, last)) for n, (stage, _, last) in enumerate(phases, 1)}
 
 
-def task_dates(pace, starts_on, tasks):
-    """{task id: due date or None} for one goal's tasks, given in task order (Plan-2). The tasks of each stage inside the
-    pace share that stage's window: task k of n is due at the end of month first - 1 + ceil(span x k / n), so they are
-    spread across the window in order and the last is due when it ends. A stage beyond the pace has no date."""
-    from apps.scoring.capability.transformation_plan import pace as pace_row
-    _, _, _, phases = pace_row(pace)
-    windows = {stage: (first, last) for stage, first, last in phases}
-    by_stage = {}
-    for t in tasks:
-        by_stage.setdefault(t.stage, []).append(t)
-    out = {}
-    for stage, group in by_stage.items():
-        window = windows.get(stage)
-        for k, t in enumerate(group, 1):
-            if window is None:
-                out[t.id] = None
-                continue
-            first, last = window
-            span = last - first + 1
-            out[t.id] = _add_months(starts_on, first - 1 + -(-span * k // len(group)))
-    return out
-
-
-def _redate(goal, pace, starts_on):
-    """Re-date a goal's tasks still dated by the pace (a date set by hand stays), and the goal when it is."""
-    tasks = list(goal.tasks.order_by('order', 'id'))
-    dates = task_dates(pace, starts_on, [t for t in tasks if t.stage])
-    for t in tasks:
-        if t.dated_by_pace and t.stage and t.due_date != dates.get(t.id):
-            t.due_date = dates.get(t.id)
-            t.save(update_fields=['due_date'])
-    if goal.dated_by_pace:
-        target = _goal_date(tasks)
-        if goal.target_date != target:
-            goal.target_date = target
-            goal.save(update_fields=['target_date'])
+def _redate(goal, pace=None, starts_on=None):
+    """Clear the dates the pace gave a goal and its tasks (no due dates since 4 Dec 2026); dates set by hand stay.
+    pace and starts_on are unused, kept so the callers read as before."""
+    for t in goal.tasks.filter(dated_by_pace=True).exclude(due_date=None):
+        t.due_date = None
+        t.save(update_fields=['due_date'])
+    if goal.dated_by_pace and goal.target_date is not None:
+        goal.target_date = None
+        goal.save(update_fields=['target_date'])
 
 
 def _goal_date(tasks):
@@ -198,7 +170,7 @@ def _task_fields(task, conditions):
 
 
 def _add_task(goal, task, conditions, order):
-    """A task from the written plan; dated afterwards with the rest of its goal (_redate)."""
+    """A task from the written plan, with no due date (a person may set one)."""
     return Task.objects.create(initiative=goal, order=order, dated_by_pace=True, **_task_fields(task, conditions))
 
 
@@ -258,8 +230,7 @@ def ensure_plan(sprint, user=None, pace=None):
 
 def set_pace(plan, user, pace):
     """Choose the time scale of a plan not yet chosen (a plan made before 3 Dec 2026, or one staff reset): it is
-    fixed from now, and due dates count from today. Tasks still dated by the pace move to their stage's new date (none
-    beyond the pace); dates set by hand stay. A goal still dated by the pace is due with its last dated task. A chosen
+    fixed from now. No due dates are set (4 Dec 2026); dates set by hand stay. A chosen
     plan's time scale is never changed here: PaceLocked."""
     if pace not in PACES:
         raise ReadinessPlanError(f'pace must be one of {PACES}.')
@@ -282,7 +253,7 @@ def set_pace(plan, user, pace):
 
 def reset_pace(plan, user):
     """InGage staff: undo a time scale chosen by mistake, so the college can choose again. Nothing else changes: the
-    goals, tasks, owners and statuses stay; the dates move when the time scale is chosen again."""
+    goals, tasks, owners, statuses and dates set by hand stay."""
     if not is_staff(user):
         raise ReadinessPlanError('Only InGage staff can reset the time scale.')
     if not chosen(plan):
