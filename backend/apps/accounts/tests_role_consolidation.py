@@ -11,7 +11,7 @@ Tests verify:
 8. Authoritative Role & Access Matrix API (/api/v1/auth/access-matrix).
 """
 import uuid
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from rest_framework import status
 from rest_framework.test import APIClient
 
@@ -37,6 +37,7 @@ from apps.recommendations.models import Recommendation
 from apps.recommendations.services import PILLAR_OWNER_ROLE
 
 
+@override_settings(COLLEGE_REVIEW_SCREENS=True)  # Q6: these screens are staff-only for now; tested as they were
 class RoleConsolidationTests(TestCase):
     def setUp(self):
         self.client = APIClient()

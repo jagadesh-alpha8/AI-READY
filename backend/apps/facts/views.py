@@ -606,3 +606,9 @@ class SprintWorkSummaryView(APIView):
         from .work_summary import work_summary
         sprint = get_authorized_sprint(request.user, sprint_id)
         return Response(work_summary(sprint))
+
+
+# Q6 (walkthrough decision, 4 Dec 2026): InGage staff only until these screens are rebuilt for colleges.
+from apps.accounts.permissions import close_to_colleges  # noqa: E402
+
+close_to_colleges(SprintFactListView, SprintFactFacetsView, SprintBulkFactConfirmView, FactDetailView, BaseFactActionView, FactConfirmView, FactRejectView, FactCorrectView, FactRequestEvidenceView, FactAssignView)

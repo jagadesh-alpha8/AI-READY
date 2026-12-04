@@ -17,6 +17,7 @@ def _reset():
     mask._compiled.cache_clear()
 
 
+@override_settings(COLLEGE_REVIEW_SCREENS=True)  # Q6: these screens are staff-only for now; tested as they were
 class WriteGuardTests(TestCase):
     def setUp(self):
         _reset()

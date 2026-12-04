@@ -1,3 +1,4 @@
+from django.test import override_settings
 from rest_framework import status
 from rest_framework.test import APITestCase
 
@@ -13,6 +14,7 @@ from .services import build_score_snapshot, run_scoring_engine
 PASSWORD = 'Str0ng!DevPassw0rd'
 
 
+@override_settings(COLLEGE_REVIEW_SCREENS=True)  # Q6: these screens are staff-only for now; tested as they were
 class ScoringTestBase(APITestCase):
     def setUp(self):
         self.institution = Institution.objects.create(name='MKCE', city='Karur', state='TN')
