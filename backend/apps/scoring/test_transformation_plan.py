@@ -264,6 +264,26 @@ class StepsTests(SimpleTestCase):
         self.assertTrue(tp.needs_spending(['Propose a small budget line for a pilot to the finance committee.']))
         self.assertTrue(tp.needs_spending(['Check whether the existing licence covers staff use.']))
         self.assertFalse(tp.needs_spending(['Circulate the draft to heads of department.']))
+        # Plan-11 (4 Dec 2026): a task about funding decisions spends nothing itself.
+        self.assertFalse(tp.needs_spending(['Hold a review of each funding decision on an AI project, and record its cost.']))
+
+    def test_record_phrases_take_one_form(self):
+        """Plan-12 (4 Dec 2026): "Record to keep" lines in lower case unless they open with a name, no full stop."""
+        self.assertEqual(tp.record_phrase('The draft referral section.'), 'the draft referral section')
+        self.assertEqual(tp.record_phrase('Minutes of the Board of Studies'), 'minutes of the Board of Studies')
+        self.assertEqual(tp.record_phrase('Board of Studies minutes'), 'Board of Studies minutes')
+
+    def test_a_task_that_creates_an_office_is_led_by_the_body_that_appoints_it(self):
+        """Q12 (4 Dec 2026): never the office that does not exist yet."""
+        invented = {'name': 'the office responsible for data protection', 'kind': 'suggested_role', 'passage_id': ''}
+        passages = {'P1': {'text': 'The Registrar issues office orders for every committee.'}}
+        self.assertEqual(tp.appointing_owner(invented, 'Assign in writing responsibility for personal data.', passages),
+                         {'name': 'Registrar', 'kind': 'named_in_documents', 'passage_id': 'P1'})
+        self.assertEqual(tp.appointing_owner(invented, 'Assign responsibility for personal data.', {})['name'],
+                         'the head of the institution')
+        self.assertEqual(tp.appointing_owner(invented, 'Extend the data policy to AI tools.', passages), invented)
+        named = {'name': 'IQAC', 'kind': 'named_in_documents', 'passage_id': 'P1'}
+        self.assertEqual(tp.appointing_owner(named, 'Assign responsibility for personal data.', passages), named)
 
     def test_steps_that_keep_failing_leave_the_task_without_steps(self):
         calls = []
