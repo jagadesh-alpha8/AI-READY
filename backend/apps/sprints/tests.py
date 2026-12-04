@@ -1,3 +1,4 @@
+from django.test import override_settings
 from rest_framework import status
 from rest_framework.test import APITestCase
 
@@ -9,6 +10,7 @@ from .models import Sprint
 PASSWORD = 'Str0ng!DevPassw0rd'
 
 
+@override_settings(COLLEGE_REVIEW_SCREENS=True)  # Q6: these screens are staff-only for now; tested as they were
 class RoleAndInstitutionAccessTests(APITestCase):
     """Role-gated writes, institution-scoped reads."""
 
@@ -141,6 +143,7 @@ class RoleAndInstitutionAccessTests(APITestCase):
         self.assertIsInstance(response.data, list)
 
 
+@override_settings(COLLEGE_REVIEW_SCREENS=True)  # Q6: these screens are staff-only for now; tested as they were
 class SprintCrudTests(APITestCase):
     """CRUD, pagination, filtering, ordering, state transitions, deletion guard, overview."""
 
@@ -371,6 +374,7 @@ class SprintCrudTests(APITestCase):
         response = self.client.get(f'/api/v1/sprints/{sprint["id"]}/overview/')
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
 
+@override_settings(COLLEGE_REVIEW_SCREENS=True)  # Q6: these screens are staff-only for now; tested as they were
 class SprintDeleteWithBaselineTests(APITestCase):
     """Regression: `Baseline.scoring_run` is PROTECT and a sprint's ScoringRuns
     cascade from the sprint, so any sprint that had ever reached a baseline

@@ -74,6 +74,7 @@ class _AssessmentFixture(_LinkFixture):
                                                           'title': title, 'issued_on': issued_on}, f)
 
 
+@override_settings(COLLEGE_REVIEW_SCREENS=True)  # Q6: these screens are staff-only for now; tested as they were
 class CycleTests(_AssessmentFixture, TestCase):
     def test_applicability_comes_from_the_profile_with_reasons(self):
         c = self.cycle()
@@ -117,6 +118,7 @@ class CycleTests(_AssessmentFixture, TestCase):
         self.assertEqual(c.status, 'in_progress')
 
 
+@override_settings(COLLEGE_REVIEW_SCREENS=True)  # Q6: these screens are staff-only for now; tested as they were
 class ScoringTests(_AssessmentFixture, TestCase):
     def setUp(self):
         super().setUp()
@@ -221,6 +223,7 @@ class ScoringTests(_AssessmentFixture, TestCase):
                 fn()
 
 
+@override_settings(COLLEGE_REVIEW_SCREENS=True)  # Q6: these screens are staff-only for now; tested as they were
 class AssessmentApiTests(_AssessmentFixture, APITestCase):
     def _login(self, email):
         token = self.client.post('/api/v1/auth/login/', {'email': email, 'password': PASSWORD}).data['access_token']
@@ -318,6 +321,7 @@ class _FinalizedFixture(_AssessmentFixture):
         self.c.refresh_from_db()
 
 
+@override_settings(COLLEGE_REVIEW_SCREENS=True)  # Q6: these screens are staff-only for now; tested as they were
 class PlanTests(_FinalizedFixture, TestCase):
     def test_plan_needs_a_finalized_cycle(self):
         other = self.cycle()
@@ -370,6 +374,7 @@ class PlanTests(_FinalizedFixture, TestCase):
             plan.set_gap_status(gap, self.user, 'open')
 
 
+@override_settings(COLLEGE_REVIEW_SCREENS=True)  # Q6: these screens are staff-only for now; tested as they were
 class PlanApiTests(_FinalizedFixture, APITestCase):
     def _login(self, email):
         token = self.client.post('/api/v1/auth/login/', {'email': email, 'password': PASSWORD}).data['access_token']
@@ -415,6 +420,7 @@ class PlanApiTests(_FinalizedFixture, APITestCase):
         self.assertEqual(self.client.get('/api/v1/assessments/templates').status_code, 403)
 
 
+@override_settings(COLLEGE_REVIEW_SCREENS=True)  # Q6: these screens are staff-only for now; tested as they were
 class AuditDocumentEvidenceTests(_AssessmentFixture, APITestCase):
     def test_a_sprint_document_can_be_reused_as_evidence(self):
         from apps.documents.models import Document

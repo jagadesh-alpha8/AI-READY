@@ -254,3 +254,9 @@ class GapChooseConflictValueView(APIView):
             raise ValidationError({'detail': str(exc)})
         gap.refresh_from_db()
         return Response(GapItemDetailSerializer(gap, context={'request': request}).data)
+
+
+# Q6 (walkthrough decision, 4 Dec 2026): InGage staff only until these screens are rebuilt for colleges.
+from apps.accounts.permissions import close_to_colleges  # noqa: E402
+
+close_to_colleges(SprintGapListView, SprintGapFacetsView, GapDetailView, BaseGapActionView, GapResolveView, GapMarkUnavailableView, GapSkipView, GapAssignView, GapUploadEvidenceView, GapChooseConflictValueView)

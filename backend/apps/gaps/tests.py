@@ -1,3 +1,4 @@
+from django.test import override_settings
 from datetime import timedelta
 
 from django.db import IntegrityError, transaction
@@ -17,6 +18,7 @@ from .services import generate_gaps_for_sprint
 PASSWORD = 'Str0ng!DevPassw0rd'
 
 
+@override_settings(COLLEGE_REVIEW_SCREENS=True)  # Q6: these screens are staff-only for now; tested as they were
 class GapTestBase(APITestCase):
     def setUp(self):
         self.institution = Institution.objects.create(name='MKCE', city='Karur', state='TN')

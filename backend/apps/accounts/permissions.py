@@ -214,3 +214,26 @@ def require_institution_access(user, obj):
     """Raise 403 unless `user` may access the institution that owns `obj`."""
     if not user_can_access_institution(user, _resolve_institution_id(obj)):
         raise PermissionDenied('You do not have access to this institution.')
+
+
+class StaffUntilCollegeScreensRebuilt(BasePermission):
+    """Requests, Facts to check, Conflicts and gaps and the evidence review ("Facts to settle"): InGage staff only until
+    those screens are rebuilt for colleges (walkthrough decision Q6, 4 Dec 2026). Nothing in the follow-up questions,
+    re-judging or publishing waits on a college using them. COLLEGE_REVIEW_SCREENS=true opens them again."""
+    message = 'This part of the platform is not open to institutions yet.'
+
+    def has_permission(self, request, view):
+        from django.conf import settings
+        if not _is_authenticated(request):
+            return False
+        return request.user.role in User.CROSS_INSTITUTION_ROLES or bool(getattr(settings, 'COLLEGE_REVIEW_SCREENS', False))
+
+
+def close_to_colleges(*views):
+    """Put StaffUntilCollegeScreensRebuilt in front of each view's own permissions (Q6)."""
+    from rest_framework.settings import api_settings
+    for view in views:
+        own = list(view.__dict__.get('permission_classes') or getattr(view, 'permission_classes', None)
+                   or api_settings.DEFAULT_PERMISSION_CLASSES)
+        if StaffUntilCollegeScreensRebuilt not in own:
+            view.permission_classes = [StaffUntilCollegeScreensRebuilt, *own]

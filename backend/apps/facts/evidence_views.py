@@ -226,3 +226,9 @@ class EvidenceAssessmentRetryView(APIView):
         except svc.EvidenceRequestError as exc:
             raise ValidationError({'detail': str(exc)})
         return _detail(obj)
+
+
+# Q6 (walkthrough decision, 4 Dec 2026): InGage staff only until these screens are rebuilt for colleges.
+from apps.accounts.permissions import close_to_colleges  # noqa: E402
+
+close_to_colleges(EvidenceRequestListView, SprintEvidenceRequestListView, EvidenceRequestSummaryView, SprintEvidenceAssigneesView, EvidenceRequestDetailView, EvidenceRequestAssignView, EvidenceRequestCommentView, EvidenceRequestSubmitView, EvidenceRequestReviewView, EvidenceAssessmentRetryView)
