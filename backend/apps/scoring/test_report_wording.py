@@ -6,6 +6,8 @@ import json
 import re
 
 from django.template.loader import render_to_string
+from django.test import override_settings
+from rest_framework.test import APITestCase
 
 from . import test_capability_reports as base
 from .capability.presentation import NOTHING_YET, SCORE_BOX, follow_up_effect, near_boundary
@@ -15,7 +17,15 @@ def text(html):
     return re.sub(r'\s+', ' ', re.sub(r'<[^>]+>', ' ', html.split('</style>', 1)[-1])).replace('&#x27;', "'").replace('&quot;', '"')
 
 
-class ReportWordingTests(base.CapabilityReportTests):
+@override_settings(SECURE_SSL_REDIRECT=False, CAPABILITY_RECOMMENDATIONS_ENABLED=True,
+                  CAPABILITY_ASSESSMENT_ENABLED=True)
+class ReportWordingTests(APITestCase):
+    # The report tests' fixture, without inheriting (and so re-running) their tests.
+    rows = base.CapabilityReportTests.rows
+    response = base.CapabilityReportTests.response
+    setUp = base.CapabilityReportTests.setUp
+    prepare_run = base.CapabilityReportTests.prepare_run
+
     def view(self):
         self.prepare_run()
         url = f'/api/v1/sprints/{self.sprint.pk}/capability-runs/{self.run.pk}/report'
@@ -94,3 +104,22 @@ class ReportWordingTests(base.CapabilityReportTests):
         self.assertIn('The questions ask how far something the documents showed really goes', leadership)
         self.assertIn('Executive summary: the result', leadership)
         self.assertIn('Executive summary: priorities', leadership)
+
+    def test_layout_headings_repeat_and_approach_on_its_own_page(self):
+        """Detailed-3: table headings repeat on each page; Leadership-3: the pillars flow, the approach has its own
+        page."""
+        import pymupdf
+        from django.template.loader import render_to_string as page
+        from .capability.report_views import html_to_pdf
+        v = self.stage1(self.view())
+        ctx = {'v': v, 'exported': datetime.datetime(2026, 12, 4), 'draft': False, 'nothing_yet': NOTHING_YET}
+        detailed = page('scoring/report_detailed.html', ctx)
+        self.assertIn('<thead><tr><th></th><th>Pillar</th><th>First step</th>', detailed)
+        self.assertNotIn('<section class="pb">{% for', page('scoring/report_leadership.html', ctx))
+        pdf = html_to_pdf(page('scoring/report_leadership.html', ctx))
+        if pdf is None:   # no WeasyPrint here
+            return
+        pages = [p.get_text() for p in pymupdf.open(stream=pdf, filetype='pdf')]
+        approach = [t for t in pages if 'APPROACH AND LIMITATIONS' in t]   # the kicker, set in capitals
+        self.assertEqual(len(approach), 1)
+        self.assertNotIn('FIRST STEP', approach[0])                        # no pillar shares its page

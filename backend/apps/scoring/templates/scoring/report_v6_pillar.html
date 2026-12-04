@@ -1,6 +1,6 @@
 {% load report_tags %}{% comment %} One pillar (mock v6): number, name and definition, its practices at a glance, score and rating tier, the
    pillar's conclusion, verdict, strengths beside gaps, and the first step as labelled rows (Leadership-4). {% endcomment %}
-<div class="pillar{% if first %} first{% endif %}" id="pillar-{{ a.number }}"><div class="gut">{{ a.number }}</div><div class="body">
+<div class="pillar{% if first %} first{% endif %}{% if last or detailed %} last{% endif %}" id="pillar-{{ a.number }}"><div class="gut">{{ a.number }}</div><div class="body">
 <div class="phead"><div><div class="nm">{{ a.name }}</div><div class="df">{{ a.definition }}</div>
 <div class="profile"><div class="ticks">{% for t in a.strip %}<i class="{{ t }}"></i>{% endfor %}</div><span>Of {{ a.requirements }} requirements: {{ a.in_place }} {% status "shown" as w1 %}{{ w1|lower }}, {{ a.partly }} {% status "partly" as w2 %}{{ w2|lower }}, {{ a.not_evidenced }} {% status "missing" as w3 %}{{ w3|lower }}</span></div></div>
 <div class="rt"><div class="sc">{{ a.score|whole }}<small>out of 100</small></div>

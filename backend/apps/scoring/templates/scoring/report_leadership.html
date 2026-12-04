@@ -7,7 +7,7 @@
 {% include "scoring/report_cover.html" with kind="Leadership report" %}
 
 <section class="pb x"><div class="run" data-doc="{{ v.institution }}  ·  AI Readiness Assessment  ·  {{ stage }}" data-foot="{{ result_date|default:exported|date:'j M Y' }}{% if v.standard_version %}  ·  Assessment standard, version {{ v.standard_version }}{% endif %}"></div>
-<div class="kicker">Executive summary: the result</div><h1 class="title">{{ v.title }}</h1>
+<div class="kicker" id="result">Executive summary: the result</div><h1 class="title">{{ v.title }}</h1>
 <div class="rating"><div class="num"><div class="big">{{ v.confirmed_whole }}<small>out of 100</small></div><div class="tier">{{ v.level.name }}</div>
 </div>
 <div class="scale"><div class="axis"><i class="c" style="width:{{ v.score|pct }}%"></i>{% if v.stage1 and v.held_whole %}<i class="h" style="left:{{ v.score|pct }}%;width:{{ v.held_points|pct }}%"></i>{% endif %}</div>
@@ -28,7 +28,7 @@
 <div class="sec"><div class="ex-h"><span class="no">Exhibit 2</span><span class="t">{% term "path_to_next" %}, and the first step on each priority</span></div>
 <div class="prio"><div class="prow head"><div style="flex:0 0 7mm"></div><div style="flex:0 0 78mm">Priority</div><div style="flex:1">First step</div></div>
 {% for p in v.executive.priorities %}<div class="prow"><div class="n">{{ forloop.counter }}</div><div class="p">{% if p.title %}<p><b>{{ p.title }}</b></p><p class="gap">{{ p.text }}</p>{% else %}<p>{{ p.text }}</p>{% endif %}<div class="tag">Pillar {{ p.number }}  ·  {{ p.pillar_name }}  ·  <a class="pref" href="#pillar-{{ p.number }}"></a></div></div>
-<div class="s">{% if p.step %}<p><b>{{ p.step.title }}</b></p>{% if p.step.lead %}<div class="tag">Suggested lead: {{ p.step.lead|capfirst }}{% if p.step.time_scale %}  ·  {{ p.step.time_scale.name }}, {{ p.step.time_scale.length }}{% endif %}</div>{% elif p.step.time_scale %}<div class="tag">{{ p.step.time_scale.name }}, {{ p.step.time_scale.length }}</div>{% endif %}{% endif %}</div></div>{% endfor %}</div>
+<div class="s">{% if p.step %}<p><b>{{ p.step.title }}</b></p>{% if p.step.lead %}<div class="tag">Suggested lead: {{ p.step.lead|capfirst }}{% if p.step.time_scale %}  ·  {{ p.step.time_scale.name }}{% endif %}</div>{% elif p.step.time_scale %}<div class="tag">{{ p.step.time_scale.name }}</div>{% endif %}{% endif %}</div></div>{% endfor %}</div>
 <p class="note">{% term "foundations_line" word=v.word_title score=v.executive.basics_whole %}</p></div>
 {% if v.other_steps %}<div class="sec"><div class="kicker">{% term "other_steps" %}</div><div class="others">{% for o in v.other_steps %}<div class="orow"><div class="no">{{ o.number }}</div><div class="nm">{{ o.name }}</div><div class="st">{{ o.step.title }}</div><div class="pg"><a class="pref" href="#pillar-{{ o.number }}"></a></div></div>{% endfor %}</div></div>{% endif %}
 {% else %}<h1 class="title n">First steps, one in each pillar</h1>
@@ -36,11 +36,11 @@
 <div class="sec"><div class="others">{% for o in v.pillars %}{% if o.step %}<div class="orow"><div class="no">{{ o.number }}</div><div class="nm">{{ o.name }}</div><div class="st">{{ o.step.title }}</div><div class="pg"><a class="pref" href="#pillar-{{ o.number }}"></a></div></div>{% endif %}{% endfor %}</div></div>{% endif %}
 {% if v.stage1 %}<div class="sec"><div class="kicker">{% term "next_stage" %}</div>
 <div class="stages"><div class="stage done"><div class="k">Complete</div><div class="t">Stage 1 result</div><p>The result in this report: {{ v.confirmed_whole }} out of 100, from the documents alone.</p></div>
-<div class="stage now"><div class="k">Open now</div><div class="t">Follow-up questions</div><p>The questions ask how far something the documents showed really goes (how widely, how often, who leads it), and about some things the documents did not show. An answer counts when a document supports it.{% if v.follow_up_effect %} {{ v.follow_up_effect }}{% endif %}</p></div>
+<div class="stage now"><div class="k">Open now</div><div class="t">Follow-up questions</div><p>The questions ask how far something the documents showed really goes (how widely, how often, who leads it), and about some things the documents did not show. An answer counts when a document supports it. What the answers can do to the score is beside the rating on <a class="pref" href="#result"></a>.</p></div>
 <div class="stage"><div class="k">Then</div><div class="t">Final result</div><p>Issued once the questions are closed.</p></div></div></div>{% endif %}
 </section>
 
-<section class="pb">{% for a in v.pillars %}{% include "scoring/report_v6_pillar.html" with first=forloop.first %}{% endfor %}
+<section class="pillars"><div class="kicker pillars-k">Pillar by pillar</div>{% for a in v.pillars %}{% include "scoring/report_v6_pillar.html" with first=forloop.first last=forloop.last %}{% endfor %}
 {% include "scoring/report_about.html" %}</section>
 {% endwith %}
 </body></html>
