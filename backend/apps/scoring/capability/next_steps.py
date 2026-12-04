@@ -32,7 +32,7 @@ from .house_style import abstraction_problems, vocabulary_problems
 from .explanations import MACHINERY, NUMBER, NUMBER_WORDS, PERCENT, WIDENING, _norm, _spans
 
 logger = logging.getLogger(__name__)
-VERSION = 'next-steps-0.8'   # 0.8 (3 Dec 2026): in place / partly in place / not found, never "evidenced"; builds_on names the thing itself (no section numbers, no document headings) and follows "This builds on". 0.7 (2 Dec 2026): written from each practice's label and standard (the house style's reader-facing wording), the rubric's sentence and parts marked as the assessors' language; the assessors' abstractions ("the higher body") rejected in what the step recommends. 0.6 (1 Dec 2026): the writer may spell out an abbreviation the documents leave short (initials must match). 0.5 (1 Dec 2026): fail small (three attempts, failed parts left out), abbreviations paired in the names check, house style on hedging
+VERSION = 'next-steps-0.9'   # 0.9 (4 Dec 2026, walkthrough audit): an action that reads alone, names the thing in full and matches its done-when line (Overview-7); the verb that fits and a lead other than the IQAC by default, the appointing body for a step that creates an office (Overview-8, Q12); no caution on each starting point (Results-5). 0.8 (3 Dec 2026): in place / partly in place / not found, never "evidenced"; builds_on names the thing itself (no section numbers, no document headings) and follows "This builds on". 0.7 (2 Dec 2026): written from each practice's label and standard (the house style's reader-facing wording), the rubric's sentence and parts marked as the assessors' language; the assessors' abstractions ("the higher body") rejected in what the step recommends. 0.6 (1 Dec 2026): the writer may spell out an abbreviation the documents leave short (initials must match). 0.5 (1 Dec 2026): fail small (three attempts, failed parts left out), abbreviations paired in the names check, house style on hedging
 DONE_WHEN_FILE = Path(__file__).with_name('done_when_v2.json')   # 1 Dec 2026: the management register; not shown since 3 Dec
 BUILDS_ON_FILE = Path(__file__).with_name('builds_on_v1.json')
 KINDS = ('extend', 'name', 'start')
@@ -65,10 +65,13 @@ ABSENCE = re.compile(r"\bthere (?:is|are) no\b|\bdoes not exist\b|\bno evidence 
                      re.I)
 #: An action opens with a verb (house style). "name" steps open with "Confirm and document" or "Document": Vijay found
 #: "Name" confusing (30 Nov 2026).
-ACTION_VERBS = frozenset('''Add Adopt Agree Align Appoint Approve Assess Assign Brief Build Collect Compile Conduct Confirm Create Define
+ACTION_VERBS = frozenset('''Add Adopt Agree Align Apply Appoint Approve Assess Assign Brief Build Collect Compile Conduct Confirm Create Define
 Designate Develop Document Embed Establish Extend Formalise Hold Include Integrate Introduce Issue Keep Link List Map
-Measure Name Pilot Prepare Publish Record Run Schedule Set Share Start Track Train Update Use Write'''.split())
+Measure Name Pilot Prepare Publish Record Review Run Schedule Set Share Start Track Train Update Use Write'''.split())
 CONFIRM = re.compile(r'^(?:Confirm and document|Document)\b')
+#: A caution on each item a weak pillar's card lists (Results-5, walkthrough audit of 4 Dec 2026: "a starting point for
+#: AI guidance, not guidance on AI itself" four times on pillar 2). The card's verdict says it once.
+CAUTION = re.compile(r'\bstarting[- ]points?\b|\bnot (?:yet )?(?:an? )?(?:AI|guidance on AI)\b|\bnot guidance\b', re.I)
 #: Since 4 Dec 2026 "indicator" and "requirement" are the reader's words again (pillars, indicators, requirements), so
 #: they are no longer refused.
 INTERNAL = re.compile(r'\b(?:credit(?:ed)?|rubric|passage|P\d+)\b', re.I)
@@ -322,7 +325,11 @@ Write these fields:
 - kind: how the step starts.
   "extend": something the institution already has (a "credited", "seen" or "related" passage) can be extended or \
 adapted to this requirement. Prefer this whenever a passage names a real starting point, for example extending a \
-plagiarism policy to cover AI use. The action opens with a verb such as Extend, Add, Integrate or Adopt.
+plagiarism policy to cover AI use. A starting point does the same job for another subject (a policy that can be \
+widened to AI, a committee that can take AI decisions); something that only shares a word with the requirement is not \
+one (a staff complaints route is no base for the governing body's decisions on AI). The action opens with the verb that \
+fits the work: Extend only when the existing thing itself is widened; otherwise Add, Apply, Integrate, Adopt, Record, \
+Review, Write.
   "name": the thing exists, but who is responsible for it, or a record of it, is not documented. The action opens \
 with "Confirm and document" or "Document", and says what the document must contain, including the officer in charge \
 (Sample College: "Confirm and document the data protection protocol for the student information system, including \
@@ -332,7 +339,14 @@ would count, not a programme, and says so plainly. The action opens with a verb 
 Define. have and related are then empty.
 - action: one sentence of at most 20 words, opening with a verb, saying what the institution should do in its own \
 terms (its own offices, programmes, systems and documents where the passages name them). It is the step's title in \
-the report. Not a copy of the requirement.
+the report, and many readers see only it: it must make sense alone, as a complete sentence whose every clause has its \
+subject ("…, with the method set out before the initiative is measured", not "…, set out before it is measured"). Name \
+the thing it changes in full, with the programme, department or office it belongs to, as the passages name it ("the \
+machine learning unit in the business analytics syllabus", never "the machine learning unit" alone); and name the \
+institution's own records as what they are ("the list of documents the institution compiled for its self-study", \
+never "the list of uploaded documents", which a reader takes for a list on a website). The report prints the \
+requirement's done-when line under the action: the action must be about the same thing as that line, so the reader \
+sees one piece of work. Not a copy of the requirement.
 - builds_on: a short noun phrase of at most 15 words naming what the step builds on, which the report prints after \
 "This builds on" ("the Plagiarism Policy and the Turnitin and DrillBit checks"). Name the thing itself, as the \
 passages name it; never a section, criterion or metric number, and never a document's heading or table title as if \
@@ -341,14 +355,19 @@ uploaded under Criteria 2 (2.4.4)"). Lower case unless it begins with a name. Em
 - have: at most three things the institution already has towards THIS requirement, each one sentence citing the \
 "credited" passages it rests on in passage_ids. Empty when no passage is "credited".
 - related: at most three things the institution has that the step can build on, each citing "seen" or "related" \
-passages, and saying plainly that they are a starting point, not the requirement itself.
+passages: one sentence naming the thing as the passages name it and what it covers. The report lists them under "What \
+can be built on", and its card says once that they do not yet meet the requirement, so never add that caution to an \
+item ("a starting point", "not AI guidance").
 - not_found: one sentence on what the documents do not show, beginning "The documents do not show" (or, where \
 the institution reported that it is not yet in place, saying so).
 - first_step: one concrete first step of at most 35 words, opening with a verb.
 - owner: the office responsible for the step. Use an office, body, committee or role that is NAMED in one of the \
-passages (kind "named_in_documents", with the passage id and the name copied exactly as written). Where no named \
-office fits, use a generic role of the form "the office responsible for ..." (kind "suggested_role", passage_id \
-empty). Never name a person.
+passages (kind "named_in_documents", with the passage id and the name copied exactly as written): preferably the one \
+that runs the thing the step builds on or changes. Suggest the Internal Quality Assurance Cell only where the passages \
+give it this kind of work, not as a default. Where the step is to name or create an office or responsibility, the \
+owner is the body that appoints it (the Registrar or the Principal, as the passages name them), never the office that \
+does not exist yet. Where no named office fits, use a generic role of the form "the office responsible for ..." (kind \
+"suggested_role", passage_id empty). Never name a person.
 
 Further rules:
 - No codes, ids, scores or internal words (credit, rubric, passage) in any text.
@@ -772,6 +791,9 @@ def validate(given, output, lenient=False):
                 problems.append(f'{field} {n}: may cite only "credited" passages; others belong under related.')
             if field == 'related' and set(item['passage_ids']) & credited and not set(item['passage_ids']) - credited:
                 problems.append(f'{field} {n}: cites only credited passages; that belongs under have.')
+            if field == 'related' and CAUTION.search(item['text']):
+                problems.append(f'{field} {n}: says it is only a starting point; the card says that once. Say what the '
+                                'thing is and what it covers.')
             cited_text = _norm(' '.join(passages[i]['text'] for i in item['passage_ids'] if i in passages))
             for span in _spans(item['text']):
                 if _norm(span) not in cited_text:

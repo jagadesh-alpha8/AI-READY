@@ -24,7 +24,7 @@ import re
 from . import glossary
 from .house_style import REPORT, prompt as build_prompt, vocabulary_problems
 
-VERSION = 'executive-2'   # 2 (3 Dec 2026): each priority a short title and one plain sentence on what is missing, never practice labels pasted in; findings with a concrete subject, pillars listed apart. 1 (30 Nov 2026)
+VERSION = 'executive-3'   # 3 (4 Dec 2026): the first key finding is the main strength, and the governing sentence's strength is that finding's (Overview-3). 2 (3 Dec 2026): each priority a short title and one plain sentence on what is missing, never practice labels pasted in; findings with a concrete subject, pillars listed apart. 1 (30 Nov 2026)
 MAX_GOVERNING_WORDS = 40
 MAX_ITEM_WORDS = 30   # page 1 must fit on one page until mock v6 sets the layout
 FINDINGS = 3
@@ -32,6 +32,9 @@ PRIORITIES = 3
 MAX_TITLE_WORDS = 8     # a priority's title (3 Dec 2026)
 MAX_GAP_WORDS = 25      # a priority's sentence on what is missing
 NUMBER = re.compile(r'\d+(?:[.,]\d+)*')
+#: A finding that states a gap ("No review of AI results is on record", "The documents do not show ...").
+GAP_FORM = re.compile(r"^(?:no|none|nothing)\b|\b(?:do|does) not (?:show|yet)\b|\bnot (?:yet )?(?:on record|"
+                      r"documented|written down|found|in place)\b|\bcannot\b", re.I)
 NUMBER_WORDS = ('one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine')
 
 TASK = """Your task: the executive summary on page 1 of the report: the conclusion of the whole assessment.
@@ -44,14 +47,18 @@ recommended next steps already written for this institution.
 Write:
 - governing_sentence: the verdict, in one sentence of at most 40 words, beginning "The {word}": its rating tier and \
 score written as "{score} out of 100", and the shape of the result: where it is strongest and what most holds it \
-back. (Sample College: "The College is rated Getting there, at 31 out of 100: its teaching of AI is ahead of the \
+back. The strength it names is the one the first key finding states, in the same terms; a word in a pillar's name \
+("measurement", "research") is not a strength unless that pillar's card names something of that kind in place. \
+(Sample College: "The College is rated Getting there, at 31 out of 100: its teaching of AI is ahead of the \
 governance that should direct it.")
-- key_findings: three findings, most important first, each one sentence of at most 30 words, conclusion first, \
-with a short concrete subject ("No one is named as responsible for personal data, computing security or the \
-records an assessment relies on."). Look across the pillars: where the same condition recurs in several pillars (for \
-example an activity in place whose responsible office is not documented), say so as one finding. List every pillar \
-it rests on in pillar_codes; the report prints their numbers beside the finding, so do not list the pillars' names \
-in the sentence.
+- key_findings: three findings, each one sentence of at most 30 words, conclusion first, with a short concrete \
+subject. The first is the {word}'s main strength: what is in place in its strongest pillars, named as their cards' \
+strengths name it ("The College teaches AI in two degree programmes and runs an annual academic audit."), so the \
+reader sees what earned the score. The other two are the most important gaps, most important first ("No one is named \
+as responsible for personal data, computing security or the records an assessment relies on."). Look across the \
+pillars: where the same condition recurs in several pillars (for example an activity in place whose responsible office \
+is not documented), say so as one finding. List every pillar it rests on in pillar_codes; the report prints their \
+numbers beside the finding, so do not list the pillars' names in the sentence.
 - priorities: what stands between the {word} and the next rating tier: up to three priorities, most important first, \
 each a gap in the foundations, in the pillars where most of the distance sits. For each:
   - title: a plain noun phrase of at most eight words naming the gap ("Written rules for using AI", "Named \
@@ -211,6 +218,12 @@ def check(given, output):
         for spelled in re.findall(rf'\b({"|".join(NUMBER_WORDS)}) pillars?\b', _norm(text)):
             if NUMBER_WORDS.index(spelled) + 1 != len(codes):
                 problems.append(f'{where}: says "{spelled} pillars", but lists {len(codes)} pillars.')
+        if n == 1 and any(pillars[c]['strengths'] for c in pillars):
+            # Overview-3 (walkthrough audit, 4 Dec 2026): three gaps under a headline that praised "measurement work"
+            # left the reader unable to see what earned the score.
+            if not any(pillars[c]['strengths'] for c in codes) or GAP_FORM.search(text):
+                problems.append(f'{where}: the first finding is the main strength: what is in place in the strongest '
+                                'pillars, as their cards\' strengths name it, listing those pillars.')
         problems += vocabulary_problems(where, text)
         findings.append({'text': text, 'pillar_codes': codes})
 
