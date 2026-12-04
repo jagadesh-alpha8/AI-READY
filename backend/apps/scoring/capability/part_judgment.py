@@ -228,21 +228,32 @@ def _load():
     return pack, file_hashes(raw)[0]
 
 
+#: The specification file before the 0.4 alternatives were added (4 Dec 2026), in both line-ending forms. Its 0.3
+#: entries are unchanged, so a run that recorded it reads the same parts today (alternatives.py).
+PARTS_HASHES_BEFORE_0_4 = frozenset({'4e074968634d7089c391e5d361160dad9396b2470c40fa5f16dccdab34d01099',
+                                      '60d81b0f6ac5ed197c05a2a87f183a7cae51bc48da85dfd04fb54f41ac18f6e6'})
+
+
 def parts_hash_matches(recorded):
-    """True when a run's recorded parts_hash is this worker's specification, in either line-ending form."""
+    """True when a run's recorded parts_hash is this worker's specification, in either line-ending form, or the file
+    as it was before the 0.4 alternatives were added."""
     raw = Path(__file__).with_name('rubric_parts_v1.json').read_bytes()
-    return recorded in file_hashes(raw)[1]
+    return recorded in file_hashes(raw)[1] or recorded in PARTS_HASHES_BEFORE_0_4
 
 
 def specification(rubric):
-    """Parts per condition, checked against the frozen rubric's condition texts."""
+    """Parts per condition, checked against the frozen rubric's condition texts. A requirement whose sentence changed
+    in a later standard takes the entry for its own text (alternatives.py), so 0.3 and 0.4 runs each read their own."""
+    from .alternatives import choose
     pack, _ = _load()
+    out = dict(pack['conditions'])
     for indicator in rubric['indicators']:
         for condition in indicator['conditions']:
-            spec = pack['conditions'].get(condition['id'])
-            if spec is None or spec['assertion'] != condition['text']:
+            spec = choose(pack, 'conditions', condition['id'], condition['text'])
+            if spec is None:
                 raise ValueError('Part specification does not match rubric condition ' + condition['id'])
-    return pack['conditions']
+            out[condition['id']] = spec
+    return out
 
 
 def metadata():

@@ -143,7 +143,7 @@ class CapabilityStorageTests(TestCase):
         self.page.text = 'Institution name: College\nReporting period: 2023-24\n' + quote
         self.page.save(update_fields=['text'])
         run = create_run(institution_id=self.institution.pk, sprint_id=self.sprint.pk)
-        self.assertEqual(run.inputs['rubric']['version'], 'AIQIF-CAP-0.3')
+        self.assertEqual(run.inputs['rubric']['version'], 'AIQIF-CAP-0.4')   # 0.4 since 4 Dec 2026
         self.assertEqual(run.inputs['engine_version'], 'capability-engine-0.3.0')
         args = {'institution_id': self.institution.pk, 'run_id': run.pk}
         checkpoint(**args, state='running')

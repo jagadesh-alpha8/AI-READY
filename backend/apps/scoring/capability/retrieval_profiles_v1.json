@@ -866,5 +866,165 @@
       "assertion": "A later initiative demonstrably applies a lesson from that review.",
       "query": "Later initiative or project record showing application of a specific lesson from an earlier feedback or outcome review."
     }
+  },
+  "alternatives": {
+    "AIQIF-CAP-0.4": {
+      "AIQIF-C9.1.F1": [
+        {
+          "assertion": "An institutional review process uses defined indicators, including indicators for AI work.",
+          "query": "IQAC review, academic audit, AQAR, accreditation or institutional quality process specifying indicators and measures, for AI programmes, tools or projects."
+        }
+      ],
+      "AIQIF-C9.1.F2": [
+        {
+          "assertion": "Responsibility for producing that review, including its AI indicators, is assigned.",
+          "query": "IQAC coordinator, audit committee or quality assurance responsibility order assigning production of an indicator-based institutional review, for AI programmes, tools or projects."
+        }
+      ],
+      "AIQIF-C9.1.A1": [
+        {
+          "assertion": "A repeated review of the institution's AI work uses traceable evidence and calculations that can be repeated.",
+          "query": "Repeated institutional quality assessment with source records, indicator calculations and reproducible totals, for AI programmes, tools or projects."
+        }
+      ],
+      "AIQIF-C9.1.A2": [
+        {
+          "assertion": "A record of changes to the AI review separates changes in the institution's evidence from changes in the method.",
+          "query": "Assessment change log separating revised source evidence or institutional circumstances from revised calculation rules or methodology, for AI programmes, tools or projects."
+        }
+      ],
+      "AIQIF-C9.1.O1": [
+        {
+          "assertion": "A completed review uses the AI review's results to evaluate an improvement priority for AI.",
+          "query": "Completed institutional review using assessment findings to evaluate a specific improvement priority, for AI programmes, tools or projects."
+        }
+      ],
+      "AIQIF-C9.1.O2": [
+        {
+          "assertion": "A follow-up evaluates the effect of a change to how AI work is measured.",
+          "query": "Follow-up evaluation after revising an institutional measurement or assessment method, for AI programmes, tools or projects."
+        }
+      ],
+      "AIQIF-C9.2.F1": [
+        {
+          "assertion": "An evidence index lists the records behind the institution's reviews, including its AI activities.",
+          "query": "Evidence index, accreditation source register, document repository catalogue or annexure list linking assessment evidence to source records, for AI programmes, tools or projects."
+        }
+      ],
+      "AIQIF-C9.2.F2": [
+        {
+          "assertion": "A named person or office keeps those records, including the AI records.",
+          "query": "Evidence custodian, records officer or responsible unit assigned preservation of assessment source documents, for AI programmes, tools or projects."
+        }
+      ],
+      "AIQIF-C9.2.A1": [
+        {
+          "assertion": "A sampled finding about AI work can be traced to the standard it meets and the passage behind it.",
+          "query": "Sampled assessment finding linked to its indicator or requirement and the exact supporting document passage, for AI programmes, tools or projects."
+        }
+      ],
+      "AIQIF-C9.2.A2": [
+        {
+          "assertion": "A correction to a record of AI work keeps the earlier record and the reason for the change.",
+          "query": "Evidence correction log preserving the prior record, replacement, author and reason for the change, for AI programmes, tools or projects."
+        }
+      ],
+      "AIQIF-C9.2.O1": [
+        {
+          "assertion": "A completed audit checks AI records for traceability against a written checking procedure.",
+          "query": "Completed evidence audit applying an explicit source-tracing or verification procedure to assessment findings, for AI programmes, tools or projects."
+        }
+      ],
+      "AIQIF-C9.2.O2": [
+        {
+          "assertion": "A follow-up measures the effect of an improvement to how AI evidence is kept.",
+          "query": "Follow-up measurement of evidence availability, source tracing or audit quality after improving the evidence process, for AI programmes, tools or projects."
+        }
+      ],
+      "AIQIF-C9.3.F1": [
+        {
+          "assertion": "A process monitors relevant accreditation, curriculum or technology changes, including changes in AI.",
+          "query": "IQAC, academic council or technology review process monitoring accreditation guidance, curriculum regulations or relevant technology changes, for AI programmes, tools or projects."
+        }
+      ],
+      "AIQIF-C9.3.F2": [
+        {
+          "assertion": "A review schedule sets when those changes, including AI changes, are considered.",
+          "query": "Accreditation, curriculum or technology monitoring calendar defining when external changes are reviewed, for AI programmes, tools or projects."
+        }
+      ],
+      "AIQIF-C9.3.A1": [
+        {
+          "assertion": "A change review identifies AI work or an AI requirement affected by an outside change.",
+          "query": "External change review identifying a specific assessment requirement affected by new guidance, curriculum or technology, for AI programmes, tools or projects."
+        }
+      ],
+      "AIQIF-C9.3.A2": [
+        {
+          "assertion": "A repeated review of AI readiness keeps the earlier result, with an explanation of what changed.",
+          "query": "Versioned reassessment retaining the previous institutional result and explaining the effect of a changed requirement or method, for AI programmes, tools or projects."
+        }
+      ],
+      "AIQIF-C9.3.O1": [
+        {
+          "assertion": "A completed review evaluates how quickly a relevant AI change was noticed.",
+          "query": "Completed monitoring review comparing detection and response dates with a stated timeliness expectation, for AI programmes, tools or projects."
+        }
+      ],
+      "AIQIF-C9.3.O2": [
+        {
+          "assertion": "A follow-up evaluates the effect of a change to how AI changes are monitored.",
+          "query": "Follow-up evaluation after revising accreditation, curriculum or technology change monitoring, for AI programmes, tools or projects."
+        }
+      ],
+      "AIQIF-C9.4.F1": [
+        {
+          "assertion": "A feedback process covers an institutional digital or learning initiative that uses AI.",
+          "query": "Feedback collection or review process for an institutional digital service, teaching initiative or learning programme, for AI programmes, tools or projects."
+        }
+      ],
+      "AIQIF-C9.4.F2": [
+        {
+          "assertion": "A follow-up register names who is responsible for the resulting actions, including those on AI initiatives.",
+          "query": "Feedback action-taken register assigning owners and follow-up responsibilities for identified improvements, for AI programmes, tools or projects."
+        }
+      ],
+      "AIQIF-C9.4.A1": [
+        {
+          "assertion": "A user acceptance or outcome review evaluates an identified AI initiative in use.",
+          "query": "User acceptance testing, service feedback or outcome review of a named deployed institutional initiative, for AI programmes, tools or projects."
+        }
+      ],
+      "AIQIF-C9.4.A2": [
+        {
+          "assertion": "A corrective action on an AI initiative has a recorded completion check.",
+          "query": "Corrective action record containing a completion check or verification of the implemented response, for AI programmes, tools or projects."
+        }
+      ],
+      "AIQIF-C9.4.O1": [
+        {
+          "assertion": "A completed review evaluates the result of a feedback-driven change to an AI initiative.",
+          "query": "Completed follow-up review evaluating results after a feedback-driven institutional change, for AI programmes, tools or projects."
+        }
+      ],
+      "AIQIF-C9.4.O2": [
+        {
+          "assertion": "A later AI initiative demonstrably applies a lesson from that review.",
+          "query": "Later initiative or project record showing application of a specific lesson from an earlier feedback or outcome review, for AI programmes, tools or projects."
+        }
+      ],
+      "AIQIF-C8.1.F1": [
+        {
+          "assertion": "An institutional digital service, ideally one that uses AI, has a defined purpose.",
+          "query": "Institutional digital service catalogue, service description or process document defining its intended purpose, for AI programmes, tools or projects."
+        }
+      ],
+      "AIQIF-C8.1.F2": [
+        {
+          "assertion": "A named person or office is responsible for that service.",
+          "query": "Service owner register, appointment order or accountable department for the institutional digital service, for AI programmes, tools or projects."
+        }
+      ]
+    }
   }
 }
