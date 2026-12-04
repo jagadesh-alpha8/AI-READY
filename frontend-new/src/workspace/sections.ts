@@ -42,7 +42,7 @@ export const SECTIONS: Section[] = [
   { key: 'plan', icon: 'route', label: 'Plan', eyebrow: 'Your plan', title: 'Your plan',
     text: 'One step in each pillar. The three priorities, and the first step on each, come first.',
     tabs: [{ page: 'actions', label: 'Steps' },
-      { page: 'plan', label: 'Choose a pace', text: 'Your transformation plan for every pillar, on three time scales.' },
+      { page: 'plan', label: 'Choose a time scale', text: 'Your transformation plan for every pillar, on three time scales.' },
       { page: 'plancompare', label: 'Check your own plan', beta: true, title: 'Check your own plan',
         text: 'Paste your own AI plan: what in it would count, what would not yet, and what we would change. A limited number of checks per assessment.' },
       { page: 'pathway', label: 'Your pathway', hidden: true },
@@ -58,7 +58,7 @@ export const SECTIONS: Section[] = [
       { page: 'assessmentsetup', label: 'Assessment standards' }, { page: 'admin', label: 'Platform settings' },
       { page: 'apistatus', label: 'System status' }] },
   { key: 'help', icon: 'help', label: 'Help', eyebrow: 'Support', title: 'Help and guidance',
-    text: 'How the assessment works and who to ask.', tabs: [{ page: 'help', label: 'Help' }] },
+    text: 'How the assessment works, and where to find each part of it.', tabs: [{ page: 'help', label: 'Help' }] },
 ];
 
 /** The tabs a person sees: staff tabs only for staff, never the hidden ones. */

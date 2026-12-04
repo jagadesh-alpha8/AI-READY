@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { RequireSprint } from '../components/RequireSprint';
 import { ErrorState, Loading, Notice, Pill } from '../components/ui';
+import { StatusWord, TaskFlag } from './StatusKey';
 import { useResource } from '../hooks/useResource';
 import { pathOf } from '../navigation';
 import { getReadinessPlan, resetReadinessPace, setReadinessPace } from '../services/assessments';
@@ -9,8 +10,8 @@ import { getTransformationPlan, writeTransformationPlan } from '../services/capa
 import type { DimensionStanding, DurationOption, PaceName, PlanPillarView, PlanStep, PlanTaskView, ReadinessPlan, Sprint, TransformationPlanResponse } from '../types/api';
 import { errorMessage } from '../utils/errors';
 import { date } from '../utils/format';
-import { afterLine, monthsLabel, PRACTICE_WORDS, practiceTone, stageStatus, stepParts } from '../utils/readinessPlan';
-import { asLine, countWords, FactRows } from './FactRows';
+import { afterLine, monthsLabel, phaseWords, PRACTICE_WORDS, stageStatus, stepParts } from '../utils/readinessPlan';
+import { asLine, asName, countWords, FactRows } from './FactRows';
 import { StatusKey } from './StatusKey';
 import { Icon } from './Icon';
 import { NoResult } from './NoResult';
@@ -106,9 +107,10 @@ function Body({ sprint }: { sprint: Sprint }) {
           {staff && <button className="text-btn" disabled={busy} onClick={() => void resetPace()}>Reset the time scale (InGage staff)</button>}
         </div>
       ) : (
-        <p style={{ margin: '0 0 14px', maxWidth: 820, lineHeight: 1.55 }}>These are three versions of the same plan: a
-          longer one takes in more of the work. Look at each, then choose one. <strong>The choice sets the due dates in
-          Goals and tasks and stays fixed until the next assessment.</strong></p>
+        <p style={{ margin: '0 0 14px', maxWidth: 820, lineHeight: 1.55 }}>The same plan at three lengths. Each one works
+          through requirements the documents do not yet show in place; a longer one goes further, from setting things up
+          to using them regularly and then checking their results. Look at each, then choose one. <strong>The choice sets
+          the due dates in Goals and tasks and stays fixed until the next assessment.</strong></p>
       )}
       <div className="route-grid" role="tablist" aria-label="Time scale">
         {data.durations.map((d) => {
@@ -120,8 +122,8 @@ function Body({ sprint }: { sprint: Sprint }) {
               <div className="route-content">
                 <div className="duration">{d.label}</div>
                 <p>{d.scope}.</p>
-                <small>{d.practices} requirement{d.practices === 1 ? '' : 's'} to put in place</small>
-                <p className="route-projection">If all are found in place: <ProjectionText projection={d.projection} /></p>
+                <small>Works through {d.practices} requirement{d.practices === 1 ? '' : 's'} not yet in place.</small>
+                <p className="route-projection">If the next assessment finds {d.practices === 1 ? 'it' : 'all of them'} in place: <ProjectionText projection={d.projection} />.</p>
               </div>
             </button>
           );
@@ -140,8 +142,8 @@ function Body({ sprint }: { sprint: Sprint }) {
             <>
               <div className="section-head">
                 <div>
-                  <h2>Your {plan.label} plan</h2>
-                  <p>{plan.phases.map((p) => `${monthsLabel(p.from, p.to)}: ${p.name.toLowerCase()}`).join(' · ')}</p>
+                  <h2>The plan over {plan.label}</h2>
+                  <p>{plan.phases.map((p) => `${monthsLabel(p.from, p.to)}: ${phaseWords(p.name).toLowerCase()}`).join(' · ')}</p>
                 </div>
                 {chosen === plan.pace
                   ? <Link className="text-btn" to={pathOf('goals')}>Track this plan in Goals and tasks <Icon name="chevron" size={14} /></Link>
@@ -236,7 +238,7 @@ function PillarPlan({ pillar, open }: { pillar: PlanPillarView; open: boolean })
     <details className="plan-pillar surface" open={open}>
       <summary>
         <span className="plan-pillar-number">{pillar.number}</span>
-        <span className="plan-pillar-title"><strong>Pillar {pillar.number}: {pillar.name}</strong>
+        <span className="plan-pillar-title"><strong>{pillar.name}</strong>
           <small>{pillar.tasks.length ? `${pillar.tasks.length} task${pillar.tasks.length === 1 ? '' : 's'} · ${practices} requirement${practices === 1 ? '' : 's'}` : 'Nothing to do at this time scale'}</small>
         </span>
       </summary>
@@ -248,7 +250,7 @@ function PillarPlan({ pillar, open }: { pillar: PlanPillarView; open: boolean })
         {pillar.dimensions && pillar.dimensions.length > 0 && <DimensionStandings dimensions={pillar.dimensions} />}
         {phases.map((phase) => (
           <section key={phase.name} className="plan-phase">
-            <h4>{monthsLabel(phase.months[0], phase.months[1])} · {phase.name}</h4>
+            <h4>{monthsLabel(phase.months[0], phase.months[1])} · {phaseWords(phase.name)}</h4>
             {/* What the phase leaves the institution with, under its own heading (3 Dec 2026). */}
             {pillar.aims.filter((a) => a.phase === phase.name).map((a) => <p key={a.stage} className="plan-aim">By the end: {aimText(a.text)}</p>)}
             <ol className="plan-tasks">
@@ -274,25 +276,28 @@ export function checkFirstWhy(statuses: string[]) {
 
 function PlanTask({ task }: { task: PlanTaskView }) {
   return (
-    <li className="plan-task">
-      <div className="plan-task-head">
-        {task.recommended && <Pill tone="good" label="Start here" />}
-        {task.kind === 'check_first' && <Pill tone="neutral" label="Check first" />}
-      </div>
+    <li className={`plan-task${task.recommended ? ' recommended' : ''}`}>
+      {(task.recommended || task.kind === 'check_first') && (
+        <div className="plan-task-head">
+          {task.recommended && <TaskFlag kind="start" />}
+          {task.kind === 'check_first' && <TaskFlag kind="check" />}
+        </div>
+      )}
       <strong className="v6-step-title">{asLine(task.action)}</strong>
       {task.kind === 'check_first' && <p className="plan-check-why">{checkFirstWhy(task.practices.map((p) => p.status))}</p>}
       {/* One layer of how-to: the steps carry out the task's brief (a recommended step's first step is their step 1),
           so the brief shows only where a task has no steps. */}
       {task.how && task.steps.length === 0 && <p>{task.how}</p>}
       <FactRows rows={[
-        { label: 'Suggested size', text: asLine(task.scope) },
-        { label: 'Builds on', text: asLine(task.builds_on) },
-        { label: 'Suggested lead', text: asLine(task.owner.name) },
-        { label: 'Comes after', text: task.after?.length ? asLine(afterLine(task.after).replace(/^After: /, '')) : '' },
-        // A plain task's title is its practice's standard, which is also its "done when" line: then only the result.
-        ...task.practices.map((p) => (task.written
-          ? { label: 'Done when', text: <>{asLine(p.done_when)} <Pill tone={practiceTone(p.status)} label={PRACTICE_WORDS[p.status]} /></> }
-          : { label: 'At present', text: <Pill tone={practiceTone(p.status)} label={PRACTICE_WORDS[p.status]} /> })),
+        { label: 'Suggested size', text: asName(task.scope) },
+        { label: 'Builds on', text: asName(task.builds_on) },
+        { label: 'Suggested lead', text: asName(task.owner.name) },
+        { label: 'Comes after', text: task.after?.length ? asName(afterLine(task.after).replace(/^After: /, '')) : '' },
+        // A plain task's title is its requirement's standard, which is also its "done when" line: then only the
+        // result. One "Done when" row, each line with its result beside it (4 Dec 2026), not a row per requirement.
+        task.written
+          ? { label: 'Done when', text: <ul className="done-list">{task.practices.map((p) => <li key={p.id}><span>{asLine(p.done_when)}</span><StatusWord status={p.status} /></li>)}</ul> }
+          : { label: 'At present', text: <ul className="done-list">{task.practices.map((p) => <li key={p.id}><StatusWord status={p.status} /></li>)}</ul> },
       ]} />
       {task.steps.length > 0 && <SuggestedSteps steps={task.steps} spending={task.spending} />}
     </li>
@@ -304,7 +309,9 @@ function PlanTask({ task }: { task: PlanTaskView }) {
 export function aimText(text: string) {
   const t = (text || '').trim();
   const m = t.match(/^The (?:institution|college|university) will (?:have )?(.+)$/i);
-  return m ? m[1] : t;
+  const out = m ? m[1] : t;
+  // "By the end: the pillar's foundations…", not "By the end: The pillar's…" (4 Dec 2026).
+  return /^(The|A|An|Each|Every) /.test(out) ? out[0].toLowerCase() + out.slice(1) : out;
 }
 
 /** "If all are found in place: ..." for a time scale. The longest takes in every practice, which any college would turn into 100
@@ -313,7 +320,7 @@ export function ProjectionText({ projection }: { projection: DurationOption['pro
   if (projection.every_practice || projection.score === null) {
     return <>the <strong>{projection.tier}</strong> tier</>;
   }
-  return <>about {projection.score} out of 100, the <strong>{projection.tier}</strong> tier</>;
+  return <>about {projection.score} out of 100, in the <strong>{projection.tier}</strong> tier</>;
 }
 
 /** A task's suggested implementation (2 Dec 2026): the steps an administrator could follow, offered as a starting

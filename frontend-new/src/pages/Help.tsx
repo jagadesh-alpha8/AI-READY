@@ -84,7 +84,7 @@ export function Help() {
             reads those records, the requirements they show count.</p>
         </section>
 
-        <div className="feature-grid">
+        <div className="feature-grid help-links">
           {LINKS.map(([title, text, page]) => (
             <Link key={title} to={pathOf(page)} className="feature-card">
               <h3>{title}</h3><p>{text}</p>

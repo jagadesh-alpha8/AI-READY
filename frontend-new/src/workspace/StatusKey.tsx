@@ -12,3 +12,16 @@ export function StatusKey() {
     </dl>
   );
 }
+
+/** A requirement's result beside a line of text (4 Dec 2026): the key's own mark and word, in sentence case, never a
+ * boxed capital-letter chip (Harsha found the boxes ugly). `status` takes the plan's names (not_shown, unknown) too. */
+export function StatusWord({ status: s, label }: { status: string; label?: string }) {
+  const key = s === 'shown' ? 'shown' : s === 'partly' ? 'partly' : s === 'unknown' ? 'unknown' : 'not_shown';
+  const word = label ?? (key === 'shown' ? status('shown') : key === 'partly' ? status('partly') : key === 'unknown' ? 'No published result' : status('missing'));
+  return <span className={`status-word ${key}`}><span className={`mark ${key}`} aria-hidden="true" />{word}</span>;
+}
+
+/** The flag over a task: "Start here" on the recommended one, "Check first" where something may already exist. */
+export function TaskFlag({ kind }: { kind: 'start' | 'check' }) {
+  return <span className={`task-flag ${kind}`}>{kind === 'start' ? 'Start here' : 'Check first'}</span>;
+}

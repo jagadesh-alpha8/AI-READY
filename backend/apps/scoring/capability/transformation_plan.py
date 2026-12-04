@@ -68,9 +68,11 @@ PACES = (
     ('Progressive', '6–12 months', 12, (('F', 1, 4), ('A', 5, 12))),
     ('Gradual', '12–18 months', 18, (('F', 1, 4), ('A', 5, 10), ('O', 11, 18))),
 )
-SCOPE = {'Immediate': 'The foundations in every pillar',
-         'Progressive': 'The foundations, then putting them into practice',
-         'Gradual': 'The foundations, putting them into practice, then measuring results'}
+# What each time scale does, for a reader who has never seen the framework (4 Dec 2026, Siddharth: "the foundations
+# in every pillar" read as jargon). Sentences, without the full stop the screen adds.
+SCOPE = {'Immediate': 'Set things up in every pillar: written rules, named responsibilities and first versions of the work',
+         'Progressive': 'Set things up in every pillar, then put them to regular use',
+         'Gradual': 'Set things up in every pillar, put them to regular use, then check the results they bring'}
 MAX_PER_TASK = 3          # practices one task may complete
 KINDS = ('check_first', 'extend', 'start')
 # Request sizes (2 Dec 2026, run 4 on live: one pillar's reply ran past the 16,000-token allowance, which includes the

@@ -43,7 +43,7 @@ export function AuthLayout({ children }: { children: ReactNode }) {
             <span className="eyebrow">The nine pillars</span>
             <ul>{PILLARS.map((p) => <li key={p}>{p}</li>)}</ul>
           </div>
-          <p className="auth-foot">Built by InGage Technologies. Access is role-based and checked on the server.</p>
+          <p className="auth-foot">Built by InGage Technologies.</p>
         </section>
 
         <section className="auth-card-col">{children}</section>

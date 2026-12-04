@@ -77,9 +77,9 @@ test('held line beside the headline score', () => {
 });
 
 test('Stage 1 and final labels; the tier only on the final score (23 Nov)', () => {
-  assert.equal(stageLabel('provisional'), 'Stage 1 result: Document Review');
-  assert.equal(stageLabel(null), 'Stage 1 result: Document Review');
-  assert.equal(stageLabel('final'), 'Final AI-READY Score');
+  assert.equal(stageLabel('provisional'), 'Stage 1 result: document review');
+  assert.equal(stageLabel(null), 'Stage 1 result: document review');
+  assert.equal(stageLabel('final'), 'Final result');
   assert.equal(tierShown('provisional'), false);
   assert.equal(tierShown(undefined), false);
   assert.equal(tierShown('final'), true);

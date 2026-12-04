@@ -218,7 +218,7 @@ class DetailedReportTextTests(SimpleTestCase):
         self.assertEqual(topic_line(rows), 'Computing access is in place; usage records and fixing access problems '
                                            'are partly in place; recovery test is not found.')
         self.assertEqual(topic_line([{'label_short': 'A', 'status': 'missing'}]),
-                         'None of these practices is found in the documents reviewed.')
+                         'None of these requirements is found in the documents reviewed.')
 
 
 class TopicDefinitionTests(SimpleTestCase):

@@ -76,7 +76,7 @@ def wording_problems(text, *, allowed_numbers=''):
         if m.group().upper().startswith('AIQIF') or m.group().lower() not in source:
             out.append(f'"{m.group()}" is an internal word or code: name the requirement in plain words instead.')
     if ABSENCE.search(text):
-        out.append('Do not say the institution lacks something: say "the documents submitted do not evidence".')
+        out.append('Do not say the institution lacks something: say "the documents submitted do not show".')
     out += [p.split(': ', 1)[-1] for p in house_style.vocabulary_problems('text', text, allowed=source)
             if 'lacks' not in p and 'has no' not in p]   # house style: no "you", no "owner" (absence is checked above)
     allowed = re.sub(r'[\s,]', '', source)
@@ -171,7 +171,7 @@ cutting-edge, innovative, streamline, seamless, transformative, harness, unlock,
 Never put codes, ids or scores in written text, and never the words rubric, indicator, requirement, condition,
 credit or packet (ids go only in id fields).
 Never say the institution lacks something or that something does not exist: only what its documents show is known,
-so say "the documents submitted do not evidence".
+so say "the documents submitted do not show".
 Never add a number, amount of money, date or count that the plan or the passages do not state.'''
 BASE_PROMPT = house_style.prompt(house_style.REPORT, PLAN_TASK)
 

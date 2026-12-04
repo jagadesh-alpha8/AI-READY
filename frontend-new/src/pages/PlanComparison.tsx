@@ -71,7 +71,7 @@ function Body({ sprint }: { sprint: Sprint }) {
     <>
       <PageHeading page="plancompare" />
       {msg && <Notice tone={msg.tone} onClose={() => setMsg(null)}>{msg.text}</Notice>}
-      <Panel title="Check your plan" sub="Paste the actions of your AI plan. We say which would raise your score once done, which wouldn't yet, and what we would change, keeping your budget, timeline and reach.">
+      <Panel title="Paste your plan" sub="Paste the actions of your AI plan. We say which would raise your score once done, which would not yet, and what we would change, keeping your budget, timeline and reach.">
         {!enabled && <Notice tone="warn">Plan checks are switched off on this server at the moment.</Notice>}
         {usedUp && <Notice tone="warn"><b>Usage limit reached.</b> This assessment allows {limits!.limit} plan checks and all {limits!.limit} have been used. Your checks below can still be read and downloaded.</Notice>}
         <Usage limits={limits} />
@@ -81,7 +81,7 @@ function Body({ sprint }: { sprint: Sprint }) {
             placeholder={'1. The Academic Council approves an AI use policy for students by June.\n2. The IQAC runs two AI workshops for teachers, with a short test at the end.\n…'} />
         </label>
         <p className="muted" style={{ margin: '4px 0 10px', color: tooLong ? '#a83c37' : undefined }}>
-          {text.length.toLocaleString()} of {max.toLocaleString()} characters (about {Math.max(1, Math.round(text.length * PAGES_PER_CHAR))} of {Math.round(max * PAGES_PER_CHAR)} pages).
+          {text.length ? `${text.length.toLocaleString()} of ${max.toLocaleString()} characters (about ${Math.max(1, Math.round(text.length * PAGES_PER_CHAR))} of ${Math.round(max * PAGES_PER_CHAR)} pages).` : `Up to ${max.toLocaleString()} characters (about ${Math.round(max * PAGES_PER_CHAR)} pages).`}
           {tooLong ? ' Too long for one check: leave out annexes, budget tables and background, and keep the actions.' : ` Up to ${limits?.max_actions || 40} actions are checked.`}
         </p>
         <button className="primary-action" disabled={!canStart || !!busy} onClick={() => void start()}>
@@ -135,7 +135,7 @@ function Usage({ limits }: { limits?: PlanCheckLimits }) {
   if (!limits) return null;
   return (
     <p className="muted" style={{ marginTop: 0 }}>
-      <b>{limits.used} of {limits.limit}</b> plan checks used for this assessment. A check that stops because of a problem on our side isn't counted.
+      <b>{limits.used} of {limits.limit}</b> plan checks used for this assessment. A check that stops because of a problem on our side is not counted.
     </p>
   );
 }

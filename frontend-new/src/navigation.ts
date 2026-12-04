@@ -113,7 +113,7 @@ export const PAGE_META: Record<PageKey, [eyebrow: string, title: string, text: s
 if (DEMO_MODE) {
   Object.assign(PAGE_META, {
     cri: ['Results', 'Your result', 'What the documents show, pillar by pillar, and how each score was reached.'],
-    reports: ['Results', 'Reports', 'The leadership and evidence reports for the Stage 1 result and the Final AI-READY Score.'],
+    reports: ['Results', 'Reports', 'The leadership and detailed reports for the Stage 1 result and the final result.'],
     questionnaire: ['Assessment', 'Follow-up questions', 'Answer with a document wherever you can: answers backed by documents earn back held credit, and documents we missed can add to the score. Publish the final result when you finish.'],
     assessment: ['Assessment', 'Assessment', 'Run the assessment on the documents submitted, and see its result.'],
     pathway: ['Transformation', 'Your pathway', 'The tier bands, and the requirements that would move the score most.'],

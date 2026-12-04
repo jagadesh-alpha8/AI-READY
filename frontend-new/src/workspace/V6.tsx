@@ -8,6 +8,7 @@ import { Link } from 'react-router-dom';
 import { pathOf } from '../navigation';
 import type { ScreenCard, ScreenStep, ScreenView } from '../types/capability';
 import { label, status } from '../utils/glossary';
+import { asName } from '../utils/lines';
 
 export const round = (n: number | null | undefined) => Math.round(n ?? 0);
 const clamp = (n: number) => Math.max(0, Math.min(100, n));
@@ -126,7 +127,8 @@ export function PillarChartV6({ v, link = true }: { v: ScreenView; link?: boolea
           </Link>
         ))}
       </div>
-      <p className="v6-src">Each score is out of 100 and counts what the documents show. Select a pillar to see what was found.</p>
+      <p className="v6-src">Each score is out of 100 and counts what the documents show.{v.stage1 && v.held_whole > 0
+        ? ' At Stage 1, part of the credit for each requirement in place is held until the follow-up answers confirm it, so a pillar with every requirement in place scores below 100 until then.' : ''} Select a pillar to see what was found.</p>
     </section>
   );
 }
@@ -146,9 +148,11 @@ export function StepRows({ s, showTitle = true }: { s: ScreenStep; showTitle?: b
     <div className="v6-step">
       {showTitle && <p className="v6-step-title">{stop(cap(s.title))}</p>}
       <dl className="v6-step-rows">
-        {builds && <div className="row"><dt>Builds on</dt><dd>{stop(cap(builds))}</dd></div>}
-        {s.lead && <div className="row"><dt>Suggested lead</dt><dd>{stop(cap(s.lead))}</dd></div>}
-        {doneLines(s).map((line, i) => <div key={i} className="row"><dt>Done when</dt><dd>{stop(cap(line))}</dd></div>)}
+        {builds && <div className="row"><dt>Builds on</dt><dd>{asName(builds)}</dd></div>}
+        {s.lead && <div className="row"><dt>Suggested lead</dt><dd>{asName(s.lead)}</dd></div>}
+        {/* One "Done when" row, a line per requirement (4 Dec 2026), not the label repeated on every line. */}
+        {doneLines(s).length > 0 && <div className="row"><dt>Done when</dt><dd>{doneLines(s).length === 1 ? stop(cap(doneLines(s)[0]))
+          : <ul className="done-list">{doneLines(s).map((line, i) => <li key={i}><span>{stop(cap(line))}</span></li>)}</ul>}</dd></div>}
       </dl>
     </div>
   );
@@ -172,7 +176,7 @@ export function PathV6({ v, full = false }: { v: ScreenView; full?: boolean }) {
             <div className="s">{p.step && <>
               <div className="v6-kicker g">First step</div>
               <p><strong>{stop(cap(p.step.title))}</strong></p>
-              {full ? <StepRows s={p.step} showTitle={false} /> : p.step.lead && <small>Suggested lead: {cap(p.step.lead)}</small>}
+              {full ? <StepRows s={p.step} showTitle={false} /> : p.step.lead && <small>Suggested lead: {asName(p.step.lead)}</small>}
             </>}</div>
           </div>
         ))}

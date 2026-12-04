@@ -22,6 +22,15 @@ export const PRACTICE_WORDS: Record<PracticeStatus, string> = {
 export const practiceTone = (status: PracticeStatus): Tone =>
   status === 'shown' ? 'good' : status === 'partly' ? 'warn' : 'neutral';
 
+/** A plan phase in plain words (4 Dec 2026): "Foundations" and "Putting them into practice" read as our jargon to
+ * someone who has not seen the framework. The stored names stay as they are; only the words shown change. */
+const PHASE_WORDS: Record<string, string> = {
+  Foundations: 'Setting things up',
+  'Putting them into practice': 'Putting them to regular use',
+  'Measuring results': 'Checking the results',
+};
+export const phaseWords = (name: string) => PHASE_WORDS[name] ?? name;
+
 /** "Stage 1 result" or "final result", as the rest of the site names the two stages. */
 export const stageName = (stage: string | null | undefined) => (stage === 'final' ? 'final result' : 'Stage 1 result');
 
@@ -65,7 +74,7 @@ export function tasksByPhase(tasks: ReadinessTask[]): { key: string; title: stri
     const key = task.later ? 'later' : task.phase || 'other';
     let group = groups.find((g) => g.key === key);
     if (!group) {
-      group = { key, title: task.later ? 'Later: beyond your pace' : task.phase || 'Your own tasks', later: task.later, tasks: [] };
+      group = { key, title: task.later ? 'Later: beyond your time scale' : task.phase || 'Your own tasks', later: task.later, tasks: [] };
       groups.push(group);
     }
     group.tasks.push(task);

@@ -49,7 +49,7 @@ test('months', () => {
 test('tasks are grouped by phase in the pace, then the work beyond it last', () => {
   const groups = tasksByPhase([task('a', 'planned', 'Measuring results', true), task('b', 'planned', 'Foundations'),
     task('c', 'complete', 'Foundations'), task('d', 'planned', 'Putting them into practice'), task('e', 'planned', null)]);
-  assert.deepEqual(groups.map((g) => g.title), ['Foundations', 'Putting them into practice', 'Your own tasks', 'Later: beyond your pace']);
+  assert.deepEqual(groups.map((g) => g.title), ['Foundations', 'Putting them into practice', 'Your own tasks', 'Later: beyond your time scale']);
   assert.deepEqual(groups[0].tasks.map((t) => t.id), ['b', 'c']);
   assert.ok(groups[3].later);
 });

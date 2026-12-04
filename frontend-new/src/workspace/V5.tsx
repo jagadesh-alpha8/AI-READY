@@ -211,7 +211,7 @@ export function Practice({ p, stage1, followUp }: { p: ScreenPractice; stage1: b
           </p>
         )}
         {passage && p.quote && <p className="v5-q">“{p.quote}” <small>{p.source}</small></p>}
-        {p.status === 'missing' && p.records && <p><em>Records that would evidence it</em> {p.records}</p>}
+        {p.status === 'missing' && p.records && <p><em>Records that would show it</em> {p.records}</p>}
         {followUp && <p><Link className="text-btn v5-fu" to={followUp}>Answer this in the follow-up questions</Link></p>}
         {stage1 && p.follow_up && <p><em>To be confirmed</em> {p.follow_up}</p>}
         {p.status !== 'shown' && (p.next_step || p.done_when) && <p><em>Recommended</em> {p.next_step || `Complete when ${p.done_when.charAt(0).toLowerCase()}${p.done_when.slice(1)}`}</p>}

@@ -52,7 +52,7 @@ function RequestsBody({ sprint }: { sprint: Sprint }) {
         ))}
       </div>
       {all.loading ? <Loading /> : all.error ? <ErrorState error={all.error} onRetry={() => void all.refetch()} /> :
-        list.length === 0 ? <Empty title="No requests here">Requests are raised from Evidence review when a fact needs more proof.</Empty> : (
+        list.length === 0 ? <Empty title="No requests here">A request appears here when a fact under Facts to check needs a document to support it.</Empty> : (
           <Table columns={['Request', 'Owner', 'Due', 'Responses', 'Status', '']}>
             {list.map((r) => (
               <tr key={r.id}>
