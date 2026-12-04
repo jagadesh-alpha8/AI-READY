@@ -455,16 +455,22 @@ def choose_actions(result, records, areas, focus=None, total_weight=None, start_
 
 
 @lru_cache(maxsize=1)
-def _labels():
+def _label_pack():
     from pathlib import Path
     import json
-    return json.loads(Path(__file__).with_name('practice_labels_v1.json').read_text())['conditions']
+    return json.loads(Path(__file__).with_name('practice_labels_v1.json').read_text())
+
+
+def _labels():
+    return _label_pack()['conditions']
 
 
 def practice_label(condition_id, text=''):
     """(label, looked_for) for a practice: the short label and the sentence that stands on its own, else the rubric's
     sentence."""
-    row = _labels().get(condition_id) or {}
+    # A requirement whose sentence changed in a later standard takes the label for its own text (alternatives.py).
+    from .alternatives import choose_label
+    row = choose_label(_label_pack(), condition_id, text) or {}
     return row.get('label') or _sentence(text), row.get('looked_for') or _sentence(text)
 
 
@@ -550,7 +556,8 @@ def step_view(action):
     # The office as named; lead_suggested says it is a generic role (3 Dec 2026: screens print "Suggested lead", the
     # reports "Where no office is designated, ... should lead it"). Never a bracket glued to the name.
     lead = owner.get('name') or ''
-    standards = [practice_label(r['id'])[1] for r in sorted(action.get('requirements') or [], key=lambda r: r['id'])]
+    standards = [practice_label(r['id'], r.get('text') or '')[1]
+                 for r in sorted(action.get('requirements') or [], key=lambda r: r['id'])]
     written = bool(action.get('generated'))
     title = action.get('action') if written else (instruction(standards) or action.get('title', ''))
     if written and action.get('kind') == 'start':
@@ -590,7 +597,7 @@ def card_view(area, step, word):
         strengths = area.get('evidenced') or ([{'text': f"\u201c{area['quote']['text']}\u201d",
                                                  'source': area['quote']['source']}] if area.get('quote') else [])
     gaps = [g['text'] for g in exp.get('gaps') or []] if written else \
-        [practice_label(m['id'])[0] for m in (area.get('missing') or [])[:3]]
+        [practice_label(m['id'], m.get('text') or '')[0] for m in (area.get('missing') or [])[:3]]
     title = glossary.label('strengths')
     if area['score'] < CLOSEST_BELOW:
         title = glossary.label('strengths_weak')

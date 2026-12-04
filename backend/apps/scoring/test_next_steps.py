@@ -19,14 +19,14 @@ class DoneWhenTests(SimpleTestCase):
     def test_one_checked_line_per_requirement_of_the_current_rubric(self):
         """Since 3 Dec 2026 the "done when" line is the practice's standard sentence: one wording per practice, as the
         screens print it under "Standard"."""
-        from .capability.presentation import _labels
+        from .capability.presentation import _labels, practice_label
         rubric = release()
         conditions = [c for i in rubric['indicators'] for c in i['conditions']]
         self.assertEqual(len(conditions), 216)
         self.assertEqual(set(_labels()), {c['id'] for c in conditions})
         for c in conditions:
             line = ns.done_when(c)
-            standard = _labels()[c['id']]['looked_for']
+            standard = practice_label(c['id'], c['text'])[1]   # 0.4's own sentence where it changed (4 Dec 2026)
             self.assertEqual(line, standard if re.match(r'[A-Z]{2}', standard) else standard[0].lower() + standard[1:])
             self.assertTrue(line.endswith('.') and line[0].islower() or line.startswith('AI'), c['id'])
             self.assertIsNone(re.search(r'AIQIF|\bC\d\.\d|\b[FAO]\d\b', line), c['id'])

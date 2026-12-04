@@ -4183,5 +4183,710 @@
    ],
    "not_enough": []
   }
+ },
+ "alternatives": {
+  "AIQIF-CAP-0.4": {
+   "AIQIF-C9.1.F1": [
+    {
+     "assertion": "An institutional review process uses defined indicators, including indicators for AI work.",
+     "parts": [
+      {
+       "id": "p1",
+       "full": "An institutional review process exists (academic audit, IQAC review, quality audit)",
+       "related": "reviews mentioned in general",
+       "gate": "subject"
+      },
+      {
+       "id": "p2",
+       "full": "It uses defined indicators (criteria, questionnaire items, metrics)",
+       "related": "indicators implied",
+       "gate": null
+      },
+      {
+       "id": "p3",
+       "full": "It covers AI work: an AI programme, tool, project or use of artificial intelligence or machine learning",
+       "related": "wording that may describe AI but does not say so (an \"intelligent\", \"smart\" or \"predictive\" system that is not said to use artificial intelligence or machine learning); a digital system that is not AI is not found",
+       "gate": null
+      }
+     ],
+     "not_enough": []
+    }
+   ],
+   "AIQIF-C9.1.F2": [
+    {
+     "assertion": "Responsibility for producing that review, including its AI indicators, is assigned.",
+     "parts": [
+      {
+       "id": "p1",
+       "full": "An indicator-based institutional review is identified",
+       "related": "reviews in general",
+       "gate": "subject"
+      },
+      {
+       "id": "p2",
+       "full": "Responsibility for producing it is assigned (IQAC, named office or committee)",
+       "related": "a body participates without stated responsibility",
+       "gate": null
+      },
+      {
+       "id": "p3",
+       "full": "It covers AI work: an AI programme, tool, project or use of artificial intelligence or machine learning",
+       "related": "wording that may describe AI but does not say so (an \"intelligent\", \"smart\" or \"predictive\" system that is not said to use artificial intelligence or machine learning); a digital system that is not AI is not found",
+       "gate": null
+      }
+     ],
+     "not_enough": []
+    }
+   ],
+   "AIQIF-C9.1.A1": [
+    {
+     "assertion": "A repeated review of the institution's AI work uses traceable evidence and calculations that can be repeated.",
+     "parts": [
+      {
+       "id": "p1",
+       "full": "An institutional assessment is repeated (more than one cycle)",
+       "related": "a single assessment",
+       "gate": "subject"
+      },
+      {
+       "id": "p2",
+       "full": "It uses traceable evidence with reproducible calculations",
+       "related": "evidence without traceability",
+       "gate": null
+      },
+      {
+       "id": "p3",
+       "full": "It is about AI work: artificial intelligence or machine learning in a programme, tool, project or service",
+       "related": "wording that may describe AI but does not say so (an \"intelligent\", \"smart\" or \"predictive\" system that is not said to use artificial intelligence or machine learning); a digital system that is not AI is not found",
+       "gate": "ai",
+       "ai_gate": true
+      }
+     ],
+     "not_enough": [
+      "This assessment software itself"
+     ]
+    }
+   ],
+   "AIQIF-C9.1.A2": [
+    {
+     "assertion": "A record of changes to the AI review separates changes in the institution's evidence from changes in the method.",
+     "parts": [
+      {
+       "id": "p1",
+       "full": "A change record for the assessment exists",
+       "related": "changes in general",
+       "gate": "subject"
+      },
+      {
+       "id": "p2",
+       "full": "It distinguishes evidence changes from methodology changes",
+       "related": "no distinction",
+       "gate": null
+      },
+      {
+       "id": "p3",
+       "full": "It is about AI work: artificial intelligence or machine learning in a programme, tool, project or service",
+       "related": "wording that may describe AI but does not say so (an \"intelligent\", \"smart\" or \"predictive\" system that is not said to use artificial intelligence or machine learning); a digital system that is not AI is not found",
+       "gate": "ai",
+       "ai_gate": true
+      }
+     ],
+     "not_enough": []
+    }
+   ],
+   "AIQIF-C9.1.O1": [
+    {
+     "assertion": "A completed review uses the AI review's results to evaluate an improvement priority for AI.",
+     "parts": [
+      {
+       "id": "p1",
+       "full": "A completed review uses the assessment's results",
+       "related": "results reported",
+       "gate": "subject"
+      },
+      {
+       "id": "p2",
+       "full": "It evaluates an improvement priority",
+       "related": "no priority",
+       "gate": null
+      },
+      {
+       "id": "p3",
+       "full": "It is about AI work: artificial intelligence or machine learning in a programme, tool, project or service",
+       "related": "wording that may describe AI but does not say so (an \"intelligent\", \"smart\" or \"predictive\" system that is not said to use artificial intelligence or machine learning); a digital system that is not AI is not found",
+       "gate": "ai",
+       "ai_gate": true
+      }
+     ],
+     "not_enough": []
+    }
+   ],
+   "AIQIF-C9.1.O2": [
+    {
+     "assertion": "A follow-up evaluates the effect of a change to how AI work is measured.",
+     "parts": [
+      {
+       "id": "p1",
+       "full": "A measurement-method revision is recorded",
+       "related": "the activity is planned, approved or announced but no delivery record is quoted",
+       "gate": "subject"
+      },
+      {
+       "id": "p2",
+       "full": "A follow-up evaluates its effect",
+       "related": "described without evaluation",
+       "gate": null
+      },
+      {
+       "id": "p3",
+       "full": "It is about AI work: artificial intelligence or machine learning in a programme, tool, project or service",
+       "related": "wording that may describe AI but does not say so (an \"intelligent\", \"smart\" or \"predictive\" system that is not said to use artificial intelligence or machine learning); a digital system that is not AI is not found",
+       "gate": "ai",
+       "ai_gate": true
+      }
+     ],
+     "not_enough": []
+    }
+   ],
+   "AIQIF-C9.2.F1": [
+    {
+     "assertion": "An evidence index lists the records behind the institution's reviews, including its AI activities.",
+     "parts": [
+      {
+       "id": "p1",
+       "full": "An evidence index identifies source records used for assessment (document list, evidence register)",
+       "related": "documents uploaded without an index",
+       "gate": "subject"
+      },
+      {
+       "id": "p2",
+       "full": "It is used for an assessment",
+       "related": "an index for other purposes",
+       "gate": null
+      },
+      {
+       "id": "p3",
+       "full": "It covers AI work: an AI programme, tool, project or use of artificial intelligence or machine learning",
+       "related": "wording that may describe AI but does not say so (an \"intelligent\", \"smart\" or \"predictive\" system that is not said to use artificial intelligence or machine learning); a digital system that is not AI is not found",
+       "gate": null
+      }
+     ],
+     "not_enough": [
+      "\"View Document\" links or \"File Description | Document\" tables listing supporting files",
+      "A list of quality certifications"
+     ]
+    }
+   ],
+   "AIQIF-C9.2.F2": [
+    {
+     "assertion": "A named person or office keeps those records, including the AI records.",
+     "parts": [
+      {
+       "id": "p1",
+       "full": "Assessment source records are identified",
+       "related": "records in general",
+       "gate": "subject"
+      },
+      {
+       "id": "p2",
+       "full": "A custodian is assigned to preserve them",
+       "related": "records are said to be maintained without a custodian",
+       "gate": null
+      },
+      {
+       "id": "p3",
+       "full": "It covers AI work: an AI programme, tool, project or use of artificial intelligence or machine learning",
+       "related": "wording that may describe AI but does not say so (an \"intelligent\", \"smart\" or \"predictive\" system that is not said to use artificial intelligence or machine learning); a digital system that is not AI is not found",
+       "gate": null
+      }
+     ],
+     "not_enough": []
+    }
+   ],
+   "AIQIF-C9.2.A1": [
+    {
+     "assertion": "A sampled finding about AI work can be traced to the standard it meets and the passage behind it.",
+     "parts": [
+      {
+       "id": "p1",
+       "full": "A sampled assessment finding is identified",
+       "related": "findings in general",
+       "gate": "subject"
+      },
+      {
+       "id": "p2",
+       "full": "It is traced to its requirement and source passage",
+       "related": "traceability claimed without a trace",
+       "gate": null
+      },
+      {
+       "id": "p3",
+       "full": "It is about AI work: artificial intelligence or machine learning in a programme, tool, project or service",
+       "related": "wording that may describe AI but does not say so (an \"intelligent\", \"smart\" or \"predictive\" system that is not said to use artificial intelligence or machine learning); a digital system that is not AI is not found",
+       "gate": "ai",
+       "ai_gate": true
+      }
+     ],
+     "not_enough": []
+    }
+   ],
+   "AIQIF-C9.2.A2": [
+    {
+     "assertion": "A correction to a record of AI work keeps the earlier record and the reason for the change.",
+     "parts": [
+      {
+       "id": "p1",
+       "full": "A record shows an evidence value before and after a correction",
+       "related": "a corrected value only",
+       "gate": "subject"
+      },
+      {
+       "id": "p2",
+       "full": "It states a remark or reason for the change",
+       "related": "the change without reason",
+       "gate": null
+      },
+      {
+       "id": "p3",
+       "full": "It is about AI work: artificial intelligence or machine learning in a programme, tool, project or service",
+       "related": "wording that may describe AI but does not say so (an \"intelligent\", \"smart\" or \"predictive\" system that is not said to use artificial intelligence or machine learning); a digital system that is not AI is not found",
+       "gate": "ai",
+       "ai_gate": true
+      }
+     ],
+     "not_enough": []
+    }
+   ],
+   "AIQIF-C9.2.O1": [
+    {
+     "assertion": "A completed audit checks AI records for traceability against a written checking procedure.",
+     "parts": [
+      {
+       "id": "p1",
+       "full": "A completed audit evaluates traceability",
+       "related": "audits in general",
+       "gate": "subject"
+      },
+      {
+       "id": "p2",
+       "full": "It follows an explicit checking procedure",
+       "related": "procedure unstated",
+       "gate": null
+      },
+      {
+       "id": "p3",
+       "full": "It is about AI work: artificial intelligence or machine learning in a programme, tool, project or service",
+       "related": "wording that may describe AI but does not say so (an \"intelligent\", \"smart\" or \"predictive\" system that is not said to use artificial intelligence or machine learning); a digital system that is not AI is not found",
+       "gate": "ai",
+       "ai_gate": true
+      }
+     ],
+     "not_enough": []
+    }
+   ],
+   "AIQIF-C9.2.O2": [
+    {
+     "assertion": "A follow-up measures the effect of an improvement to how AI evidence is kept.",
+     "parts": [
+      {
+       "id": "p1",
+       "full": "An evidence-process improvement is recorded",
+       "related": "the activity is planned, approved or announced but no delivery record is quoted",
+       "gate": "subject"
+      },
+      {
+       "id": "p2",
+       "full": "A follow-up measures its effect",
+       "related": "described without measurement",
+       "gate": null
+      },
+      {
+       "id": "p3",
+       "full": "It is about AI work: artificial intelligence or machine learning in a programme, tool, project or service",
+       "related": "wording that may describe AI but does not say so (an \"intelligent\", \"smart\" or \"predictive\" system that is not said to use artificial intelligence or machine learning); a digital system that is not AI is not found",
+       "gate": "ai",
+       "ai_gate": true
+      }
+     ],
+     "not_enough": []
+    }
+   ],
+   "AIQIF-C9.3.F1": [
+    {
+     "assertion": "A process monitors relevant accreditation, curriculum or technology changes, including changes in AI.",
+     "parts": [
+      {
+       "id": "p1",
+       "full": "A process exists that monitors changes (stakeholder feedback, regulatory updates, industry or technology trends)",
+       "related": "changes happen without a monitoring process",
+       "gate": "subject"
+      },
+      {
+       "id": "p2",
+       "full": "The monitored changes are relevant accreditation, curriculum or technology changes",
+       "related": "general monitoring",
+       "gate": null
+      },
+      {
+       "id": "p3",
+       "full": "It covers AI work: an AI programme, tool, project or use of artificial intelligence or machine learning",
+       "related": "wording that may describe AI but does not say so (an \"intelligent\", \"smart\" or \"predictive\" system that is not said to use artificial intelligence or machine learning); a digital system that is not AI is not found",
+       "gate": null
+      }
+     ],
+     "not_enough": []
+    }
+   ],
+   "AIQIF-C9.3.F2": [
+    {
+     "assertion": "A review schedule sets when those changes, including AI changes, are considered.",
+     "parts": [
+      {
+       "id": "p1",
+       "full": "A body or process that considers such changes is identified",
+       "related": "changes in general",
+       "gate": "subject"
+      },
+      {
+       "id": "p2",
+       "full": "A review schedule defines when changes are considered (meeting frequency, review cycle)",
+       "related": "\"as needed\" without a schedule",
+       "gate": null
+      },
+      {
+       "id": "p3",
+       "full": "It covers AI work: an AI programme, tool, project or use of artificial intelligence or machine learning",
+       "related": "wording that may describe AI but does not say so (an \"intelligent\", \"smart\" or \"predictive\" system that is not said to use artificial intelligence or machine learning); a digital system that is not AI is not found",
+       "gate": null
+      }
+     ],
+     "not_enough": []
+    }
+   ],
+   "AIQIF-C9.3.A1": [
+    {
+     "assertion": "A change review identifies AI work or an AI requirement affected by an outside change.",
+     "parts": [
+      {
+       "id": "p1",
+       "full": "A change review is recorded",
+       "related": "changes made",
+       "gate": "subject"
+      },
+      {
+       "id": "p2",
+       "full": "It identifies a requirement affected by an external change",
+       "related": "general revision",
+       "gate": null
+      },
+      {
+       "id": "p3",
+       "full": "It is about AI work: artificial intelligence or machine learning in a programme, tool, project or service",
+       "related": "wording that may describe AI but does not say so (an \"intelligent\", \"smart\" or \"predictive\" system that is not said to use artificial intelligence or machine learning); a digital system that is not AI is not found",
+       "gate": "ai",
+       "ai_gate": true
+      }
+     ],
+     "not_enough": []
+    }
+   ],
+   "AIQIF-C9.3.A2": [
+    {
+     "assertion": "A repeated review of AI readiness keeps the earlier result, with an explanation of what changed.",
+     "parts": [
+      {
+       "id": "p1",
+       "full": "A versioned reassessment of readiness or compliance is recorded after an external change in requirements, benchmarks or technology",
+       "related": "a repeated assessment not linked to an external change",
+       "gate": "subject"
+      },
+      {
+       "id": "p2",
+       "full": "It preserves the prior result with an explanation of the change",
+       "related": "only the new result",
+       "gate": null
+      },
+      {
+       "id": "p3",
+       "full": "It is about AI work: artificial intelligence or machine learning in a programme, tool, project or service",
+       "related": "wording that may describe AI but does not say so (an \"intelligent\", \"smart\" or \"predictive\" system that is not said to use artificial intelligence or machine learning); a digital system that is not AI is not found",
+       "gate": "ai",
+       "ai_gate": true
+      }
+     ],
+     "not_enough": [
+      "A verification or correction of reported values, such as a DVV deviation list; that is an evidence correction (C9.2.A2), not a reassessment after an external change"
+     ]
+    }
+   ],
+   "AIQIF-C9.3.O1": [
+    {
+     "assertion": "A completed review evaluates how quickly a relevant AI change was noticed.",
+     "parts": [
+      {
+       "id": "p1",
+       "full": "A completed review of a detected relevant change exists",
+       "related": "changes listed",
+       "gate": "subject"
+      },
+      {
+       "id": "p2",
+       "full": "It evaluates the timeliness of detection or response",
+       "related": "no timeliness evaluation",
+       "gate": null
+      },
+      {
+       "id": "p3",
+       "full": "It is about AI work: artificial intelligence or machine learning in a programme, tool, project or service",
+       "related": "wording that may describe AI but does not say so (an \"intelligent\", \"smart\" or \"predictive\" system that is not said to use artificial intelligence or machine learning); a digital system that is not AI is not found",
+       "gate": "ai",
+       "ai_gate": true
+      }
+     ],
+     "not_enough": []
+    }
+   ],
+   "AIQIF-C9.3.O2": [
+    {
+     "assertion": "A follow-up evaluates the effect of a change to how AI changes are monitored.",
+     "parts": [
+      {
+       "id": "p1",
+       "full": "A monitoring-process revision is recorded",
+       "related": "the activity is planned, approved or announced but no delivery record is quoted",
+       "gate": "subject"
+      },
+      {
+       "id": "p2",
+       "full": "A follow-up evaluates its effect",
+       "related": "described without evaluation",
+       "gate": null
+      },
+      {
+       "id": "p3",
+       "full": "It is about AI work: artificial intelligence or machine learning in a programme, tool, project or service",
+       "related": "wording that may describe AI but does not say so (an \"intelligent\", \"smart\" or \"predictive\" system that is not said to use artificial intelligence or machine learning); a digital system that is not AI is not found",
+       "gate": "ai",
+       "ai_gate": true
+      }
+     ],
+     "not_enough": []
+    }
+   ],
+   "AIQIF-C9.4.F1": [
+    {
+     "assertion": "A feedback process covers an institutional digital or learning initiative that uses AI.",
+     "parts": [
+      {
+       "id": "p1",
+       "full": "A feedback process exists (survey, poll, structured feedback)",
+       "related": "feedback mentioned in general",
+       "gate": "subject"
+      },
+      {
+       "id": "p2",
+       "full": "It covers an institutional digital or learning initiative (e.g. teaching-learning, an online service)",
+       "related": "feedback on facilities or events in general",
+       "gate": null
+      },
+      {
+       "id": "p3",
+       "full": "It covers AI work: an AI programme, tool, project or use of artificial intelligence or machine learning",
+       "related": "wording that may describe AI but does not say so (an \"intelligent\", \"smart\" or \"predictive\" system that is not said to use artificial intelligence or machine learning); a digital system that is not AI is not found",
+       "gate": null
+      }
+     ],
+     "not_enough": []
+    }
+   ],
+   "AIQIF-C9.4.F2": [
+    {
+     "assertion": "A follow-up register names who is responsible for the resulting actions, including those on AI initiatives.",
+     "parts": [
+      {
+       "id": "p1",
+       "full": "Actions resulting from feedback are recorded (a follow-up register or action-taken report)",
+       "related": "actions mentioned in general",
+       "gate": "subject"
+      },
+      {
+       "id": "p2",
+       "full": "Ownership of each action is assigned",
+       "related": "actions without owners",
+       "gate": null
+      },
+      {
+       "id": "p3",
+       "full": "It covers AI work: an AI programme, tool, project or use of artificial intelligence or machine learning",
+       "related": "wording that may describe AI but does not say so (an \"intelligent\", \"smart\" or \"predictive\" system that is not said to use artificial intelligence or machine learning); a digital system that is not AI is not found",
+       "gate": null
+      }
+     ],
+     "not_enough": [
+      "Corrective actions passed on to departments without named owners"
+     ]
+    }
+   ],
+   "AIQIF-C9.4.A1": [
+    {
+     "assertion": "A user acceptance or outcome review evaluates an identified AI initiative in use.",
+     "parts": [
+      {
+       "id": "p1",
+       "full": "A user acceptance or outcome review is recorded (survey results, evaluation)",
+       "related": "a review planned",
+       "gate": "subject"
+      },
+      {
+       "id": "p2",
+       "full": "It evaluates an identified deployed initiative",
+       "related": "initiatives in general",
+       "gate": null
+      },
+      {
+       "id": "p3",
+       "full": "It is about AI work: artificial intelligence or machine learning in a programme, tool, project or service",
+       "related": "wording that may describe AI but does not say so (an \"intelligent\", \"smart\" or \"predictive\" system that is not said to use artificial intelligence or machine learning); a digital system that is not AI is not found",
+       "gate": "ai",
+       "ai_gate": true
+      }
+     ],
+     "not_enough": []
+    }
+   ],
+   "AIQIF-C9.4.A2": [
+    {
+     "assertion": "A corrective action on an AI initiative has a recorded completion check.",
+     "parts": [
+      {
+       "id": "p1",
+       "full": "A corrective action is recorded",
+       "related": "actions in general",
+       "gate": "subject"
+      },
+      {
+       "id": "p2",
+       "full": "A completion check of that action is recorded",
+       "related": "the action without a check",
+       "gate": null
+      },
+      {
+       "id": "p3",
+       "full": "It is about AI work: artificial intelligence or machine learning in a programme, tool, project or service",
+       "related": "wording that may describe AI but does not say so (an \"intelligent\", \"smart\" or \"predictive\" system that is not said to use artificial intelligence or machine learning); a digital system that is not AI is not found",
+       "gate": "ai",
+       "ai_gate": true
+      }
+     ],
+     "not_enough": []
+    }
+   ],
+   "AIQIF-C9.4.O1": [
+    {
+     "assertion": "A completed review evaluates the result of a feedback-driven change to an AI initiative.",
+     "parts": [
+      {
+       "id": "p1",
+       "full": "A feedback-driven change is recorded",
+       "related": "changes in general",
+       "gate": "subject"
+      },
+      {
+       "id": "p2",
+       "full": "A completed review evaluates its subsequent result",
+       "related": "described without evaluation",
+       "gate": null
+      },
+      {
+       "id": "p3",
+       "full": "It is about AI work: artificial intelligence or machine learning in a programme, tool, project or service",
+       "related": "wording that may describe AI but does not say so (an \"intelligent\", \"smart\" or \"predictive\" system that is not said to use artificial intelligence or machine learning); a digital system that is not AI is not found",
+       "gate": "ai",
+       "ai_gate": true
+      }
+     ],
+     "not_enough": []
+    }
+   ],
+   "AIQIF-C9.4.O2": [
+    {
+     "assertion": "A later AI initiative demonstrably applies a lesson from that review.",
+     "parts": [
+      {
+       "id": "p1",
+       "full": "A review identified a lesson",
+       "related": "reviews in general",
+       "gate": "subject"
+      },
+      {
+       "id": "p2",
+       "full": "A later initiative demonstrably applies that lesson",
+       "related": "later initiatives without the link",
+       "gate": null
+      },
+      {
+       "id": "p3",
+       "full": "It is about AI work: artificial intelligence or machine learning in a programme, tool, project or service",
+       "related": "wording that may describe AI but does not say so (an \"intelligent\", \"smart\" or \"predictive\" system that is not said to use artificial intelligence or machine learning); a digital system that is not AI is not found",
+       "gate": "ai",
+       "ai_gate": true
+      }
+     ],
+     "not_enough": []
+    }
+   ],
+   "AIQIF-C8.1.F1": [
+    {
+     "assertion": "An institutional digital service, ideally one that uses AI, has a defined purpose.",
+     "parts": [
+      {
+       "id": "p1",
+       "full": "An institutional digital service is identified (ERP, e-governance module, online admission, exam system, grievance portal)",
+       "related": "digital tools in general",
+       "gate": "subject"
+      },
+      {
+       "id": "p2",
+       "full": "Its purpose is defined (what it does or which operation it serves)",
+       "related": "named without purpose",
+       "gate": null
+      },
+      {
+       "id": "p3",
+       "full": "It covers AI work: an AI programme, tool, project or use of artificial intelligence or machine learning",
+       "related": "wording that may describe AI but does not say so (an \"intelligent\", \"smart\" or \"predictive\" system that is not said to use artificial intelligence or machine learning); a digital system that is not AI is not found",
+       "gate": null
+      }
+     ],
+     "not_enough": []
+    }
+   ],
+   "AIQIF-C8.1.F2": [
+    {
+     "assertion": "A named person or office is responsible for that service.",
+     "parts": [
+      {
+       "id": "p1",
+       "full": "An institutional digital service is identified",
+       "related": "digital tools in general",
+       "gate": "subject"
+      },
+      {
+       "id": "p2",
+       "full": "A responsible owner (office, role, body) is assigned to it",
+       "related": "the service is said to be maintained without a responsible party",
+       "gate": null
+      },
+      {
+       "id": "p3",
+       "full": "It covers AI work: an AI programme, tool, project or use of artificial intelligence or machine learning",
+       "related": "wording that may describe AI but does not say so (an \"intelligent\", \"smart\" or \"predictive\" system that is not said to use artificial intelligence or machine learning); a digital system that is not AI is not found",
+       "gate": null
+      }
+     ],
+     "not_enough": []
+    }
+   ]
+  }
  }
 }

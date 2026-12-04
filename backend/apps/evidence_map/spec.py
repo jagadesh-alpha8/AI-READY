@@ -132,12 +132,18 @@ def _long(code):
 # ------------------------------------------------------------------ the rubric block
 
 
+#: The standard the map's tags are written against (see rubric_sources).
+MAP_RUBRIC = 'AIQIF-CAP-0.3'
+
+
 def rubric_sources():
     """(rubric, profiles, parts) from the repository's frozen files, each checked against the rubric."""
     from apps.scoring.capability.engine import release
     from apps.scoring.capability.part_judgment import specification
     from apps.scoring.capability.query_profiles import _load
-    rubric = release()
+    # The map stays on the 0.3 wording (4 Dec 2026): it only routes pages to indicators, which 0.4's wording does not
+    # change, and keeping it keeps every stored map's version, so no college's documents need tagging again.
+    rubric = release(MAP_RUBRIC)
     return rubric, _load()[0], specification(rubric)
 
 

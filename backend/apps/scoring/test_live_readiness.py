@@ -16,7 +16,7 @@ class LiveReadinessTests(TestCase):
         self.item = self.rubric['indicators'][0]
 
     def test_new_default_is_active_independent_release(self):
-        self.assertEqual(self.rubric['version'], 'AIQIF-CAP-0.3')
+        self.assertEqual(self.rubric['version'], 'AIQIF-CAP-0.4')   # 0.4 since 4 Dec 2026
         self.assertEqual(self.rubric['aggregation'], 'independent_conditions')
         self.assertTrue(all(i['scoring_mode'] == 'independent_conditions' for i in self.rubric['indicators']))
 
