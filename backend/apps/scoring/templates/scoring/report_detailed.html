@@ -9,12 +9,13 @@
 <div class="kicker">Detailed report  ·  {{ stage }}</div><h1 class="title s">{{ v.title }}</h1>
 <div class="dstrip"><div class="big" style="flex:0 0 38mm">{{ v.confirmed_whole }}<small>out of 100</small></div>
 <div style="flex:0 0 62mm"><div class="t" style="display:flex;gap:2.4mm;align-items:center">{{ v.level.name }}<span class="steps5">{% for on in v.tier_marks %}<i class="{% if on %}on{% endif %}"></i>{% endfor %}</span></div>
-{% if v.stage1 and v.held_whole %}<div class="small" style="margin-top:.8mm">Up to {{ v.held_whole }} further point{{ v.held_whole|pluralize }} can be added if documents support the follow-up answers.</div>{% elif not v.stage1 %}<div class="small" style="margin-top:.8mm">Final result, after the follow-up questions.</div>{% endif %}</div>
+</div>
 <div class="small" style="flex:1;border-left:.5pt solid #C5CCC6;padding-left:6mm">This report gives every requirement assessed: what was found, the document and page behind it, and what to do next. The leadership report summarises it.</div></div>
+<div class="rnotes">{% include "scoring/report_rating_notes.html" with small=True %}</div>
 <div class="sec"><div class="ex-h"><span class="no">Exhibit 1</span><span class="t">Rating by indicator: nine pillars, four indicators in each</span></div>
 <div class="map">{% for a in v.pillars %}<div class="mrow"><div class="pl"><div class="no">{{ a.number }}</div><div><div class="nm">{{ a.name }}</div><div class="sc">{{ a.score|whole }} out of 100  ·  {{ a.level.name }}</div></div></div>
-{% for t in a.subareas %}<div class="dm"><div class="top"><div class="nm"><b>{{ t.number }}</b> {{ t.name }}</div><div class="v{% if not t.score|whole %} z{% endif %}">{{ t.score|whole }}</div></div><div class="bar"><i style="width:{{ t.score|pct }}%"></i></div></div>{% endfor %}</div>{% endfor %}</div>
-<div class="src">Each indicator has six requirements and is scored out of 100.{% if v.dims_note %} {{ v.dims_note }}{% endif %}</div></div>
+{% for t in a.subareas %}<div class="dm"><div class="top"><div class="nm"><b>{{ t.number }}</b> {{ t.name }}</div><div class="v{% if not t.score|whole %} z{% endif %}">{{ t.score|whole }}</div></div><div class="bar"><i style="width:{{ t.score|pct }}%"></i></div>{% if t.half %}<div class="half">counts half</div>{% endif %}</div>{% endfor %}</div>{% endfor %}</div>
+<div class="src">Each indicator has six requirements and is scored out of 100. {{ v.score_short }}{% if v.stage1 %} {{ v.score_short_stage1 }}{% endif %} The indicators marked “counts half” come in pairs that cover overlapping ground; each counts half, so nothing is counted twice. How the score works is on <a class="pref" href="#score"></a>.{% if v.dims_note %} {{ v.dims_note }}{% endif %}</div></div>
 <div class="basis"><div class="kicker">{% term "how_to_read" %}</div><p>This assessment is based on {{ v.documents|thousands }} document{{ v.documents|pluralize }} submitted by {{ v.institution }}, reviewed against {{ v.requirements }} requirements in nine pillars of AI readiness. Scores reflect documented evidence only: a requirement in operation but not documented is not credited. Approach and limitations are on <a class="pref" href="#approach"></a>.</p></div>
 </section>
 
@@ -28,7 +29,7 @@
 
 {% for a in v.pillars %}<section class="pb">{% if forloop.first %}<div class="kicker" style="margin:0 0 3.5mm">Pillar by pillar</div>{% endif %}
 {% include "scoring/report_v6_pillar.html" with first=True detailed=True %}
-<div class="legend"><span><i class="mk e"></i>{% status "shown" %}</span><span><i class="mk p"></i>{% status "partly" %}</span><span><i class="mk n"></i>{% status "missing_long" %}</span>{% if v.stage1 and v.held_whole %}<span>At Stage 1, part of the credit for each requirement in place is held until the follow-up answers confirm it.</span>{% endif %}</div>
+<div class="legend"><span><i class="mk e"></i>{% status "shown" %}</span><span><i class="mk p"></i>{% status "partly" %}</span><span><i class="mk n"></i>{% status "missing_long" %}</span>{% if v.stage1 and v.held_whole %}<span>At Stage 1, a quarter of the credit for each requirement in place is held until a follow-up answer, with a document, shows how widely and how regularly it is done.</span>{% endif %}</div>
 {% for t in a.subareas %}<div class="dim"><div class="dh keep"><div class="nm"><span>{{ t.number }}</span>{{ t.name }}{% if t.definition %}<span class="df" style="font-family:'DM Sans';color:#5B665F">{{ t.definition }}</span>{% endif %}</div>
 <div class="sc">{{ t.score|whole }} <span class="small">out of 100</span></div></div><p class="dv">{{ t.verdict|default:t.line }}</p>
 {% if t.evidenced %}<table class="t pr"><tr><th>{% status "shown" %} ({{ t.shown_count }}){% if t.partly_count %} and {% status "partly" as pl %}{{ pl|lower }} ({{ t.partly_count }}){% endif %}</th><th>Finding</th><th>Source</th></tr>

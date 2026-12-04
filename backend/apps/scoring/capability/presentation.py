@@ -16,6 +16,34 @@ from . import glossary
 from .report_projection import AREA_DEFINITIONS, AREA_TITLES, PILLARS, TOPIC_DEFINITIONS
 
 STAGE_ORDER = {'F': 0, 'A': 1, 'O': 2}
+
+#: "How the score works" (claude/ai-ready-how-the-score-works-4-dec.md, section 1), word for word: the one box the site
+#: (Help, Overview, Results) and both reports print, so they cannot drift (Global-1, Global-2, Detailed-2). Each
+#: report's "Approach and limitations" prints it in full.
+SCORE_BOX = [
+    'Each pillar has four indicators, and each indicator has six requirements: two for Foundations (it is set up), two '
+    'for In practice (it is being used) and two for Results (its results are reviewed).',
+    'A requirement in place earns full credit. A requirement partly in place earns part of the credit, depending on how '
+    'much of it the documents show. A requirement not found earns nothing.',
+    'An indicator\u2019s score is the credit its six requirements earn, out of 100. Each requirement is worth about 17 '
+    'points of its indicator.',
+    'A pillar\u2019s score combines its four indicators, and the overall score combines all 36. Most indicators count in '
+    'full. Eight come in four pairs that cover overlapping ground, and each of those counts half, so nothing is counted '
+    'twice. Pillars 3, 5, 6 and 8 hold such indicators, so they count for a little less in the overall score than the '
+    'other five.',
+    'At Stage 1, a quarter of the credit for each requirement in place is held until a follow-up answer, with a '
+    'document, shows how widely and how regularly it is done. A requirement that is nearly in place has a smaller part '
+    'held.',
+    'Scores are rounded to whole numbers, and the rating tier follows the rounded score.',
+]
+#: The box's two-sentence form, where space is short (report page 2's note, the detailed report's page 1).
+SCORE_SHORT = ('A pillar\u2019s score is the credit its requirements earn, out of 100: full credit for each requirement in '
+               'place, part credit for each partly in place.')
+SCORE_SHORT_STAGE1 = ('At Stage 1 a quarter of the credit for each requirement in place is held until the follow-up '
+                      'answers confirm it.')
+#: The four pairs of half-weight indicators, named as the note names them (credit_groups.SHARED_GROUPS).
+HALF_PAIR_NAMES = {'literacy_provision': 'AI learning provided to students', 'student_ai_projects': 'student AI projects',
+                   'learning_compute': 'computing for learning', 'career_pathways': 'career pathways'}
 STAGE_WORDS = {'F': 'Foundation', 'A': 'In use', 'O': 'Results'}
 
 
@@ -45,6 +73,39 @@ def _priorities_lead(n):
     "... first on the way to the next rating tier"; 4 Dec 2026, Overview-5: they do not by themselves "stand between"
     the institution and the tier)."""
     return f"{NUMBER_WORDS[n]} priorit{'y comes' if n == 1 else 'ies come'}"
+
+
+def indicator_weights():
+    """{indicator code: 1 or 0.5}: an indicator in one of the four shared credit groups counts half (credit_groups)."""
+    from .credit_groups import SHARED_GROUPS
+    return {code: 0.5 for code in SHARED_GROUPS}
+
+
+def pillar_shares(areas):
+    """Each pillar's share of the overall score, grouped as the approach note prints it (how-the-score-works note,
+    section 1): [{'pillars': '1, 2, 4, 7, 9', 'share': '12.5%', 'each': True}, ...], largest share first. Worked out
+    from the indicator weights, so it follows credit_groups rather than a copy of the table."""
+    half = indicator_weights()
+    weight = {a['number']: sum(half.get(t['code'], 1.0) for t in a['subareas']) for a in areas}
+    total = sum(weight.values()) or 1.0
+    groups = {}
+    for number in sorted(weight):
+        groups.setdefault(round(100 * weight[number] / total, 1), []).append(number)
+    return [{'pillars': ', '.join(str(n) for n in numbers), 'share': f'{share:g}%', 'each': len(numbers) > 1}
+            for share, numbers in sorted(groups.items(), reverse=True)]
+
+
+def half_pairs(areas):
+    """"3.2 and 5.1 (AI learning provided to students); ...": the four pairs of half-weight indicators by number."""
+    from .credit_groups import SHARED_GROUPS
+    number = {t['code']: t['number'] for a in areas for t in a['subareas']}
+    pairs = {}
+    for code, group in SHARED_GROUPS.items():
+        if code in number:
+            pairs.setdefault(group, []).append(number[code])
+    order = ['literacy_provision', 'student_ai_projects', 'learning_compute', 'career_pathways']
+    return '; '.join(f"{' and '.join(sorted(pairs[g], key=lambda n: [int(x) for x in n.split('.')]))} "
+                     f"({HALF_PAIR_NAMES[g]})" for g in order if len(pairs.get(g) or []) == 2)
 
 
 def tier_spread_title(areas):
@@ -899,6 +960,8 @@ def build(payload, sentences=None):
         area['tier_marks'] = [i <= area['tier_index'] for i in range(5)]
         for n, topic in enumerate(area['subareas'], 1):
             topic['number'] = f"{area['number']}.{n}"
+            # Detailed-2 (4 Dec 2026): the eight half-weight indicators say so beside their score in Exhibit 1.
+            topic['half'] = indicator_weights().get(topic['code'], 1.0) < 1
             topic['evidenced'] = [r for r in topic['requirements'] if r['status'] in ('shown', 'partly')]
             topic['not_evidenced'] = [r for r in topic['requirements'] if r['status'] not in ('shown', 'partly')]
             topic['partly_count'] = sum(1 for r in topic['requirements'] if r['status'] == 'partly')
@@ -973,6 +1036,10 @@ def build(payload, sentences=None):
             # The priorities title's opening, by how many priorities the summary gave (up to three).
             'priorities_lead': _priorities_lead(len((executive or {}).get('priorities') or [])),
             'dims_note': dimensions_note(in_order),
+            # How the score works (4 Dec 2026): the box, each pillar's share of the overall score and the half-weight
+            # pairs, for the reports' approach note; the two-sentence form for the notes on page 1 and 2.
+            'score_box': SCORE_BOX, 'score_short': SCORE_SHORT, 'score_short_stage1': SCORE_SHORT_STAGE1,
+            'pillar_shares': pillar_shares(in_order), 'half_pairs': half_pairs(in_order),
             # "the University" in the reports' fixed text (mock v6); "the institution" stays lower case.
             'word_title': word.capitalize() if word in ('university', 'college') else word,
             'title': (executive or {}).get('governing') or (
