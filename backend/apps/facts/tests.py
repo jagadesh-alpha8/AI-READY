@@ -19,6 +19,7 @@ from .models import EvidenceRequest, EvidenceRequestDocument, EvidenceRequestEve
 PASSWORD = 'Str0ng!DevPassw0rd'
 
 
+@override_settings(COLLEGE_REVIEW_SCREENS=True)  # Q6: these screens are staff-only for now; tested as they were
 class FactTestBase(APITestCase):
     def setUp(self):
         self.institution = Institution.objects.create(name='MKCE', city='Karur', state='TN')

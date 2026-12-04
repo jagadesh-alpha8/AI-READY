@@ -16,13 +16,62 @@ from . import glossary
 from .report_projection import AREA_DEFINITIONS, AREA_TITLES, PILLARS, TOPIC_DEFINITIONS
 
 STAGE_ORDER = {'F': 0, 'A': 1, 'O': 2}
+
+#: "How the score works" (claude/ai-ready-how-the-score-works-4-dec.md, section 1), word for word: the one box the site
+#: (Help, Overview, Results) and both reports print, so they cannot drift (Global-1, Global-2, Detailed-2). Each
+#: report's "Approach and limitations" prints it in full.
+SCORE_BOX = [
+    'Each pillar has four indicators, and each indicator has six requirements: two for Foundations (it is set up), two '
+    'for In practice (it is being used) and two for Results (its results are reviewed).',
+    'A requirement in place earns full credit. A requirement partly in place earns part of the credit, depending on how '
+    'much of it the documents show. A requirement not found earns nothing.',
+    'An indicator\u2019s score is the credit its six requirements earn, out of 100. Each requirement is worth about 17 '
+    'points of its indicator.',
+    'A pillar\u2019s score combines its four indicators, and the overall score combines all 36. Most indicators count in '
+    'full. Eight come in four pairs that cover overlapping ground, and each of those counts half, so nothing is counted '
+    'twice. Pillars 3, 5, 6 and 8 hold such indicators, so they count for a little less in the overall score than the '
+    'other five.',
+    'At Stage 1, a quarter of the credit for each requirement in place is held until a follow-up answer, with a '
+    'document, shows how widely and how regularly it is done. A requirement that is nearly in place has a smaller part '
+    'held.',
+    'Scores are rounded to whole numbers, and the rating tier follows the rounded score.',
+]
+#: The box's two-sentence form, where space is short (report page 2's note, the detailed report's page 1).
+SCORE_SHORT = ('A pillar\u2019s score is the credit its requirements earn, out of 100: full credit for each requirement in '
+               'place, part credit for each partly in place.')
+SCORE_SHORT_STAGE1 = ('At Stage 1 a quarter of the credit for each requirement in place is held until the follow-up '
+                      'answers confirm it.')
+#: The four pairs of half-weight indicators, named as the note names them (credit_groups.SHARED_GROUPS).
+HALF_PAIR_NAMES = {'literacy_provision': 'AI learning provided to students', 'student_ai_projects': 'student AI projects',
+                   'learning_compute': 'computing for learning', 'career_pathways': 'career pathways'}
 STAGE_WORDS = {'F': 'Foundation', 'A': 'In use', 'O': 'Results'}
 
 
 def short_source(text):
-    """A source as the v6 reports print it: "page" as "p.", "pages" as "pp.", and an acronym dropped where the words
-    after it spell it out ("AQAR Annual Quality Assurance Report" -> "Annual Quality Assurance Report")."""
-    text = re.sub(r',\s+pages\s+', ', pp. ', re.sub(r',\s+page\s+', ', p. ', str(text or '')))
+    """A source as the reports print it, in the site's one style (Global-10; frontend-new utils/practices.plainSource):
+    "Self-Study Report, pages 140 and 141", never "p." or "pp.", each document named once with its pages together; and
+    an acronym dropped where the words after it spell it out ("AQAR Annual Quality Assurance Report" -> "Annual Quality
+    Assurance Report"). Text it cannot read as a list of sources comes back with only "p."/"pp." spelled out."""
+    text = re.sub(r',\s*pp\.\s*', ', pages ', re.sub(r',\s*p\.\s*', ', page ', str(text or '').strip()))
+    pieces = re.split(r';\s*|(?<=\d),\s+(?=[A-Z][^,]*,\s*pages?\s)', text) if text else []
+    by_doc = {}
+    for piece in pieces:
+        found = re.match(r'^(.*?),\s*pages?\s+(.+)$', piece)
+        if not found:
+            return _drop_acronym(text)
+        pages = by_doc.setdefault(_drop_acronym(found.group(1).strip()), [])
+        for page in (x.strip() for x in re.split(r'\s*(?:,|\band\b|&)\s*', found.group(2))):
+            if page and page not in pages:
+                pages.append(page)
+    out = []
+    for doc, pages in by_doc.items():
+        pages = sorted(pages, key=lambda x: int(x) if x.isdigit() else 10 ** 9)
+        out.append(f'{doc}, page {pages[0]}' if len(pages) == 1
+                   else f"{doc}, pages {', '.join(pages[:-1])} and {pages[-1]}")
+    return '; '.join(out)
+
+
+def _drop_acronym(text):
     words = text.split(' ')
     if len(words) > 2 and words[0].isupper() and len(words[0]) >= 2 and words[0].isalpha():
         initials = ''.join(w[0] for w in re.split(r'[\s-]+', ' '.join(words[1:])) if w)
@@ -41,8 +90,43 @@ NUMBER_WORDS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Ei
 
 
 def _priorities_lead(n):
-    """"Three priorities stand", "One priority stands": the opening of the priorities title (glossary priorities_title)."""
-    return f"{NUMBER_WORDS[n]} priorit{'y stands' if n == 1 else 'ies stand'}"
+    """"Three priorities come", "One priority comes": the opening of the priorities title (glossary priorities_title:
+    "... first on the way to the next rating tier"; 4 Dec 2026, Overview-5: they do not by themselves "stand between"
+    the institution and the tier)."""
+    return f"{NUMBER_WORDS[n]} priorit{'y comes' if n == 1 else 'ies come'}"
+
+
+def indicator_weights():
+    """{indicator code: 1 or 0.5}: an indicator in one of the four shared credit groups counts half (credit_groups)."""
+    from .credit_groups import SHARED_GROUPS
+    return {code: 0.5 for code in SHARED_GROUPS}
+
+
+def pillar_shares(areas):
+    """Each pillar's share of the overall score, grouped as the approach note prints it (how-the-score-works note,
+    section 1): [{'pillars': '1, 2, 4, 7, 9', 'share': '12.5%', 'each': True}, ...], largest share first. Worked out
+    from the indicator weights, so it follows credit_groups rather than a copy of the table."""
+    half = indicator_weights()
+    weight = {a['number']: sum(half.get(t['code'], 1.0) for t in a['subareas']) for a in areas}
+    total = sum(weight.values()) or 1.0
+    groups = {}
+    for number in sorted(weight):
+        groups.setdefault(round(100 * weight[number] / total, 1), []).append(number)
+    return [{'pillars': ', '.join(str(n) for n in numbers), 'share': f'{share:g}%', 'each': len(numbers) > 1}
+            for share, numbers in sorted(groups.items(), reverse=True)]
+
+
+def half_pairs(areas):
+    """"3.2 and 5.1 (AI learning provided to students); ...": the four pairs of half-weight indicators by number."""
+    from .credit_groups import SHARED_GROUPS
+    number = {t['code']: t['number'] for a in areas for t in a['subareas']}
+    pairs = {}
+    for code, group in SHARED_GROUPS.items():
+        if code in number:
+            pairs.setdefault(group, []).append(number[code])
+    order = ['literacy_provision', 'student_ai_projects', 'learning_compute', 'career_pathways']
+    return '; '.join(f"{' and '.join(sorted(pairs[g], key=lambda n: [int(x) for x in n.split('.')]))} "
+                     f"({HALF_PAIR_NAMES[g]})" for g in order if len(pairs.get(g) or []) == 2)
 
 
 def tier_spread_title(areas):
@@ -453,16 +537,22 @@ def choose_actions(result, records, areas, focus=None, total_weight=None, start_
 
 
 @lru_cache(maxsize=1)
-def _labels():
+def _label_pack():
     from pathlib import Path
     import json
-    return json.loads(Path(__file__).with_name('practice_labels_v1.json').read_text())['conditions']
+    return json.loads(Path(__file__).with_name('practice_labels_v1.json').read_text())
+
+
+def _labels():
+    return _label_pack()['conditions']
 
 
 def practice_label(condition_id, text=''):
     """(label, looked_for) for a practice: the short label and the sentence that stands on its own, else the rubric's
     sentence."""
-    row = _labels().get(condition_id) or {}
+    # A requirement whose sentence changed in a later standard takes the label for its own text (alternatives.py).
+    from .alternatives import choose_label
+    row = choose_label(_label_pack(), condition_id, text) or {}
     return row.get('label') or _sentence(text), row.get('looked_for') or _sentence(text)
 
 
@@ -537,13 +627,19 @@ def with_the(office):
     return 'the ' + office
 
 
+def first_time_scale(practice_ids):
+    from .transformation_plan import first_time_scale as first
+    return first(practice_ids)
+
+
 def step_view(action):
     """A step as the reports print it: the title, its kind, what it builds on, who leads it and when it is done."""
     owner = action.get('owner') or {}
     # The office as named; lead_suggested says it is a generic role (3 Dec 2026: screens print "Suggested lead", the
     # reports "Where no office is designated, ... should lead it"). Never a bracket glued to the name.
     lead = owner.get('name') or ''
-    standards = [practice_label(r['id'])[1] for r in sorted(action.get('requirements') or [], key=lambda r: r['id'])]
+    standards = [practice_label(r['id'], r.get('text') or '')[1]
+                 for r in sorted(action.get('requirements') or [], key=lambda r: r['id'])]
     written = bool(action.get('generated'))
     title = action.get('action') if written else (instruction(standards) or action.get('title', ''))
     if written and action.get('kind') == 'start':
@@ -562,7 +658,10 @@ def step_view(action):
             # (done-when-3, 2 Dec 2026), so none is swapped for another sentence here.
             'done_when_text': _and(lines),
             'start': action.get('kind') == 'start', 'written': written, 'first_step': action.get('first_step') or '',
-            'have': action.get('have') or [], 'related': action.get('related') or []}
+            'have': action.get('have') or [], 'related': action.get('related') or [],
+            # Plan-6 (4 Dec 2026): the shortest time scale whose plan takes this step in, so a step beyond the chosen
+            # one can say when it comes.
+            'time_scale': first_time_scale([r['id'] for r in action.get('requirements') or [] if r.get('id')])}
 
 
 def card_view(area, step, word):
@@ -580,7 +679,7 @@ def card_view(area, step, word):
         strengths = area.get('evidenced') or ([{'text': f"\u201c{area['quote']['text']}\u201d",
                                                  'source': area['quote']['source']}] if area.get('quote') else [])
     gaps = [g['text'] for g in exp.get('gaps') or []] if written else \
-        [practice_label(m['id'])[0] for m in (area.get('missing') or [])[:3]]
+        [practice_label(m['id'], m.get('text') or '')[0] for m in (area.get('missing') or [])[:3]]
     title = glossary.label('strengths')
     if area['score'] < CLOSEST_BELOW:
         title = glossary.label('strengths_weak')
@@ -606,6 +705,40 @@ def level(score):
     return {'name': band['current'], 'stars': band['stars'], 'meaning': band['meaning'],
             'next': band['next'], 'next_stars': band['stars'] + 1 if band['next'] else None,
             'points_to_next': to_next}
+
+
+#: How close (in points, on the unrounded score) a Stage 1 result must be to a tier boundary for the rating to carry
+#: the boundary sentence (walkthrough decision Q1, 4 Dec 2026). The tier follows the printed score, while the held
+#: points and any lowering can still move a Stage 1 score, so a result this close may settle on either side.
+BOUNDARY_MARGIN = 2.0
+
+
+def near_boundary(score, final):
+    """{'lower': tier name, 'upper': tier name, 'boundary': n} when a Stage 1 score is within BOUNDARY_MARGIN of a
+    tier boundary, else None. The site and the reports print it beside the rating as "On the line between {lower} and
+    {upper}. The final result, after the follow-up questions, settles it." (how-the-score-works note, section 4)."""
+    if final:
+        return None
+    rows = levels_table()
+    value = float(score or 0)
+    for below, above in zip(rows, rows[1:]):
+        if abs(value - above['from']) < BOUNDARY_MARGIN:
+            return {'lower': below['name'], 'upper': above['name'], 'boundary': above['from']}
+    return None
+
+
+def follow_up_effect(held_whole):
+    """The one sentence on what follow-up answers can do to a Stage 1 score (Global-3, walkthrough audit 4 Dec): the
+    held points rounded as every score is printed ("about 5", never 4.78), and what else answers can do. Served to
+    the site, the questionnaire notice and the reports so they cannot drift (how-the-score-works note, section 1)."""
+    tail = ('The score goes down only where a document you send shows less than was credited. '
+            '"Not yet in place" never lowers it.')
+    if held_whole > 0:
+        held = 'About 1 point is' if held_whole == 1 else f'About {held_whole} points are'
+        them = 'it' if held_whole == 1 else 'them'
+        return (f'{held} held at Stage 1 for your follow-up answers to confirm. Answers with a document can earn {them} '
+                f'back, and a document for something we did not find can add more. {tail}')
+    return f'Answers with a document can add to the score. {tail}'
 
 
 def levels_table():
@@ -848,12 +981,15 @@ def build(payload, sentences=None):
         area['tier_marks'] = [i <= area['tier_index'] for i in range(5)]
         for n, topic in enumerate(area['subareas'], 1):
             topic['number'] = f"{area['number']}.{n}"
+            # Detailed-2 (4 Dec 2026): the eight half-weight indicators say so beside their score in Exhibit 1.
+            topic['half'] = indicator_weights().get(topic['code'], 1.0) < 1
             topic['evidenced'] = [r for r in topic['requirements'] if r['status'] in ('shown', 'partly')]
             topic['not_evidenced'] = [r for r in topic['requirements'] if r['status'] not in ('shown', 'partly')]
             topic['partly_count'] = sum(1 for r in topic['requirements'] if r['status'] == 'partly')
             topic['shown_count'] = len(topic['evidenced']) - topic['partly_count']
             for r in topic['requirements']:
-                r['evidence_short'] = [short_source(e) for e in r['evidence_in']]
+                # One document named once with its pages together (Global-10): the sources as one merged line.
+                r['evidence_short'] = [short_source('; '.join(r['evidence_in']))] if r['evidence_in'] else []
     in_order = sorted(areas, key=lambda a: a['number'])
     page_of = {a['code']: a['card_page'] for a in ordered}
     score_of = {a['code']: a['score'] for a in areas}
@@ -895,6 +1031,8 @@ def build(payload, sentences=None):
             'final': final, 'stage_label': 'Final result' if final else 'Stage 1 result: from your documents',
             'score': score, 'score_whole': whole(score), 'level': overall, 'levels': levels_table(),
             'held_points': held_points, 'held_whole': whole(held_points),
+            'follow_up_effect': None if final else follow_up_effect(whole(held_points)),
+            'near_boundary': near_boundary(score, final),
             'held_share_text': ('a quarter' if abs(float(reserve.get('share') or 0) - 0.25) < 1e-9
                                 else f"{float(reserve.get('share') or 0) * 100:g}%"),
             'shown_score': min(100.0, score + held_points),
@@ -920,6 +1058,10 @@ def build(payload, sentences=None):
             # The priorities title's opening, by how many priorities the summary gave (up to three).
             'priorities_lead': _priorities_lead(len((executive or {}).get('priorities') or [])),
             'dims_note': dimensions_note(in_order),
+            # How the score works (4 Dec 2026): the box, each pillar's share of the overall score and the half-weight
+            # pairs, for the reports' approach note; the two-sentence form for the notes on page 1 and 2.
+            'score_box': SCORE_BOX, 'score_short': SCORE_SHORT, 'score_short_stage1': SCORE_SHORT_STAGE1,
+            'pillar_shares': pillar_shares(in_order), 'half_pairs': half_pairs(in_order),
             # "the University" in the reports' fixed text (mock v6); "the institution" stays lower case.
             'word_title': word.capitalize() if word in ('university', 'college') else word,
             'title': (executive or {}).get('governing') or (
@@ -943,7 +1085,8 @@ def for_screens(view):
     (build brief: one set of pieces, so the reports and the website can't drift apart), trimmed to what they show."""
     def step(s):
         return None if not s else {k: s.get(k) for k in ('title', 'kind', 'builds_on', 'lead', 'lead_suggested', 'lead_the',
-                                                        'done_when', 'done_when_text', 'start', 'written', 'first_step')}
+                                                        'done_when', 'done_when_text', 'start', 'written', 'first_step',
+                                                        'time_scale')}
     cards = []
     # The v6 layout (1 Dec 2026): the pillars in rubric order, numbered 1 to 9, as in the reports.
     for a in view.get('pillars') or view['cards']:
@@ -969,6 +1112,7 @@ def for_screens(view):
         'stage1': view['stage1'], 'level': view['level'], 'levels': view['levels'], 'level_index': view['level_index'],
         'score': view['score'], 'confirmed_whole': view['confirmed_whole'], 'shown_whole': view['shown_whole'],
         'held_whole': view['held_whole'], 'held_points': view['held_points'],
+        'follow_up_effect': view.get('follow_up_effect'), 'near_boundary': view.get('near_boundary'),
         'to_next_if_confirmed': view['to_next_if_confirmed'], 'summary_lines': view['summary_lines'],
         'basics': view['basics'], 'documents': view['documents'], 'pages': view.get('pages', 0),
         'requirements': view['requirements'],

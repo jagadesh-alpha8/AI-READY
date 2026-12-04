@@ -9,23 +9,32 @@ import {
 } from '../services/documents';
 import type { ExtractionJob, Sprint, SprintDocument } from '../types/api';
 import { errorMessage } from '../utils/errors';
+import { useJourney } from '../workspace/journey';
 
-/** The evidence-pack checklist slugs the backend classifies against (apps.documents.constants.DRIVE_IMPORT_CHECKLIST). */
+/** The evidence-pack checklist slugs the backend classifies against (apps.documents.constants.DRIVE_IMPORT_CHECKLIST),
+ * with the server's own labels, so the menu and the table name a type the same way (Documents-13, 4 Dec 2026). */
 const DOCUMENT_TYPES = [
-  { type: 'naac_ssr', label: 'NAAC SSR / Self-Study Report' },
+  { type: 'naac_ssr', label: 'NAAC SSR / Latest Self-Study Report' },
   { type: 'aqar_report', label: 'AQAR / Annual Quality Assurance Report' },
   { type: 'aicte_approval', label: 'AICTE Approval / University Affiliation' },
   { type: 'faculty_master', label: 'Faculty Master List & Qualifications' },
   { type: 'student_strength', label: 'Student Enrolment & Strength Report' },
-  { type: 'placement_report', label: 'Placement & Internship Report' },
+  { type: 'placement_report', label: 'Placement & Industry Internship Report' },
   { type: 'syllabi_curriculum', label: 'Syllabi & BOS Curriculum Minutes' },
   { type: 'lab_inventory', label: 'Lab Infrastructure & Software Inventory' },
-  { type: 'research_publications', label: 'Research Publications & Patents' },
+  { type: 'research_publications', label: 'Research Publications & Patents Log' },
   { type: 'ai_policy_doc', label: 'Institutional AI Strategy & Policy' },
   { type: 'unclassified', label: 'Other, or not sure' },
 ];
 
 const ACTIVE_JOB = new Set(['pending', 'running', 'retrying']);
+const PAGE_SIZE = 25;
+
+/** A document's type in the menu's words ("Other, or not sure" for one not yet classified). */
+const typeName = (d: SprintDocument) => {
+  const label = d.ai_document_type_label || d.document_type_label;
+  return !label || label === 'Unclassified' ? 'Other, or not sure' : label;
+};
 
 export function Uploads() {
   return <RequireSprint>{(sprint) => <UploadsBody sprint={sprint} />}</RequireSprint>;
@@ -33,6 +42,9 @@ export function Uploads() {
 
 function UploadsBody({ sprint }: { sprint: Sprint }) {
   const { can, staff } = useAccess();
+  const journey = useJourney(sprint);
+  const [query, setQuery] = useState('');
+  const [page, setPage] = useState(0);
   const docs = useResource<SprintDocument[]>(() => listSprintDocuments(sprint.id), sprint.id);
   const jobs = useResource<ExtractionJob[]>(() => listExtractionJobs(sprint.id), sprint.id);
   const [docType, setDocType] = useState('unclassified');
@@ -94,7 +106,15 @@ function UploadsBody({ sprint }: { sprint: Sprint }) {
       {msg && <Notice tone={msg.tone} onClose={() => setMsg(null)}>{msg.text}</Notice>}
       <div className="content-grid">
         <Panel>
-          {can('documents.contribute') ? (
+          {!staff && journey.shown.id ? (
+            // After the Stage 1 result a document sent here is not read into it (Documents-14): one door, named.
+            <div className="docs-after">
+              <strong>Your documents have been read for the {journey.final ? 'final' : 'Stage 1'} result.</strong>
+              <p className="muted">{journey.final
+                ? 'Documents for the next assessment can be sent when it starts.'
+                : <>To send something we missed, use <PageLink to="missed">Assessment › Send a document we missed</PageLink>. It is read against the pillars you choose and counts towards your final result.</>}</p>
+            </div>
+          ) : can('documents.contribute') ? (
             <div className={`upload-zone ${drag ? 'drag' : ''}`} onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)} onDrop={onDrop}>
               <div>
                 <div className="upload-icon" aria-hidden="true">⇧</div>
@@ -114,7 +134,7 @@ function UploadsBody({ sprint }: { sprint: Sprint }) {
           ) : <p className="muted">Your role can view documents but not upload.</p>}
         </Panel>
         <Panel title="How your documents are handled">
-          <div className="check-list">
+          <div className="check-list plain-ticks">
             <CheckItem done>Your original file is kept as you sent it</CheckItem>
             <CheckItem done>Everything read from it keeps its document and page</CheckItem>
             <CheckItem done>The same file is not read twice in one assessment</CheckItem>
@@ -135,36 +155,63 @@ function UploadsBody({ sprint }: { sprint: Sprint }) {
       )}
       <h2 className="section-title">Documents</h2>
       {docs.loading && !docs.data ? <Loading /> : docs.error ? <ErrorState error={docs.error} onRetry={() => void docs.refetch()} /> :
-        !docs.data?.length ? <Empty title="No documents uploaded">Send your documents above to begin.</Empty> : (
-          <Table columns={['File', 'Type', 'Pages', 'Reading', 'Status', '']}>
-            {docs.data.map((d) => {
-              const job = (jobs.data || []).find((j) => j.document_id === d.id);
-              return (
-                <tr key={d.id}>
-                  <td><strong>{d.original_filename}</strong><small className="cell-sub">{d.file_size_display}</small></td>
-                  <td>{d.ai_document_type_label || d.document_type_label}</td>
-                  <td>{d.page_count ?? '—'}</td>
-                  {/* A finished job keeps its last step's name ("Preparing Review Workspace"): say it is read (3 Dec 2026). */}
-                  <td>{job ? (job.status === 'failed' ? job.error_message || 'Failed' : job.status === 'completed' ? 'Read' : job.current_step_label || job.status) : d.processing_status === 'processed' ? 'Read' : d.processing_status || '—'}</td>
-                  <td><Pill status={d.status} /></td>
-                  <td>
-                    <div className="row-actions">
-                      <button className="secondary-button" onClick={() => void downloadDocument(d.id, d.original_filename).catch((e) => setMsg({ tone: 'error', text: errorMessage(e) }))}>Download</button>
-                      {can('documents.contribute') && <>
-                        <button className="secondary-button" onClick={() => setEditing({ doc: d, kind: 'edit' })}>Edit</button>
-                        <button className="secondary-button" title={`AI category: ${d.ai_document_type_label || 'none'} · ${d.classification_status || ''}`} onClick={() => setEditing({ doc: d, kind: 'category' })}>Category</button>
-                        {job && job.status === 'failed' && <button className="secondary-button" disabled={!!busy} onClick={() => void run(() => processExtractionJob(job.id), `${d.original_filename}: processing again.`, `retry:${job.id}`)}>Retry</button>}
-                        {job && ACTIVE_JOB.has(job.status) && <button className="secondary-button" disabled={!!busy} onClick={() => void run(() => cancelExtractionJob(job.id), `${d.original_filename}: stopped.`, `cancel:${job.id}`)}>Stop</button>}
-                        {staff && job && !ACTIVE_JOB.has(job.status) && job.status !== 'completed' && <button className="secondary-button" disabled={!!busy} title="Remove this job record; the document stays" onClick={() => void run(() => deleteExtractionJob(job.id), 'Job record removed.', `deljob:${job.id}`)}>Clear job</button>}
-                        <button className="secondary-button" onClick={() => setEditing({ doc: d, kind: 'delete' })}>Delete</button>
-                      </>}
-                    </div>
-                  </td>
-                </tr>
-              );
-            })}
-          </Table>
-        )}
+        !docs.data?.length ? <Empty title="No documents uploaded">Send your documents above to begin.</Empty> : (() => {
+          // Search and pages (Documents-12): 326 rows on one page with four buttons on each was an admin screen.
+          const q = query.trim().toLowerCase();
+          const found = docs.data.filter((d) => !q || d.original_filename.toLowerCase().includes(q) || typeName(d).toLowerCase().includes(q));
+          const pages = Math.max(1, Math.ceil(found.length / PAGE_SIZE));
+          const at = Math.min(page, pages - 1);
+          return (
+            <>
+              <div className="toolbar docs-toolbar">
+                <label className="search-box"><span className="sr-only">Search the documents by name or type</span>
+                  <input type="search" value={query} placeholder="Search by file name or type" onChange={(e) => { setQuery(e.target.value); setPage(0); }} /></label>
+                <span className="muted">{q ? `${found.length} of ${docs.data.length} documents` : `${docs.data.length} documents`}</span>
+              </div>
+              <Table columns={['File', 'Type', 'Pages', 'Status', '']}>
+                {found.slice(at * PAGE_SIZE, at * PAGE_SIZE + PAGE_SIZE).map((d) => {
+                  const job = (jobs.data || []).find((j) => j.document_id === d.id);
+                  // One status column (Documents-12): "Read" once a document has been read, else what is happening.
+                  const state = job ? (job.status === 'failed' ? job.error_message || 'Could not be read' : job.status === 'completed' ? 'Read' : job.current_step_label || 'Being read')
+                    : d.processing_status === 'processed' || d.status === 'processed' ? 'Read' : d.status === 'failed' ? 'Could not be read' : 'Waiting to be read';
+                  return (
+                    <tr key={d.id}>
+                      <td><strong>{d.original_filename}</strong><small className="cell-sub">{d.file_size_display}</small></td>
+                      <td>{typeName(d)}</td>
+                      <td>{d.page_count ?? '—'}</td>
+                      <td><Pill tone={state === 'Read' ? 'good' : state.startsWith('Could not') ? 'bad' : 'warn'} label={state} /></td>
+                      <td>
+                        <div className="row-actions nowrap">
+                          <button className="secondary-button" onClick={() => void downloadDocument(d.id, d.original_filename).catch((e) => setMsg({ tone: 'error', text: errorMessage(e) }))}>Download</button>
+                          {can('documents.contribute') && job && job.status === 'failed' && <button className="secondary-button" disabled={!!busy} onClick={() => void run(() => processExtractionJob(job.id), `${d.original_filename}: processing again.`, `retry:${job.id}`)}>Retry</button>}
+                          {can('documents.contribute') && job && ACTIVE_JOB.has(job.status) && <button className="secondary-button" disabled={!!busy} onClick={() => void run(() => cancelExtractionJob(job.id), `${d.original_filename}: stopped.`, `cancel:${job.id}`)}>Stop</button>}
+                          {can('documents.contribute') && (
+                            <details className="row-menu">
+                              <summary className="secondary-button" aria-label={`More for ${d.original_filename}`}>More</summary>
+                              <div className="row-menu-list">
+                                <button type="button" onClick={() => setEditing({ doc: d, kind: 'edit' })}>Rename or change type</button>
+                                {staff && <button type="button" title={`AI category: ${d.ai_document_type_label || 'none'} · ${d.classification_status || ''}`} onClick={() => setEditing({ doc: d, kind: 'category' })}>Confirm the category</button>}
+                                {staff && job && !ACTIVE_JOB.has(job.status) && job.status !== 'completed' && <button type="button" disabled={!!busy} title="Remove this job record; the document stays" onClick={() => void run(() => deleteExtractionJob(job.id), 'Job record removed.', `deljob:${job.id}`)}>Clear job</button>}
+                                <button type="button" className="danger" onClick={() => setEditing({ doc: d, kind: 'delete' })}>Delete</button>
+                              </div>
+                            </details>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </Table>
+              {pages > 1 && (
+                <div className="pager" role="navigation" aria-label="Pages of documents">
+                  <button className="secondary-button" disabled={at === 0} onClick={() => setPage(at - 1)}>Previous</button>
+                  <span className="muted">Page {at + 1} of {pages}</span>
+                  <button className="secondary-button" disabled={at >= pages - 1} onClick={() => setPage(at + 1)}>Next</button>
+                </div>
+              )}
+            </>
+          );
+        })()}
       {editing?.kind === 'edit' && (
         <ActionDialog title={`Edit ${editing.doc.original_filename}`} confirmLabel="Save"
           fields={[

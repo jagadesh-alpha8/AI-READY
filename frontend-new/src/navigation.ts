@@ -100,6 +100,7 @@ export const PAGE_META: Record<PageKey, [eyebrow: string, title: string, text: s
   aiqif: ['Evidence intelligence', 'AI-QIF tagging', 'Confirm which AI-QIF indicators each fact supports, and settle the expert queue.'],
   baseline: ['Assessment', 'Baseline approval', 'Approve, provisionally approve or return the baseline score that the transformation is measured from.'],
   answers: ['Assessment', 'Your answers', 'Every follow-up question you have answered, and what came of each answer.'],
+  missed: ['Assessment', 'Send a document we missed', 'A document you think the assessment missed.'],
   questionnaire: ['Assessment', 'Questionnaire', 'One item at a time: first the review items on the evidence, then, after the Stage 1 result, follow-up questions and any evidence we may have missed.'],
   actions: ['Recommendations', 'Recommended actions', 'Grounded advice for the latest assessment, with an owner, feasibility and status for every action.'],
   plancompare: ['Recommendations', 'Check your own plan', "Paste your AI plan: see which actions would raise your score once done, which wouldn't yet, and what we would change. A limited number of checks per assessment."],
@@ -123,13 +124,27 @@ if (DEMO_MODE) {
   } as Partial<typeof PAGE_META>);
 }
 
-export const pathOf = (key: PageKey) => (key === 'overview' ? '/' : `/${key}`);
+/** Web addresses in the menu's words (Global-11, 4 Dec 2026): Results was "/areas", Documents "/uploads", and so on.
+ * The old addresses still open the page (App.tsx redirects them). */
+export const PATHS: Partial<Record<PageKey, string>> = {
+  overview: '/', profile: '/institution', team: '/people', uploads: '/documents', copilot: '/search',
+  questionnaire: '/follow-up-questions', missed: '/send-a-document', areas: '/results', actions: '/first-steps',
+  plancompare: '/check-your-plan', goals: '/goals-and-tasks',
+};
+export const pathOf = (key: PageKey) => PATHS[key] ?? `/${key}`;
+
+/** A pillar on Results by its number ("/results?pillar=7"), an indicator by its own ("&indicator=7.3"), not by the
+ * framework's codes (Global-11). */
+export function resultsLink(pillarCode: string, indicatorCode?: string): string {
+  const n = pillarCode.replace(/^AIQIF-C/, '');
+  return `${pathOf('areas')}?pillar=${n}${indicatorCode ? `&indicator=${indicatorCode.replace(/^AIQIF-C/, '')}` : ''}`;
+}
 
 /** Journey step a page belongs to (prototype renderJourney.pageStep); management pages sit on the last step. */
 export const PAGE_STEP: Partial<Record<PageKey, number>> = {
   overview: 0, guide: 0, onboarding: 0, profile: 0,
   sprint: 1, requests: 1, uploads: 1, processing: 1, evidence: 1, review: 1, verification: 1, aiqif: 1, copilot: 1,
-  assessment: 2, questionnaire: 2, baseline: 2,
+  assessment: 2, questionnaire: 2, baseline: 2, missed: 2, answers: 2,
   reports: 3, cri: 3, benchmark: 3, gaps: 3, pathway: 3, actions: 3, plan: 3, plancompare: 3, goals: 3, compliance: 3,
 };
 

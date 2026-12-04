@@ -16,7 +16,8 @@ import { DEMO_MODE } from '../config/env';
 import { STAGE_ONE } from '../utils/capability';
 import { toCsv } from '../utils/csv';
 import { errorMessage } from '../utils/errors';
-import { dateTime, num, pct, tidyText, valueText } from '../utils/format';
+import { date, dateTime, num, pct, tidyText, valueText } from '../utils/format';
+import { reportFileName } from '../utils/reportName';
 
 /** The two reports for the institution (23 Nov): a short leadership report and the full detail. */
 const REPORTS = [
@@ -126,15 +127,17 @@ function ReportsBody({ sprint }: { sprint: Sprint }) {
         <Notice tone="info">These reports show your Stage 1 result, from your documents alone. Once the follow-up questions are answered and the result is published, the final reports appear here.</Notice>
       )}
       {!cap.run.data?.assessment ? (cap.run.loading ? <Loading /> : <Empty title="No reports yet">The reports are ready once the assessment of your documents completes.</Empty>) : (() => {
-        const rows = [{ runId: cap.run.data!.id, final, when: dateTime(cap.run.data!.created_at), advice: cap.advice?.id },
+        // The result's own date, with the day, as the reports print it (Results-15).
+        const rows = [{ runId: cap.run.data!.id, final, when: date(cap.run.data!.created_at), at: cap.run.data!.created_at, advice: cap.advice?.id },
           ...(final && cap.provisionalId
-            ? [{ runId: cap.provisionalId, final: false, when: '', advice: undefined }] : [])];
+            ? [{ runId: cap.provisionalId, final: false, when: '', at: '', advice: undefined }] : [])];
         return (
           <>
             {rows.map((row) => (
               <section key={row.runId} className="ws-report-group">
                 <h2 className="ws-report-group-title">{row.final ? 'Final result' : STAGE_ONE}{row.when && <small>{row.when}</small>}</h2>
-                <ReportCards sprintId={sprint.id} runId={row.runId} staff={staff} />
+                <ReportCards sprintId={sprint.id} runId={row.runId} staff={staff}
+                  name={(audience) => reportFileName(sprint.institution_name || '', audience, row.final, row.at)} />
                 {staff && <details className="ws-technical">
                   <summary>Technical appendix (for InGage)</summary>
                   <p className="muted">Every requirement, model decision and source page, for review and audit.</p>
@@ -197,7 +200,9 @@ function ReportsBody({ sprint }: { sprint: Sprint }) {
  * download them (the draft gate, capability/publication.py): until then the college is told they are being written,
  * and InGage staff can open them marked Draft, with the reasons.
  */
-function ReportCards({ sprintId, runId, staff }: { sprintId: string; runId: string; staff: boolean }) {
+function ReportCards({ sprintId, runId, staff, name }: {
+  sprintId: string; runId: string; staff: boolean; name: (audience: 'summary' | 'detailed') => string;
+}) {
   const readiness = useResource<ReportReadiness>(() => getReportReadiness(sprintId, runId), `ws-ready:${runId}`);
   const ready = !!readiness.data?.ready;
   const draft = !!readiness.data && !ready;
@@ -205,9 +210,10 @@ function ReportCards({ sprintId, runId, staff }: { sprintId: string; runId: stri
   // Which button is waiting, and a failure to show (3 Dec 2026, Harsha: "clicking open or download does nothing").
   const [busy, setBusy] = useState('');
   const [failed, setFailed] = useState('');
+  const [done, setDone] = useState('');
   const run = async (key: string, fn: () => Promise<void>) => {
-    setBusy(key); setFailed('');
-    try { await fn(); } catch { setFailed(key); } finally { setBusy(''); }
+    setBusy(key); setFailed(''); setDone('');
+    try { await fn(); if (key.startsWith('pdf:')) setDone(key); } catch { setFailed(key); } finally { setBusy(''); }
   };
   return (
     <>
@@ -226,11 +232,13 @@ function ReportCards({ sprintId, runId, staff }: { sprintId: string; runId: stri
                 onClick={() => void run(`open:${r.audience}`, () => openCapabilityReport(sprintId, runId, r.audience))}>
                 {busy === `open:${r.audience}` ? 'Preparing the report…' : 'Open'}</button>
               <button className="secondary-button" disabled={!open || !!busy || (readiness.loading && !readiness.data)}
-                onClick={() => void run(`pdf:${r.audience}`, () => downloadCapabilityReport(sprintId, runId, 'pdf', r.audience))}>
-                {busy === `pdf:${r.audience}` ? 'Preparing the PDF…' : 'Download PDF'}</button>
+                onClick={() => void run(`pdf:${r.audience}`, () => downloadCapabilityReport(sprintId, runId, 'pdf', r.audience, undefined, name(r.audience)))}>
+                {busy === `pdf:${r.audience}` ? 'Preparing the PDF…' : 'Download'}</button>
             </div>
             {busy.endsWith(`:${r.audience}`) && <p className="muted" role="status" style={{ fontSize: 13 }}>The first time a report is opened it can take up to a minute to prepare.</p>}
             {failed.endsWith(`:${r.audience}`) && <p role="alert" style={{ fontSize: 13 }}>The report could not be prepared. Please try again; if it fails again, tell InGage.</p>}
+            {/* Nothing confirmed a download (Results-18). */}
+            {done === `pdf:${r.audience}` && <p className="muted" role="status" style={{ fontSize: 13 }}>Downloaded: {name(r.audience)}</p>}
           </article>
         ))}
       </div>

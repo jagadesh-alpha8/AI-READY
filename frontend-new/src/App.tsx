@@ -6,7 +6,8 @@ import { WorkspaceShell } from './workspace/WorkspaceShell';
 import { Empty, Loading, PageLink } from './components/ui';
 import { DEMO_MODE } from './config/env';
 import { canSeePage, type PageKey } from './utils/access';
-import { pathOf } from './navigation';
+import { pathOf, PATHS } from './navigation';
+import { useLocation } from 'react-router-dom';
 
 import { Login } from './pages/Login';
 import { ActivateAccount, ResetPassword } from './pages/AccountLinks';
@@ -34,7 +35,7 @@ import { ProcessingControl } from './pages/ProcessingControl';
 import { Verification } from './pages/Verification';
 import { AIQIFTagging } from './pages/AIQIFTagging';
 import { BaselineApproval } from './pages/BaselineApproval';
-import { Questionnaire } from './pages/Questionnaire';
+import { Questionnaire, SendMissed } from './pages/Questionnaire';
 import { RecommendedActions } from './pages/RecommendedActions';
 import { PlanComparison } from './pages/PlanComparison';
 import { Institutions } from './pages/Institutions';
@@ -45,7 +46,6 @@ import { OverviewPage } from './workspace/OverviewPage';
 import { ResultsSummary } from './workspace/ResultsSummary';
 import { PathwayPage } from './workspace/PathwayPage';
 import { AssessmentPage } from './workspace/AssessmentPage';
-import { ActionsPage } from './workspace/ActionsPage';
 import { PacePage } from './workspace/PacePage';
 import { AnswersPage } from './workspace/AnswersPage';
 
@@ -80,7 +80,9 @@ const PAGES: Record<PageKey, () => JSX.Element> = {
   baseline: BaselineApproval,
   questionnaire: Questionnaire,
   answers: AnswersPage,
-  actions: DEMO_MODE ? ActionsPage : RecommendedActions,
+  missed: SendMissed,
+  // Steps is the top of Your plan since 4 Dec 2026 (Q5): its address opens the plan.
+  actions: DEMO_MODE ? StepsMoved : RecommendedActions,
   plancompare: PlanComparison,
   institutions: Institutions,
   assessmentsetup: AssessmentSetup,
@@ -100,6 +102,15 @@ function Protected({ page, children }: { page: PageKey; children: ReactNode }) {
       )}
     </WorkspaceShell>
   );
+}
+
+function StepsMoved() {
+  return <Navigate to={pathOf('plan')} replace />;
+}
+
+function OldAddress({ to }: { to: string }) {
+  const { search, hash } = useLocation();
+  return <Navigate to={`${to}${search}${hash}`} replace />;
 }
 
 function LoginRoute() {
@@ -122,6 +133,10 @@ export function App() {
               const Page = PAGES[key];
               return <Route key={key} path={pathOf(key)} element={<Protected page={key}><Page /></Protected>} />;
             })}
+            {/* The old addresses (before 4 Dec 2026) open the same pages, with their query kept. */}
+            {(Object.keys(PATHS) as PageKey[]).filter((key) => PATHS[key] !== `/${key}` && key !== 'overview').map((key) => (
+              <Route key={`old-${key}`} path={`/${key}`} element={<OldAddress to={pathOf(key)} />} />
+            ))}
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </BrowserRouter>

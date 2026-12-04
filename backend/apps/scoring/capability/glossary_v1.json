@@ -1,6 +1,6 @@
 {
- "version": "glossary-5",
- "note": "The one place for the names and terms a reader sees: pillars, indicators, rating tiers, status words and the labels the reports and the website share. The back end reads this file (capability/glossary.py); the front end reads a copy (frontend-new/src/generated/glossary.json, made by scripts/sync_glossary.py and checked equal by apps/scoring/test_glossary.py). Change it here, run the script, and both ends change together. glossary-1 holds the wording as it stood on 30 Nov 2026, before the consulting-standard rework. glossary-2 (1 Dec 2026): pillar names with \"AI\" and numbered 1 to 9; status words Evidenced / Partly evidenced / Not evidenced; \"rating tier\" for level; labels for the v6 report layout. glossary-3 (1 Dec 2026): the 36 dimension (now indicator) definitions rewritten in the management register, each read against its six practices (now requirements), one line (11 words at most) each. Glossary 4 (3 Dec 2026): status words In place / Partly in place / Not found, with their meanings; the three levels with a gloss each; tier meanings in plainer words. Glossary 5 (4 Dec 2026): back to pillars, indicators and requirements (Harsha), and \"Expected standard\" for the sentence each requirement is judged against.",
+ "version": "glossary-6",
+ "note": "The one place for the names and terms a reader sees: pillars, indicators, rating tiers, status words and the labels the reports and the website share. The back end reads this file (capability/glossary.py); the front end reads a copy (frontend-new/src/generated/glossary.json, made by scripts/sync_glossary.py and checked equal by apps/scoring/test_glossary.py). Change it here, run the script, and both ends change together. glossary-1 holds the wording as it stood on 30 Nov 2026, before the consulting-standard rework. glossary-2 (1 Dec 2026): pillar names with \"AI\" and numbered 1 to 9; status words Evidenced / Partly evidenced / Not evidenced; \"rating tier\" for level; labels for the v6 report layout. glossary-3 (1 Dec 2026): the 36 dimension (now indicator) definitions rewritten in the management register, each read against its six practices (now requirements), one line (11 words at most) each. Glossary 4 (3 Dec 2026): status words In place / Partly in place / Not found, with their meanings; the three levels with a gloss each; tier meanings in plainer words. Glossary 5 (4 Dec 2026): back to pillars, indicators and requirements (Harsha), and \"Expected standard\" for the sentence each requirement is judged against. Glossary 6 (4 Dec 2026, first-time reader walkthrough): one name for the first action in a pillar (\"First step\", Global-5); \"foundations\" said in plain words where a reader first meets it (Global-6); the priorities come first on the way to the next tier rather than \"standing between\" (Overview-5); a partly-in-place requirement's finding, not \"the page\", says what is missing (Results-14).",
  "pillars": [
   {
    "code": "AIQIF-C1",
@@ -54,7 +54,7 @@
    "code": "AIQIF-C9",
    "number": 9,
    "name": "AI Measurement and Improvement",
-   "definition": "Measurement of AI outcomes and continuous improvement"
+   "definition": "How the institution checks and improves its own results, including its AI work"
   }
  ],
  "dimensions": [
@@ -250,13 +250,13 @@
    "name": "Getting there",
    "from": 20,
    "stars": 2,
-   "meaning": "The foundations are in place in some pillars. AI is not yet part of everyday teaching and operations."
+   "meaning": "In some pillars the basics are set up: written rules, a named office, a first version. AI is not yet part of everyday teaching and operations."
   },
   {
    "name": "Prepared",
    "from": 40,
    "stars": 3,
-   "meaning": "The foundations are in place in most pillars, and AI is already in use in several of them."
+   "meaning": "The basics are set up in most pillars, and AI is already in use in several of them."
   },
   {
    "name": "Advanced",
@@ -290,18 +290,18 @@
   "gaps": "Gaps",
   "key_findings": "Key findings",
   "next_tier_line": "The next rating tier is {tier}, which begins at {start} out of 100. What stands between the {word} and it:",
-  "foundations_line": "Putting the foundational requirements in place in every pillar would bring the {word} to about {score} out of 100.",
-  "recommended_step": "Recommended next step",
+  "foundations_line": "Reaching it takes more than the priorities: putting the basics in place in every pillar (the requirements that show each thing has been set up, such as written rules, a named office or a first version) would bring the {word} to about {score} out of 100. That is the work of the short-term plan.",
+  "recommended_step": "First step",
   "approach": "Approach and limitations",
-  "priorities_title": "{count} between the {word} and the next rating tier",
-  "other_steps": "Recommended next step in the other pillars",
+  "priorities_title": "{count} first on the way to the next rating tier",
+  "other_steps": "First step in the other pillars",
   "next_stage": "Next stage of this assessment",
   "how_reached": "How this was reached",
-  "priorities_lede": "The next rating tier, {tier}, begins at {start} out of 100. Each priority is a gap in the foundations, with its first step beside it."
+  "priorities_lede": "The next rating tier, {tier}, begins at {start} out of 100. Each priority is something basic not yet set up in its pillar, with its first step beside it."
  },
  "status_meanings": {
   "shown": "A document shows all of it.",
-  "partly": "A document shows part of it; the page says which part is missing.",
+  "partly": "A document shows part of it; the finding says which part is missing.",
   "missing": "The documents do not show it. It may exist without having been written down or sent."
  },
  "levels": [

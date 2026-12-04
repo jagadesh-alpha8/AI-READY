@@ -950,6 +950,9 @@ DEPTH_ANSWERS_CAN_LOWER = os.getenv('DEPTH_ANSWERS_CAN_LOWER', 'on_contradiction
 # Decision 2, taken 20 Nov 2026 (Siddharth deferred it to us): 'reserve'. DEPTH_CREDIT_SHARE of each credited
 # requirement's credit is held until follow-up answers show depth (evidenced earns none of it back, substantiated half,
 # strong all); frozen into each new run (capability/reserve.py). '' or 'separate': nothing held (runs for comparison).
+# Q6 (walkthrough decision, 4 Dec 2026): Requests, Facts to check, Conflicts and gaps and the evidence review are
+# InGage staff only until they are rebuilt for colleges. true opens them to institutions again.
+COLLEGE_REVIEW_SCREENS = os.getenv('COLLEGE_REVIEW_SCREENS', 'false').strip().lower() in ('1', 'true', 'yes')
 DEPTH_CREDIT_MODE = os.getenv('DEPTH_CREDIT_MODE', 'reserve').strip().lower()
 DEPTH_CREDIT_SHARE = os.getenv('DEPTH_CREDIT_SHARE', '0.25')
 # Decision 3, decided by Harsha (12 Nov 2026): a typed answer without a supporting document counts for nothing. 'ignore'

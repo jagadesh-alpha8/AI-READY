@@ -4,49 +4,43 @@
    path to the next rating tier); the nine pillars in order, two to a page; approach and limitations. One template for
    the Stage 1 and the final result: Stage 1 adds what follow-up can add. {% endcomment %}
 {% with stage=v.stage1|yesno:"Stage 1 result,Final result" %}
-<section class="cover"><div class="mark">AI-READY</div><div class="bar"></div>
-{% if draft %}<div class="draftbar">Draft. The text of this report has not yet been written and checked. It is for InGage review and can't be downloaded by the {{ v.institution_word }}.</div>{% endif %}
-<div class="mid"><div class="kicker">Leadership report</div><h1>AI Readiness<br>Assessment</h1>
-<div class="inst">{{ v.institution }}</div><div class="stage">{% if v.stage1 %}Stage 1 result: document review{% else %}Final result{% endif %}  ·  {{ exported|date:"F Y" }}</div></div>
-<div class="meta"><div><span class="kicker">Prepared for</span>The leadership of {{ v.institution }}</div>
-<div><span class="kicker">Basis</span>{{ v.documents|thousands }} document{{ v.documents|pluralize }}, {{ v.pages|thousands }} pages, reviewed against {{ v.requirements }} requirements in nine pillars</div>
-<div><span class="kicker">Assessed by</span>InGage, AI-READY assessment{% if v.standard_version %}<br>Assessment standard, version {{ v.standard_version }}{% endif %}</div></div>
-<div class="conf">Confidential. Prepared for {{ v.institution }}; not for onward distribution without its agreement.</div></section>
+{% include "scoring/report_cover.html" with kind="Leadership report" %}
 
-<section class="pb x"><div class="run" data-doc="{{ v.institution }}  ·  AI Readiness Assessment  ·  {{ stage }}" data-foot="{{ exported|date:'F Y' }}{% if v.standard_version %}  ·  Assessment standard, version {{ v.standard_version }}{% endif %}"></div>
-<div class="kicker">Executive summary</div><h1 class="title">{{ v.title }}</h1>
+<section class="pb x"><div class="run" data-doc="{{ v.institution }}  ·  AI Readiness Assessment  ·  {{ stage }}" data-foot="{{ result_date|default:exported|date:'j M Y' }}{% if v.standard_version %}  ·  Assessment standard, version {{ v.standard_version }}{% endif %}"></div>
+<div class="kicker" id="result">Executive summary: the result</div><h1 class="title">{{ v.title }}</h1>
 <div class="rating"><div class="num"><div class="big">{{ v.confirmed_whole }}<small>out of 100</small></div><div class="tier">{{ v.level.name }}</div>
-{% if v.stage1 and v.held_whole %}<div class="more">Answers to the follow-up questions, with a document for each, can add up to {{ v.held_whole }} point{{ v.held_whole|pluralize }}.</div>{% elif not v.stage1 %}<div class="more">Final result, after the follow-up questions.</div>{% endif %}</div>
+</div>
 <div class="scale"><div class="axis"><i class="c" style="width:{{ v.score|pct }}%"></i>{% if v.stage1 and v.held_whole %}<i class="h" style="left:{{ v.score|pct }}%;width:{{ v.held_points|pct }}%"></i>{% endif %}</div>
 <div class="cells">{% for l in v.levels %}<div class="cell{% if forloop.counter0 == v.level_index %} on{% endif %}"><div class="n">{{ l.name }}</div><div class="r">{{ l.from }} to {% if l.to is not None %}{{ l.to }}{% else %}100{% endif %}</div><div class="d">{{ l.meaning }}</div></div>{% endfor %}</div></div></div>
+<div class="rnotes">{% include "scoring/report_rating_notes.html" %}</div>
 {% if v.executive and v.executive.finding_refs %}<div class="sec"><div class="kicker">{% term "key_findings" %}</div><div class="findings">{% for f in v.executive.finding_refs %}<div class="finding"><div class="n">{{ forloop.counter }}</div><p>{{ f.text }}</p>{% if f.pillars %}<div class="ref">{{ f.pillars }}</div>{% endif %}</div>{% endfor %}</div></div>{% endif %}
 <div class="sec"><div class="ex-h"><span class="no">Exhibit 1</span><span class="t">{{ v.tier_spread }}</span></div>
 <div class="chart"><div class="crow head"><div class="no"></div><div class="nm">Pillar</div><div class="bars">{% for l in v.levels %}<span>{{ l.name }}</span>{% endfor %}</div><div class="sc">Score</div><div class="tr">Rating tier</div></div>
 {% for a in v.pillars %}<div class="crow"><div class="no">{{ a.number }}</div><div class="nm">{{ a.name }}</div><div class="bars"><i class="c" style="width:{{ a.score|pct }}%"></i></div><div class="sc">{{ a.score|whole }}</div><div class="tr">{{ a.level.name }}</div></div>
 {% endfor %}</div>
-<div class="src">Scores are out of 100 and count what the documents show.{% if v.stage1 and v.held_points %} At Stage 1, {{ v.held_share_text }} of the credit for each requirement in place is held until the follow-up answers confirm it, so a pillar with every requirement in place scores below 100 until then.{% endif %}</div></div>
+<div class="src">{{ v.score_short }}{% if v.stage1 %} {{ v.score_short_stage1 }}{% endif %} How the score works is on <a class="pref" href="#score"></a>.</div></div>
 <div class="basis"><div class="kicker">{% term "how_to_read" %}</div><p>This assessment is based on {{ v.documents|thousands }} document{{ v.documents|pluralize }} submitted by {{ v.institution }}, reviewed against {{ v.requirements }} requirements in nine pillars of AI readiness. Scores reflect documented evidence only: a requirement in operation but not documented is not credited. A requirement is in place when a document shows all of it, partly in place when one shows part of it, and not found when the documents do not show it. Approach and limitations are on <a class="pref" href="#approach"></a>.</p></div>
 </section>
 
-<section class="pb y"><div class="kicker">Executive summary</div>
+<section class="pb y"><div class="kicker">Executive summary: priorities</div>
 {% if v.executive and v.executive.priorities and v.level.next %}<h1 class="title n">{% term "priorities_title" count=v.priorities_lead word=v.word_title %}</h1>
 <p class="lede">{% term "priorities_lede" tier=v.level.next start=v.executive.next_from %}</p>
-<div class="sec"><div class="ex-h"><span class="no">Exhibit 2</span><span class="t">{% term "path_to_next" %}, and the immediate next step on each priority</span></div>
-<div class="prio"><div class="prow head"><div style="flex:0 0 7mm"></div><div style="flex:0 0 78mm">Priority</div><div style="flex:1">Immediate next step</div></div>
+<div class="sec"><div class="ex-h"><span class="no">Exhibit 2</span><span class="t">{% term "path_to_next" %}, and the first step on each priority</span></div>
+<div class="prio"><div class="prow head"><div style="flex:0 0 7mm"></div><div style="flex:0 0 78mm">Priority</div><div style="flex:1">First step</div></div>
 {% for p in v.executive.priorities %}<div class="prow"><div class="n">{{ forloop.counter }}</div><div class="p">{% if p.title %}<p><b>{{ p.title }}</b></p><p class="gap">{{ p.text }}</p>{% else %}<p>{{ p.text }}</p>{% endif %}<div class="tag">Pillar {{ p.number }}  ·  {{ p.pillar_name }}  ·  <a class="pref" href="#pillar-{{ p.number }}"></a></div></div>
-<div class="s">{% if p.step %}<p><b>{{ p.step.title }}</b></p>{% if p.step.lead %}<div class="tag">Suggested lead: {{ p.step.lead|capfirst }}</div>{% endif %}{% endif %}</div></div>{% endfor %}</div>
+<div class="s">{% if p.step %}<p><b>{{ p.step.title }}</b></p>{% if p.step.lead %}<div class="tag">Suggested lead: {{ p.step.lead|capfirst }}{% if p.step.time_scale %}  ·  {{ p.step.time_scale.name }}{% endif %}</div>{% elif p.step.time_scale %}<div class="tag">{{ p.step.time_scale.name }}</div>{% endif %}{% endif %}</div></div>{% endfor %}</div>
 <p class="note">{% term "foundations_line" word=v.word_title score=v.executive.basics_whole %}</p></div>
 {% if v.other_steps %}<div class="sec"><div class="kicker">{% term "other_steps" %}</div><div class="others">{% for o in v.other_steps %}<div class="orow"><div class="no">{{ o.number }}</div><div class="nm">{{ o.name }}</div><div class="st">{{ o.step.title }}</div><div class="pg"><a class="pref" href="#pillar-{{ o.number }}"></a></div></div>{% endfor %}</div></div>{% endif %}
-{% else %}<h1 class="title n">Recommended next steps, one in each pillar</h1>
+{% else %}<h1 class="title n">First steps, one in each pillar</h1>
 {% if v.level.next %}<p class="lede">The next rating tier is {{ v.level.next }}. Putting the foundational requirements in place in every pillar would bring the {{ v.word_title }} to about {{ v.basics.whole }} out of 100.</p>{% endif %}
 <div class="sec"><div class="others">{% for o in v.pillars %}{% if o.step %}<div class="orow"><div class="no">{{ o.number }}</div><div class="nm">{{ o.name }}</div><div class="st">{{ o.step.title }}</div><div class="pg"><a class="pref" href="#pillar-{{ o.number }}"></a></div></div>{% endif %}{% endfor %}</div></div>{% endif %}
 {% if v.stage1 %}<div class="sec"><div class="kicker">{% term "next_stage" %}</div>
-<div class="stages"><div class="stage done"><div class="k">Stage 1  ·  complete</div><div class="t">Document review</div><p>The result in this report: {{ v.confirmed_whole }} out of 100, from the documents alone.</p></div>
-<div class="stage now"><div class="k">Stage 2  ·  open</div><div class="t">Follow-up questions</div><p>The {{ v.word_title }} answers questions on the requirements already in place. An answer counts when a document supports it.{% if v.held_whole %} Up to {{ v.held_whole }} further point{{ v.held_whole|pluralize }} can be added.{% endif %}</p></div>
-<div class="stage"><div class="k">Final</div><div class="t">Final result</div><p>Issued once the questions are closed. An answer can raise a score, and it can also lower one.</p></div></div></div>{% endif %}
+<div class="stages"><div class="stage done"><div class="k">Complete</div><div class="t">Stage 1 result</div><p>The result in this report: {{ v.confirmed_whole }} out of 100, from the documents alone.</p></div>
+<div class="stage now"><div class="k">Open now</div><div class="t">Follow-up questions</div><p>The questions ask how far something the documents showed really goes (how widely, how often, who leads it), and about some things the documents did not show. An answer counts when a document supports it. What the answers can do to the score is beside the rating on <a class="pref" href="#result"></a>.</p></div>
+<div class="stage"><div class="k">Then</div><div class="t">Final result</div><p>Issued once the questions are closed.</p></div></div></div>{% endif %}
 </section>
 
-<section class="pb">{% for a in v.pillars %}{% include "scoring/report_v6_pillar.html" with first=forloop.first %}{% endfor %}
+<section class="pillars"><div class="kicker pillars-k">Pillar by pillar</div>{% for a in v.pillars %}{% include "scoring/report_v6_pillar.html" with first=forloop.first last=forloop.last %}{% endfor %}
 {% include "scoring/report_about.html" %}</section>
 {% endwith %}
 </body></html>

@@ -7,8 +7,9 @@ the plan is written once, never again on a later click; no quotations.
 
 What the code decides, never the model
 - Which practices: every practice of every pillar not yet evidenced in full in the result (credit below 1).
-- The three time scales, by stage ("horizon by stage", Siddharth, 2 Dec): 3–6 months, the foundations in every pillar;
-  6–12 months, also putting them into practice; 12–18 months, also measuring results. A time scale's plan is the
+- The three time scales, by stage ("horizon by stage", Siddharth, 2 Dec): short term (about 6 months), the foundations
+  in every pillar; medium term (about 12), also putting them into practice; long term (about 18), also measuring
+  results. A time scale's plan is the
   practices of its stages; its phases and month windows are PACES below.
 - The projected score and rating tier if a time scale's practices were all shown in full, by the same arithmetic as
   the reports' "basics" figure (presentation.basics_score): a projection, never a promise.
@@ -64,10 +65,28 @@ PHASE_NAMES = {'F': 'Foundations', 'A': 'Putting them into practice', 'O': 'Meas
 STAGE_KEYS = {'F': 'foundations', 'A': 'practice', 'O': 'results'}
 # (name kept from the pace screen and Goals and tasks, label, months, phases as (stage, first month, last month)).
 PACES = (
-    ('Immediate', '3–6 months', 6, (('F', 1, 6),)),
-    ('Progressive', '6–12 months', 12, (('F', 1, 4), ('A', 5, 12))),
-    ('Gradual', '12–18 months', 18, (('F', 1, 4), ('A', 5, 10), ('O', 11, 18))),
+    ('Immediate', 'Short term', 6, (('F', 1, 6),)),
+    ('Progressive', 'Medium term', 12, (('F', 1, 4), ('A', 5, 12))),
+    ('Gradual', 'Long term', 18, (('F', 1, 4), ('A', 5, 10), ('O', 11, 18))),
 )
+#: The time scales' names for a reader (Q8, 4 Dec 2026: "short term", "medium term", "long term", each with its
+#: length under it, replacing "3–6 / 6–12 / 12–18 months"). The pace keys above stay as they are.
+TIME_SCALES = {'Immediate': {'name': 'Short term', 'word': 'short-term', 'length': 'about 6 months'},
+               'Progressive': {'name': 'Medium term', 'word': 'medium-term', 'length': 'about 12 months'},
+               'Gradual': {'name': 'Long term', 'word': 'long-term', 'length': 'about 18 months'}}
+
+
+def first_time_scale(practice_ids):
+    """The shortest time scale whose plan takes in all of these practices' stages, as {'pace', 'name', 'word',
+    'length'}, or None without practices. Plan-6 (walkthrough audit, 4 Dec 2026): a pillar's first step can lie
+    beyond the chosen time scale (pillar 7's step on the short term), and the screens and reports say when it comes."""
+    stages = {stage_of(c) for c in practice_ids or [] if c}
+    if not stages:
+        return None
+    for name, _, _, phases in PACES:
+        if stages <= {s for s, _, _ in phases}:
+            return {'pace': name, **TIME_SCALES[name]}
+    return None
 # What each time scale does, for a reader who has never seen the framework (4 Dec 2026, Siddharth: "the foundations
 # in every pillar" read as jargon). Sentences, without the full stop the screen adds.
 SCOPE = {'Immediate': 'Set things up in every pillar: written rules, named responsibilities and first versions of the work',
@@ -1165,7 +1184,7 @@ def view(run_id, pace_name, payload=None):
                         'dimensions': stands.get(pillar['code'], []),
                         'aims': aim_rows, 'tasks': rows, 'open': len(pillar['practices']),
                         'beyond': sum(1 for p in pillar['practices'] if p['stage'] not in window)})
-    return {'pace': name, 'label': label, 'months': months, 'scope': SCOPE[name],
+    return {'pace': name, 'label': label, **{k: v for k, v in TIME_SCALES[name].items() if k != 'name'}, 'months': months, 'scope': SCOPE[name],
             'phases': [{'stage': s, 'name': PHASE_NAMES[s], 'from': a, 'to': b} for s, a, b in phases],
             'projection': projection_view(result, records, stages),
             'written': payload is not None, 'pillars': pillars,
@@ -1215,7 +1234,7 @@ def durations(run_id):
     out = []
     for name, label, months, phases in PACES:
         stages = {s for s, _, _ in phases}
-        out.append({'pace': name, 'label': label, 'months': months, 'scope': SCOPE[name],
+        out.append({'pace': name, 'label': label, **{k: v for k, v in TIME_SCALES[name].items() if k != 'name'}, 'months': months, 'scope': SCOPE[name],
                     'practices': sum(1 for i in rubric['indicators'] for c in i['conditions']
                                      if stage_of(c['id']) in stages
                                      and _credit(records.get(c['id'])) < 1),

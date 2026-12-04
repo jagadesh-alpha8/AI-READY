@@ -28,6 +28,7 @@ PAGE_5 = 'Integrated programmes 2022-23: 234 students enrolled in the five-year 
 PAGE_7 = 'The institution has 42 faculty members with AI certification.'
 
 
+@override_settings(COLLEGE_REVIEW_SCREENS=True)  # Q6: these screens are staff-only for now; tested as they were
 class VerificationBase(APITestCase):
     def setUp(self):
         self.institution = Institution.objects.create(name='MKCE', city='Karur', state='TN')
@@ -591,6 +592,7 @@ class EvidenceSubmissionVerificationTests(VerificationBase):
         self.assertEqual(engine.verify_evidence_link(link)['quote'], 'not_found')
 
 
+@override_settings(COLLEGE_REVIEW_SCREENS=True)  # Q6: these screens are staff-only for now; tested as they were
 class ExtractorCalculationTests(TestCase):
     def test_calculation_inputs_must_cite_pages_of_the_chunk(self):
         from apps.extraction.services.openai_fact_extractor import _validate_calculation
@@ -608,6 +610,7 @@ class ExtractorCalculationTests(TestCase):
         self.assertEqual(policy.mode(), 'enforce')
 
 
+@override_settings(COLLEGE_REVIEW_SCREENS=True)  # Q6: these screens are staff-only for now; tested as they were
 class BoundsAgreeTests(SimpleTestCase):
     def test_a_number_inside_a_stated_bound_is_not_a_conflict(self):
         from apps.facts.verification.conflicts import bounds_agree

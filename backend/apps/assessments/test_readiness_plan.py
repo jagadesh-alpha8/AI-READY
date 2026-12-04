@@ -1,6 +1,7 @@
 """The transformation plan and Goals and tasks on the product's own flow: a real run with the stand-in model, published
 by staff, a duration opened on "Choose a pace" (which writes the plan once), then Goals and tasks.
 (scoring/capability/transformation_plan.py, transformation_views.py; assessments/readiness_plan.py)"""
+from copy import deepcopy
 from datetime import date, timedelta
 from unittest.mock import patch
 
@@ -101,7 +102,9 @@ class TransformationPlanFlowTests(APITestCase):
         # Before writing: the outline the code alone gives, and the three durations with their projections.
         self.assertEqual(before['status'], 'not_started')
         self.assertFalse(before['plan']['written'])
-        self.assertEqual([d['label'] for d in before['durations']], ['3–6 months', '6–12 months', '12–18 months'])
+        # Q8 (4 Dec 2026): short, medium and long term, each with its length.
+        self.assertEqual([d['label'] for d in before['durations']], ['Short term', 'Medium term', 'Long term'])
+        self.assertEqual([d['length'] for d in before['durations']], ['about 6 months', 'about 12 months', 'about 18 months'])
         scores = [d['projection']['score'] for d in before['durations'][:2]]
         self.assertEqual(scores, sorted(scores))
         # 12–18 months takes in every practice: 100 for any college, so it is said in words, never as a number.
@@ -236,10 +239,9 @@ class TransformationPlanFlowTests(APITestCase):
             self.assertEqual(len(goal['dimensions']), 4)
             self.assertEqual(sorted(p['id'] for p in goal['practices']),
                              sorted(c for t in source['tasks'] for c in t['practice_ids']))
-        start = date.fromisoformat(str(data['starts_on']))
-        due = {s: str(d) for s, (_, d) in stage_dates('Gradual', start).items()}
-        for t in (t for g in data['goals'] for t in g['tasks']):
-            self.assertEqual(str(t['due_date']), due[t['stage']])
+        # No due dates are set for the college (4 Dec 2026): the time scale says what is in the plan, not when.
+        self.assertTrue(all(t['due_date'] is None for g in data['goals'] for t in g['tasks']))
+        self.assertTrue(all(g['target_date'] is None for g in data['goals']))
         self.assertEqual(data['summary']['tasks_later'], 0)
         # Opening it again makes nothing new.
         self.goals()
@@ -259,13 +261,13 @@ class TransformationPlanFlowTests(APITestCase):
         r = self.client.patch(self.goals_url, {'pace': 'Immediate'}, format='json')
         self.assertEqual(r.status_code, 200, r.data)
         after = {t['id']: t for g in r.data['goals'] for t in g['tasks']}
-        six = str(_add_months(start, 6))
         for t in after.values():
             if t['id'] == pinned['id']:
-                self.assertEqual(str(t['due_date']), when)
+                self.assertEqual(str(t['due_date']), when)   # set by hand: kept
                 self.assertFalse(t['later'])
             elif t['stage'] == 'F':
-                self.assertEqual(str(t['due_date']), six)
+                self.assertIsNone(t['due_date'])
+                self.assertFalse(t['later'])
             else:
                 self.assertIsNone(t['due_date'])
                 self.assertTrue(t['later'])
@@ -341,6 +343,65 @@ class TransformationPlanFlowTests(APITestCase):
         goal = next(g for g in data['goals'] if g['id'] == goal['id'])
         self.assertGreater(goal['practices_shown'], 0)
         self.assertEqual(goal['owner'], 'Dr Rao, IQAC')   # the college's work is kept
+
+    def test_goals_follow_the_plan_page_when_its_text_is_rewritten(self):
+        """Plan-1 (walkthrough audit, 4 Dec): Goals and tasks shows the plan page's tasks word for word, also after the
+        plan is rewritten, keeping what a person set."""
+        run = self.ready('Gradual')
+        first = CapabilityTransformationPlan.objects.get()
+        plan = ReadinessPlan.objects.get()
+        self.assertEqual(plan.written_plan_id, str(first.pk))
+        data = self.goals()
+        goal = next(g for g in data['goals'] if len(g['tasks']) >= 3)
+        owned, done, renamed = goal['tasks'][:3]
+        for task, change in ((owned, {'owner': 'Dr Rao'}), (done, {'status': 'complete'}),
+                             (renamed, {'title': 'Our own name for this task'})):
+            r = self.client.patch(f"/api/v1/assessments/tasks/{task['id']}", change, format='json')
+            self.assertEqual(r.status_code, 200, r.data)
+        # The run's plan is rewritten (a newer row of the same version, as a text rewrite stores it): new wording
+        # everywhere, and one untouched task of another pillar dropped.
+        payload = deepcopy(first.payload)
+        for code, pillar in payload['pillars'].items():
+            for t in pillar['tasks']:
+                t['action'] = 'Rewritten: ' + t['action']
+        other = next(code for code, p in payload['pillars'].items() if code != goal['goal_key'] and len(p['tasks']) >= 2)
+        dropped = payload['pillars'][other]['tasks'].pop()
+        second = CapabilityTransformationPlan.objects.create(run=run, event_id=first.event_id, version=first.version,
+                                                             model=first.model, payload=payload)
+        after = self.goals()
+        self.assertEqual(ReadinessPlan.objects.get().written_plan_id, str(second.pk))
+        by_id = {t['id']: t for g in after['goals'] for t in g['tasks']}
+        self.assertEqual(by_id[owned['id']]['owner'], 'Dr Rao')
+        self.assertTrue(by_id[owned['id']]['title'].startswith('Rewritten: '))
+        self.assertEqual(by_id[done['id']]['status'], 'complete')
+        self.assertEqual(by_id[renamed['id']]['title'], 'Our own name for this task')   # changed by hand: kept
+        for g in after['goals']:
+            source = payload['pillars'][g['goal_key']]['tasks']
+            titles = [t['title'] for t in g['tasks']]
+            expected = [t['action'][:300] for t in source]
+            if g['goal_key'] == goal['goal_key']:
+                expected[2] = 'Our own name for this task'
+            self.assertEqual(titles, expected)
+        self.assertNotIn(dropped['practice_ids'][0],
+                         [c for g in after['goals'] if g['goal_key'] == other for t in g['tasks'] for c in t['practice_ids']])
+        # Reading again changes nothing.
+        from apps.benchmarks.models import SourceAuditEvent
+        self.goals()
+        self.assertEqual(SourceAuditEvent.objects.filter(action='readiness_plan.synced').count(), 1)
+
+    def test_a_plan_made_before_the_text_was_recorded_is_brought_in_line_once(self):
+        self.ready('Progressive')
+        plan = ReadinessPlan.objects.get()
+        # As run 890f2b7e's plan stands on live: an older wording, and every task dated by the pace.
+        Task.objects.filter(initiative__readiness_plan=plan).update(title='Old wording', due_date=date(2027, 6, 4))
+        plan.goals.update(target_date=date(2027, 6, 4))
+        ReadinessPlan.objects.filter(pk=plan.pk).update(written_plan_id='')
+        data = self.goals()
+        self.assertFalse(any(t['title'] == 'Old wording' for g in data['goals'] for t in g['tasks']))
+        self.assertTrue(all(t['due_date'] is None for g in data['goals'] for t in g['tasks']))
+        self.assertTrue(all(g['target_date'] is None for g in data['goals']))
+        self.assertEqual(ReadinessPlan.objects.get().written_plan_id,
+                         str(CapabilityTransformationPlan.objects.get().pk))
 
     def test_access(self):
         self.ready()

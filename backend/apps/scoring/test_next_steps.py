@@ -19,14 +19,14 @@ class DoneWhenTests(SimpleTestCase):
     def test_one_checked_line_per_requirement_of_the_current_rubric(self):
         """Since 3 Dec 2026 the "done when" line is the practice's standard sentence: one wording per practice, as the
         screens print it under "Standard"."""
-        from .capability.presentation import _labels
+        from .capability.presentation import _labels, practice_label
         rubric = release()
         conditions = [c for i in rubric['indicators'] for c in i['conditions']]
         self.assertEqual(len(conditions), 216)
         self.assertEqual(set(_labels()), {c['id'] for c in conditions})
         for c in conditions:
             line = ns.done_when(c)
-            standard = _labels()[c['id']]['looked_for']
+            standard = practice_label(c['id'], c['text'])[1]   # 0.4's own sentence where it changed (4 Dec 2026)
             self.assertEqual(line, standard if re.match(r'[A-Z]{2}', standard) else standard[0].lower() + standard[1:])
             self.assertTrue(line.endswith('.') and line[0].islower() or line.startswith('AI'), c['id'])
             self.assertIsNone(re.search(r'AIQIF|\bC\d\.\d|\b[FAO]\d\b', line), c['id'])
@@ -431,6 +431,27 @@ class NextStepsFlowTests(APITestCase):
         topics = [t for c in v['cards'] for t in c['topics']]
         self.assertTrue(all(t['definition'] and (t['verdict'] or t['line']) for t in topics))
         self.assertGreaterEqual(v['pages'], v['documents'])
+        # Global-3 and Q1 (walkthrough, 4 Dec): the one follow-up sentence and the boundary flag come with the view.
+        from apps.scoring.capability.presentation import follow_up_effect, near_boundary
+        self.assertEqual(v['follow_up_effect'], None if not v['stage1'] else follow_up_effect(v['held_whole']))
+        self.assertEqual(v['near_boundary'], near_boundary(v['score'], not v['stage1']))
+
+    def test_follow_up_effect_and_near_boundary(self):
+        from apps.scoring.capability.presentation import follow_up_effect, near_boundary
+        self.assertTrue(follow_up_effect(5).startswith('About 5 points are held at Stage 1'))
+        self.assertIn('earn them back', follow_up_effect(5))
+        self.assertTrue(follow_up_effect(1).startswith('About 1 point is held'))
+        self.assertIn('earn it back', follow_up_effect(1))
+        self.assertTrue(follow_up_effect(0).startswith('Answers with a document can add to the score.'))
+        for n in (0, 1, 5):
+            self.assertTrue(follow_up_effect(n).endswith('"Not yet in place" never lowers it.'))
+        # Run 890f2b7e: 19.66 prints 20 (Getting there) and sits on the line with Starting out.
+        self.assertEqual(near_boundary(19.66, False), {'lower': 'Starting out', 'upper': 'Getting there', 'boundary': 20})
+        self.assertEqual(near_boundary(41.5, False)['upper'], 'Prepared')
+        self.assertIsNone(near_boundary(42.0, False))
+        self.assertIsNone(near_boundary(30.0, False))
+        self.assertIsNone(near_boundary(19.66, True))   # the final result settles it: no sentence
+        self.assertIsNone(near_boundary(1.0, False))    # 0 is the floor, not a boundary
 
     def test_imported_answers_go_through_the_same_checks(self):
         import io, tempfile
@@ -497,12 +518,13 @@ class NextStepsFlowTests(APITestCase):
         for _ in range(2):
             self.detail(run)
         html = self.client.get(f'{self.base}/{run.pk}/report', {'file': 'html', 'audience': 'summary'})
-        # The pillar block prints the step's title, what it builds on, who leads it and when it is done, as whole
-        # sentences (3 Dec 2026): never "Lead:" or "Complete when" as labels inside the paragraph.
+        # The pillar block prints the step's title, then what it builds on, who leads it and when it is done as the
+        # site's labelled rows (Leadership-4, 4 Dec 2026), never as labels inside a paragraph.
         page = html.content.decode()
         self.assertIn('to put this in place', page)
-        self.assertIn('The step is complete when', page)
-        self.assertIn('should lead it.', page)
+        self.assertIn('<span>Done when</span>', page)
+        self.assertIn('<span>Suggested lead</span>', page)
+        self.assertNotIn('The step is complete when', page)
         self.assertNotIn('<em>Lead:</em>', page)
         self.assertNotIn('<em>Complete when</em>', page)
         self.assertNotIn('no other office is designated', page)

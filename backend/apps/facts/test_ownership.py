@@ -24,6 +24,7 @@ from .models import EvidenceRequest, ExtractedFact, FactReviewHistory
 R = User.Role
 
 
+@override_settings(COLLEGE_REVIEW_SCREENS=True)  # Q6: these screens are staff-only for now; tested as they were
 class _Base(APITestCase):
     def setUp(self):
         self.college = Institution.objects.create(name='MKCE', city='Karur', state='TN')

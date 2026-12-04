@@ -12,14 +12,17 @@ from pathlib import Path
 
 STATES = frozenset({'met', 'not_met', 'unknown', 'conflicting'})
 LEVELS = ('F', 'A', 'O')
-DEFAULT_METHODOLOGY = 'AIQIF-CAP-0.3'
+#: 0.4 (4 Dec 2026, walkthrough decision Q2): pillar 9 and indicator 8.1's foundations ask for AI. To go back, set
+#: this to 'AIQIF-CAP-0.3': nothing else changes (the 0.4 entries in the parts, profiles and labels files are chosen
+#: by each requirement's own text, alternatives.py). Runs keep the standard they were frozen with.
+DEFAULT_METHODOLOGY = 'AIQIF-CAP-0.4'
 ENGINE_VERSION = 'capability-engine-0.3.0'
 LEGACY_ENGINE_VERSION = 'capability-engine-0.2.0'
 
 
-@lru_cache(maxsize=1)
+@lru_cache(maxsize=4)
 def _release_text(version):
-    files = {'AIQIF-CAP-0.2': 'rubric_v0_2.json', 'AIQIF-CAP-0.3': 'rubric_v0_3.json'}
+    files = {'AIQIF-CAP-0.2': 'rubric_v0_2.json', 'AIQIF-CAP-0.3': 'rubric_v0_3.json', 'AIQIF-CAP-0.4': 'rubric_v0_4.json'}
     if version not in files:
         raise ValueError('Unsupported capability release.')
     return Path(__file__).with_name(files[version]).read_text()

@@ -1,0 +1,5 @@
+{% comment %} Beside the overall rating, in both reports (4 Dec 2026): the boundary sentence when a Stage 1 score is within 2 points
+   of a tier boundary (Q1, presentation.near_boundary), then what the follow-up answers can do, in the one sentence the
+   site prints too (Global-3, presentation.follow_up_effect). The final result says what it is. {% endcomment %}
+{% if v.near_boundary %}<div class="{% if small %}small line{% else %}more line{% endif %}">On the line between {{ v.near_boundary.lower }} and {{ v.near_boundary.upper }}. The final result, after the follow-up questions, settles it.</div>{% endif %}
+{% if v.stage1 and v.follow_up_effect %}<div class="{% if small %}small{% else %}more{% endif %}"{% if small %} style="margin-top:.8mm"{% endif %}>{{ v.follow_up_effect }}</div>{% elif not v.stage1 %}<div class="{% if small %}small{% else %}more{% endif %}"{% if small %} style="margin-top:.8mm"{% endif %}>Final result, after the follow-up questions.</div>{% endif %}

@@ -48,8 +48,9 @@ export function tasksLine(goal: Pick<ReadinessGoal, 'tasks' | 'dimensions'>, inP
   const dims = goal.dimensions || [];
   const total = dims.reduce((n, d) => n + d.practices, 0);
   const inPlace = dims.reduce((n, d) => n + d.evidenced, 0);
-  const tasks = `${done} of ${inPace} task${inPace === 1 ? '' : 's'} done`;
-  return total ? `${tasks} · at the last assessment, ${inPlace} of this pillar's ${total} requirements were in place` : tasks;
+  // No "0 of 0 tasks done" for a pillar with nothing in the chosen time scale; "1 … was in place" (Plan-16).
+  const tasks = inPace ? `${done} of ${inPace} task${inPace === 1 ? '' : 's'} done` : 'Nothing in your time scale';
+  return total ? `${tasks} · at the last assessment, ${inPlace} of this pillar's ${total} requirements ${inPlace === 1 ? 'was' : 'were'} in place` : tasks;
 }
 
 /** Tasks first that are not complete, in the plan's order; finished tasks last. */
@@ -102,5 +103,7 @@ export const stageStatus = (s: 'evidenced' | 'partly' | 'not_evidenced'): Practi
 export function afterLine(after: string[] | undefined): string {
   if (!after?.length) return '';
   const first = after[0].replace(/\.$/, '');
-  return after.length === 1 ? `After: ${first}` : `After: ${first}, and ${after.length - 1} more`;
+  // Every task it comes after, not "…, and 2 more" with no way to see them (Plan-13, 4 Dec 2026).
+  const all = after.map((x) => x.replace(/\.$/, ''));
+  return all.length === 1 ? `After: ${first}` : `After: ${all.slice(0, -1).join('; ')}; and ${all[all.length - 1]}`;
 }

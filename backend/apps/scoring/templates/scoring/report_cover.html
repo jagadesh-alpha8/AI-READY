@@ -1,0 +1,11 @@
+{% load report_tags %}{% comment %} The cover both reports share (Leadership-1, Detailed-1, 4 Dec 2026): the report's name, the institution, the stage
+   and the result's own date with its day, who it was prepared for, its basis, who assessed it (with the InGage logo) and
+   the confidentiality line. {% endcomment %}
+<section class="cover"><div class="mark">AI-READY</div><div class="bar"></div>
+{% if draft %}<div class="draftbar">Draft. The text of this report has not yet been written and checked. It is for InGage review and can't be downloaded by the {{ v.institution_word }}.</div>{% endif %}
+<div class="mid"><div class="kicker">{{ kind }}</div><h1>AI Readiness<br>Assessment</h1>
+<div class="inst">{{ v.institution }}</div><div class="stage">{% if v.stage1 %}Stage 1 result{% else %}Final result{% endif %}  ·  {{ result_date|default:exported|date:"j M Y" }}</div></div>
+<div class="meta"><div><span class="kicker">Prepared for</span>The leadership of {{ v.institution }}</div>
+<div><span class="kicker">Basis</span>{{ v.documents|thousands }} document{{ v.documents|pluralize }}, {{ v.pages|thousands }} pages, reviewed against {{ v.requirements }} requirements in nine pillars</div>
+<div><span class="kicker">Assessed by</span><img class="logo" src="{% ingage_logo %}" alt="InGage">AI-READY assessment{% if v.standard_version %}<br>Assessment standard, version {{ v.standard_version }}{% endif %}</div></div>
+<div class="conf">Confidential. Prepared for {{ v.institution }}; not for onward distribution without its agreement.</div></section>

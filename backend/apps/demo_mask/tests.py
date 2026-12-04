@@ -16,6 +16,7 @@ def _reset():
 
 
 @override_settings(DEMO_NAME_MASK='vistas')
+@override_settings(COLLEGE_REVIEW_SCREENS=True)  # Q6: these screens are staff-only for now; tested as they were
 class VistasTermListTests(SimpleTestCase):
     """The shipped list catches the forms VISTAS's documents use (collected from test 13's exports)."""
 
@@ -82,6 +83,7 @@ class VistasTermListTests(SimpleTestCase):
                          {'VISTAS': ['ABC University', {'n': 'ABC University', 'k': 3}], 'x': None})
 
 
+@override_settings(COLLEGE_REVIEW_SCREENS=True)  # Q6: these screens are staff-only for now; tested as they were
 class OffByDefaultTests(SimpleTestCase):
     def test_off_changes_nothing(self):
         _reset()
@@ -97,6 +99,7 @@ class OffByDefaultTests(SimpleTestCase):
             mask.text('x')
 
 
+@override_settings(COLLEGE_REVIEW_SCREENS=True)  # Q6: these screens are staff-only for now; tested as they were
 class ApiMaskTests(APITestCase):
     """The mask on real responses: run detail, reports (JSON, HTML, PDF) and refused original-file downloads. Uses the
     report tests' run, whose institution is "College", with a term list mapping it to "ABC University"."""
@@ -180,6 +183,7 @@ class ApiMaskTests(APITestCase):
 
 
 @override_settings(DEMO_NAME_MASK='vistas')
+@override_settings(COLLEGE_REVIEW_SCREENS=True)  # Q6: these screens are staff-only for now; tested as they were
 class FollowUpsUnmaskedTests(SimpleTestCase):
     """The facts check and the follow-up questions show the stored names, so what people pick or write there matches
     the documents judging reads (27 Nov 2026). Every other API response stays masked."""

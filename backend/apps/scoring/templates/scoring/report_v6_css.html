@@ -96,7 +96,7 @@ b,strong{font-weight:600}
             background-image:linear-gradient(to right,#D5DAD5 0,#D5DAD5 .5pt,transparent .5pt);background-size:20% 100%;
             border-right:.5pt solid #D5DAD5}
 .crow.head .bars{background:none;border-right:0;display:flex}
-.crow.head .bars span{flex:1;min-width:0;font-size:6.1pt;line-height:1.15;color:#5B665F;padding-left:1.1mm;padding-right:.6mm}
+.crow.head .bars span{flex:1;min-width:0;font-size:6.1pt;line-height:1.15;color:#5B665F;padding-left:1.1mm;padding-right:.3mm;white-space:nowrap}
 .crow .bars i{display:block;height:2.7mm}
 .crow .bars .c{background:#0C4320}
 .crow .bars .h{border:.6pt solid #0C4320;border-left:0;background:#fff}
@@ -124,7 +124,11 @@ b,strong{font-weight:600}
 .note{font-size:7.5pt;color:#3F4B44;margin-top:2.4mm;line-height:1.46}
 
 .stages{display:flex;gap:0;margin-top:3mm}
-.stage{flex:1;border-top:1.4pt solid #C5CCC6;padding:2mm 4mm 0 0}
+.stage{flex:1 1 0;min-width:0;border-top:1.4pt solid #C5CCC6;padding:2mm 4mm 0 0}
+.stage.now{flex:2.2 1 0}
+.y .stage p{font-size:7.3pt}
+section.pillars{margin-top:9mm}
+.pillars-k{margin-bottom:3.5mm;break-after:avoid}
 .stage.done{border-top-color:#0C4320}.stage.now{border-top-color:#8DB600}
 .stage .k{font-size:6.9pt;color:#7B857F}
 .stage .t{font-size:8.9pt;font-weight:600;margin-top:.3mm}
@@ -133,10 +137,12 @@ b,strong{font-weight:600}
 .two>div{flex:1 1 0;min-width:0}
 
 /* pillar blocks */
-.pillar{display:flex;gap:0;padding-top:3.8mm;border-top:.5pt solid #C5CCC6;margin-top:6mm;break-inside:avoid}
-.pillar.first{margin-top:0;border-top:0;padding-top:0}
-.pillar .gut{flex:0 0 12mm;font-family:'Source Serif 4';font-weight:600;font-size:25pt;line-height:.86;color:#0C4320}
-.pillar .body{flex:1;min-width:0}
+.pillar{position:relative;padding:0 0 4.6mm 12mm;border-bottom:.5pt solid #C5CCC6;margin-bottom:5mm}
+.pillar.last{border-bottom:0;margin-bottom:0}
+.pillar .phead,.pillar .hl,.pillar .vd{break-after:avoid}
+.pillar .sg,.pillar .rec,.pillar .phead{break-inside:avoid}
+.pillar .gut{position:absolute;left:0;top:0;width:12mm;font-family:'Source Serif 4';font-weight:600;font-size:25pt;line-height:.86;color:#0C4320}
+.pillar .body{min-width:0}
 .phead{display:flex;justify-content:space-between;align-items:flex-start}
 .phead>div:first-child{flex:1}
 .phead .nm{font-size:11.2pt;font-weight:600;line-height:1.2}
@@ -177,23 +183,47 @@ b,strong{font-weight:600}
 .three ol,.three ul{margin:0;padding-left:3.8mm}
 .three li{margin-bottom:1.1mm}
 
+/* how the score works (4 Dec 2026) */
+.approach{break-before:page}
+.score h4{font-size:8.9pt;font-weight:600;margin:0 0 1.4mm;padding-top:2mm;border-top:.5pt solid #C5CCC6}
+.score ul.box{list-style:none;margin:0;padding:0}
+.score ul.box li{position:relative;padding-left:3.4mm;font-size:7.9pt;line-height:1.47;color:#2B3830;margin-bottom:1.3mm}
+.score ul.box li:before{content:"";position:absolute;left:0;top:1.8mm;width:1.5mm;height:.5pt;background:#18241D}
+.score table.shares td{font-size:7.9pt}
+.score .pairs{font-size:7.9pt;line-height:1.47;color:#2B3830;margin-top:2.4mm}
+.rating .more.line,.dstrip .small.line{color:#18241D;font-weight:500}
+.mrow .dm .half{font-size:5.9pt;line-height:1.1;color:#5B665F;position:absolute;right:0;top:3.9mm;text-align:right;width:9mm}
+.rnotes{margin-top:2.6mm;max-width:150mm;display:flex;flex-direction:column;gap:.8mm}
+.rnotes .more,.rnotes .small{margin-top:0 !important;font-size:7.6pt;line-height:1.42;color:#5B665F}
+.rnotes .line{color:#18241D !important;font-weight:500}
+
+.rec p.st{max-width:162mm}
+.rec .rows{margin-top:1.2mm;max-width:162mm}
+.rec .row{display:flex;gap:3mm;margin-top:.8mm}
+.rec .row span{flex:0 0 24mm;font-size:6.9pt;color:#5B665F;padding-top:.4mm}
+.rec .row p{flex:1;font-size:8.3pt;line-height:1.44;color:#2B3830}
+.cover .logo{display:block;height:6mm;margin-bottom:1.6mm}
+table.t .ts{display:block;font-size:6.9pt;font-weight:400;color:#5B665F;margin-top:1mm}
+table.pr .std em{font-style:normal;font-weight:600;color:#5B665F}
+
 /* detailed report */
 .dstrip{display:flex;gap:8mm;align-items:center;margin-top:4.5mm;padding-bottom:3.6mm;border-bottom:.5pt solid #C5CCC6}
 .dstrip .big{font-family:'Source Serif 4';font-weight:600;font-size:27pt;line-height:.9;color:#0C4320}
 .dstrip .big small{font:400 8.2pt 'DM Sans';color:#2B3830;margin-left:1.2mm}
 .dstrip .t{font-size:9.4pt;font-weight:600}
 .map{border-top:.5pt solid #C5CCC6;margin-top:1mm}
-.mrow{display:flex;border-bottom:.5pt solid #E3E7E3;padding:2.2mm 0 2.4mm;align-items:flex-start}
-.mrow .pl{flex:0 0 46mm;display:flex;gap:0;padding-right:2mm}
+.mrow{display:flex;border-bottom:.5pt solid #E3E7E3;padding:1.3mm 0 1.5mm;align-items:flex-start;break-inside:avoid}
+.mrow .pl{flex:0 0 40mm;display:flex;gap:0;padding-right:2mm}
 .mrow .pl .no{flex:0 0 6mm;font-family:'Source Serif 4';font-weight:600;font-size:11pt;color:#0C4320;line-height:1.05}
 .mrow .pl .nm{font-size:8.5pt;font-weight:600;line-height:1.25}
-.mrow .pl .sc{font-size:7.1pt;color:#5B665F;margin-top:.6mm}
+.mrow .pl .sc{font-size:6.9pt;color:#5B665F;margin-top:.4mm}
 .mrow .dm{flex:1;border-left:.5pt solid #E3E7E3;padding:0 2.4mm 0 2.4mm}
-.mrow .dm .top{position:relative;padding-right:7mm;min-height:8.6mm}
-.mrow .dm .nm{font-size:7.2pt;line-height:1.3;color:#18241D}
+.mrow .dm .top{position:relative;padding-right:6mm;min-height:9mm}
+.mrow .dm.half .top{padding-right:9.5mm}
+.mrow .dm .nm{font-size:7pt;line-height:1.28;color:#18241D}
 .mrow .dm .v{font-size:8.6pt;font-weight:600;position:absolute;right:0;top:-.3mm}
 .mrow .dm .v.z{color:#9AA39C;font-weight:400}
-.mrow .dm .bar{height:1.5mm;background:#EDF0EC;margin-top:1.2mm}
+.mrow .dm .bar{height:1.5mm;background:#EDF0EC;margin-top:.9mm}
 .mrow .dm .bar i{display:block;height:100%;background:#0C4320}
 
 table.t{width:100%;border-collapse:collapse;margin-top:1mm}
@@ -205,6 +235,9 @@ table.t .tag{font-size:6.6pt;color:#0C4320;font-weight:600;letter-spacing:.06em;
 table.t tr{break-inside:avoid}
 
 .dim{margin-top:6.5mm}
+table.t thead{display:table-header-group}
+table.ex2 td{font-size:7.3pt;padding-top:1.3mm;padding-bottom:1.4mm}
+table.ex2 td.no{font-size:10pt}
 .dim .dh{display:flex;justify-content:space-between;align-items:baseline;border-top:.9pt solid #18241D;padding-top:1.8mm}
 .dim .dh .nm{font-size:10.2pt;font-weight:600}
 .dim .dh .nm span{font-family:'Source Serif 4';color:#0C4320;margin-right:2mm}

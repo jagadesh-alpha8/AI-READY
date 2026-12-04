@@ -22,7 +22,7 @@ import { FINAL_SCORE, newKey, pillarName } from '../utils/capability';
 import { errorMessage } from '../utils/errors';
 import { dateTime, humanize, tidyText, valueText } from '../utils/format';
 import { answerState, littleAfter } from '../utils/answers';
-import { status } from '../utils/glossary';
+import { PILLAR_NUMBERS, status } from '../utils/glossary';
 
 /**
  * The questionnaire of the new flow (Siddharth / Harsha, 12 Nov 2026), one item at a time, each with an answer box,
@@ -39,9 +39,10 @@ const ALL_TABS = [
 ] as const;
 type Tab = (typeof ALL_TABS)[number]['key'];
 // Demo mode: only what follows the Stage 1 result, in plain words (the evidence review comes before the assessment).
+// Since 4 Dec 2026 "Send a document we missed" is its own tab in the section's one row (Assessment-3), and "Facts to
+// settle" is InGage staff's (Q6), so a college sees no second row of tabs here.
 const TABS: readonly { key: Tab; label: string }[] = DEMO_MODE
-  ? [{ key: 'line1', label: 'Facts to settle' }, { key: 'line2', label: 'Follow-up questions' },
-    { key: 'extra', label: 'Send a document we missed' }]
+  ? [{ key: 'line1', label: 'Facts to settle' }, { key: 'line2', label: 'Follow-up questions' }]
   : ALL_TABS;
 
 /**
@@ -55,18 +56,26 @@ export function Questionnaire() {
   return <RequireSprint>{(sprint) => <Body sprint={sprint} />}</RequireSprint>;
 }
 
-function Body({ sprint }: { sprint: Sprint }) {
+/** Assessment › Send a document we missed: its own tab since 4 Dec 2026 (Assessment-3). */
+export function SendMissed() {
+  return <RequireSprint>{(sprint) => <Body sprint={sprint} only="extra" />}</RequireSprint>;
+}
+
+function Body({ sprint, only }: { sprint: Sprint; only?: Tab }) {
   const { staff } = useAccess();
   // ?tab=facts opens the facts check (the Assessment page sends staff here when a run needs the institution confirmed).
   const [params] = useSearchParams();
-  const [tab, setTab] = useState<Tab>(params.get('tab') === 'facts' || !DEMO_MODE ? 'line1' : 'line2');
+  const [chosen, setTab] = useState<Tab>(params.get('tab') === 'facts' || !DEMO_MODE ? 'line1' : 'line2');
+  // A college has no facts to settle (Q6, 4 Dec 2026): the follow-up questions are its only view here.
+  const tab: Tab = only || (!staff && chosen === 'line1' ? 'line2' : chosen);
+  const tabs = only ? [] : staff ? TABS : [];
 
   const cap = useCapability(sprint.id);
   return (
     <>
       <PageHeading page="questionnaire" />
       {QUESTIONNAIRE_NOTICE && <Notice tone="info">{QUESTIONNAIRE_NOTICE}</Notice>}
-      <Tabs tabs={TABS} value={tab} onChange={setTab} label="Questionnaire" />
+      {tabs.length > 1 && <Tabs tabs={tabs} value={tab} onChange={setTab} label="Questionnaire" />}
       {tab === 'line1' && <LineOne sprint={sprint} />}
       {tab !== 'line1' && (cap.loading ? <Loading /> : cap.error ? <ErrorState error={cap.error} /> : !cap.run.data ? (
         staff ? (
@@ -127,7 +136,9 @@ function DocumentLines({ lines, staff }: { lines?: DocumentLine[]; staff: boolea
 }
 
 /** The prominent upload control used by every item. */
-function UploadBox({ files, onChange, required }: { files: File[]; onChange: (f: File[]) => void; required?: boolean }) {
+function UploadBox({ files, onChange, required, hint = 'A typed answer counts only when a document supports it.' }: {
+  files: File[]; onChange: (f: File[]) => void; required?: boolean; hint?: string;
+}) {
   const input = useRef<HTMLInputElement>(null);
   return (
     <div className="upload-zone" onDragOver={(e) => e.preventDefault()}
@@ -135,7 +146,7 @@ function UploadBox({ files, onChange, required }: { files: File[]; onChange: (f:
       <div>
         <div className="upload-icon" aria-hidden="true">⇧</div>
         <strong>{required ? 'Attach the supporting document' : 'Attach a supporting document'}</strong>
-        <span>A typed answer counts only when a document supports it.</span>
+        <span>{hint}</span>
         <div className="upload-controls">
           <input ref={input} type="file" multiple className="sr-only" id="q-files" onChange={(e) => { onChange([...files, ...Array.from(e.target.files || [])]); if (input.current) input.current.value = ''; }} />
           <label htmlFor="q-files" className="primary-action as-button">Choose files</label>
@@ -352,12 +363,17 @@ function LineTwo({ sprint, run, runId, onFinal }: { sprint: Sprint; run: Run; ru
           ? <Notice tone="success">The follow-up stage is closed and the {FINAL_SCORE} has been published (run {p.final_run_id.slice(0, 8)}). Reports, recommendations and plan comparison now use it.</Notice>
           : <Notice tone="success">The follow-up questions are closed and your final result is out. It is on your Overview, and your answers stay under Your answers.</Notice>
       )}
+      {/* The rules open, once each, above the first question (Assessment-2, 4 Dec 2026): they were folded into one
+          line whose first sentence then came again inside. */}
       {notice && !closed && (
-        <details className="fu-rules">
-          <summary><strong>{notice.title}</strong> {notice.rules[0]}</summary>
-          <p>{notice.intro}</p>
+        <section className="fu-rules">
+          <strong>{notice.title}</strong>
           <ul>{notice.rules.map((rule) => <li key={rule}>{rule}</li>)}</ul>
-        </details>
+          {/* The server's one sentence on what answers can do (Global-3; #171), and the rest of the intro without its
+              older held-points sentence. */}
+          {notice.effect ? <p>{notice.effect}</p> : notice.intro && <p>{notice.intro}</p>}
+          {notice.effect && notice.intro && <p>{notice.intro.split(/(?<=\.)\s+/).filter((x) => !/on hold|held/i.test(x)).join(' ')}</p>}
+        </section>
       )}
       {notice?.how_we_use && !closed && (
         <section className="fu-rules">
@@ -375,7 +391,9 @@ function LineTwo({ sprint, run, runId, onFinal }: { sprint: Sprint; run: Run; ru
       {!p?.questions && !closed ? (
         staff
           ? <Empty title="No follow-up questions yet">Questions for this run have not been planned yet. They are planned by themselves once the Stage 1 result is published; “Plan follow-up questions” above starts it by hand.</Empty>
-          : <Empty title="Your follow-up questions are being prepared">They appear here once they are ready. This page updates by itself.</Empty>
+          : <Empty title="Your follow-up questions are being prepared">They are prepared from your Stage 1 result and appear here
+            once they are ready; this page updates by itself. Meanwhile your result and your plan are ready to read. If the
+            questions have not appeared by the next working day, tell the InGage team running your assessment.</Empty>
       ) : (
         <div className="fu-grid">
           <QuestionList questions={all} current={followUp ? '' : selected?.id || ''} topics={topics} onOpen={openQuestion}
@@ -882,9 +900,15 @@ function QuestionItem({ sprint, runId, item, position, total, onDone, found, top
 // --- additional evidence: documents we may have missed, with what they are for ---------------------------------
 
 function AdditionalEvidence({ sprint, run, runId, closed }: { sprint: Sprint; run: Run; runId: string; closed: boolean }) {
-  const { can } = useAccess();
+  const { can, staff } = useAccess();
   const list = useResource<{ results: AdditionalEvidenceItem[] }>(() => listAdditionalEvidence(sprint.id, runId), `ae:${runId}`);
   const result = run.assessment?.result;
+  const named = (code: string) => {
+    const n = PILLAR_NUMBERS[code];
+    if (n) return `Pillar ${n} · ${pillarName(code)}`;
+    const i = (result?.indicators || []).find((x) => x.code === code);
+    return i ? areaTitle(i.code, i.name) : code;
+  };
   const [files, setFiles] = useState<File[]>([]);
   const [note, setNote] = useState('');
   const [picked, setPicked] = useState<string[]>([]);
@@ -899,14 +923,14 @@ function AdditionalEvidence({ sprint, run, runId, closed }: { sprint: Sprint; ru
     const reqs = requirements.split(/[\s,]+/).map((x) => x.trim()).filter(Boolean);
     const all = [...picked, ...reqs];
     if (!files.length) { setMsg({ tone: 'error', text: 'Attach at least one document.' }); return; }
-    if (!all.length) { setMsg({ tone: 'error', text: 'Pick at least one readiness area, key indicator or requirement the documents are for.' }); return; }
+    if (!all.length) { setMsg({ tone: 'error', text: 'Choose at least one pillar or indicator the document relates to.' }); return; }
     setBusy(true);
     try {
       const document_ids = await uploadAll(sprint.id, files);
       const res = await addAdditionalEvidence(sprint.id, runId, { document_ids, note, picked: all });
       setFiles([]); setNote(''); setPicked([]); setRequirements('');
       await list.refetch();
-      setMsg({ tone: 'success', text: res.data.unknown_picks.length ? `Saved. Not recognised: ${res.data.unknown_picks.join(', ')}.` : 'Saved. It is checked once the documents are processed.' });
+      setMsg({ tone: 'success', text: res.data.unknown_picks.length ? `Sent. Not recognised: ${res.data.unknown_picks.join(', ')}.` : 'Sent. It is read once the document has been processed.' });
     } catch (err) {
       setMsg({ tone: 'error', text: errorMessage(err) });
     } finally {
@@ -921,44 +945,55 @@ function AdditionalEvidence({ sprint, run, runId, closed }: { sprint: Sprint; ru
         <Notice tone="info">The follow-up stage is closed and the {FINAL_SCORE} has been published, so no more documents can be added to this assessment. New evidence needs a new assessment.</Notice>
       )}
       {can('sprint.manage') && !closed && (
-        <Panel title="Add evidence we may have missed" sub="Optional. Documents, a note, and what they are for (at least one pick)">
+        // One name for the form, plain words, and what happens after sending (Assessment-5, -6, -7; 4 Dec 2026).
+        <Panel title="Your document" sub="Attach the document, say in a line what it shows, and choose the pillars it relates to.">
+          <ul className="missed-next">
+            <li>We read it against the pillars or indicators you choose.</li>
+            <li>Anything it shows counts towards your final result, which is prepared when you finish the follow-up questions.</li>
+            <li>The final result says, for each document you send, what it added, or plainly that it added nothing new.</li>
+          </ul>
           <form onSubmit={submit} className="questionnaire-item">
-            <UploadBox files={files} onChange={setFiles} required />
-            <label className="field"><span>Note</span>
-              <textarea rows={2} maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} placeholder="What the documents show and where to look" />
+            <UploadBox files={files} onChange={setFiles} required hint="PDF, Word, Excel or an image." />
+            <label className="field"><span>What it shows</span>
+              <textarea rows={2} maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} placeholder="What the document shows, and where to look in it" />
             </label>
-            <fieldset>
-              <legend className="muted">Readiness areas and key indicators *</legend>
-              <div className="indicator-list">
-                {(result?.pillars || []).map((area) => (
-                  <details key={area.code} className="indicator">
-                    <summary>
-                      <label className="field inline" onClick={(e) => e.stopPropagation()}>
-                        <input type="checkbox" checked={picked.includes(area.code)} onChange={() => toggle(area.code)} /> <b>{DEMO_MODE ? pillarName(area.code) : area.code}</b> (whole area)
-                      </label>
-                    </summary>
-                    {(result?.indicators || []).filter((i) => i.pillar === area.code).map((i) => (
-                      <label key={i.code} className="field inline">
-                        <input type="checkbox" checked={picked.includes(i.code)} onChange={() => toggle(i.code)} /> {DEMO_MODE ? areaTitle(i.code, i.name) : `${i.code} · ${i.name}`}
-                      </label>
-                    ))}
-                  </details>
-                ))}
-              </div>
+            <fieldset className="pillar-pick">
+              <legend>Choose the pillars it relates to (at least one)</legend>
+              {(result?.pillars || []).map((area) => {
+                const indicators = (result?.indicators || []).filter((i) => i.pillar === area.code);
+                return (
+                  <div key={area.code} className="pick-row">
+                    <label>
+                      <input type="checkbox" checked={picked.includes(area.code)} onChange={() => toggle(area.code)} />
+                      <b>{PILLAR_NUMBERS[area.code] ?? ''}</b> {DEMO_MODE ? pillarName(area.code) : area.code} <span className="muted">(whole pillar)</span>
+                    </label>
+                    {indicators.length > 0 && (
+                      <details>
+                        <summary>Choose indicators</summary>
+                        {indicators.map((i) => (
+                          <label key={i.code}>
+                            <input type="checkbox" checked={picked.includes(i.code)} onChange={() => toggle(i.code)} /> {DEMO_MODE ? areaTitle(i.code, i.name) : `${i.code} · ${i.name}`}
+                          </label>
+                        ))}
+                      </details>
+                    )}
+                  </div>
+                );
+              })}
             </fieldset>
 {!DEMO_MODE && (            <label className="field"><span>Specific requirements (optional, e.g. AIQIF-C4.1-a)</span>
               <input value={requirements} onChange={(e) => setRequirements(e.target.value)} placeholder="Comma-separated requirement ids" />
             </label>)}
-            <div className="button-row"><button className="primary-action" disabled={busy}>{busy ? 'Uploading…' : 'Submit evidence'}</button></div>
+            <div className="button-row"><button className="primary-action" disabled={busy}>{busy ? 'Sending…' : 'Send'}</button></div>
           </form>
         </Panel>
       )}
       <Panel title="Submitted so far">
         {list.loading ? <Loading /> : list.error ? <ErrorState error={list.error} /> : !list.data?.results.length ? <p className="muted">Nothing submitted yet.</p> : list.data.results.map((a) => (
           <article key={a.id} className="condition">
-            <div><Pill status={a.status === 'pending' ? 'pending' : 'active'} label={a.status === 'pending' ? 'Waiting for a check' : 'Checked'} /> {a.document_ids.length} document(s) · {dateTime(a.created_at)}</div>
+            <div><Pill status={a.status === 'pending' ? 'pending' : 'active'} label={a.status === 'pending' ? 'Waiting to be read' : 'Read'} /> {a.document_ids.length} document{a.document_ids.length === 1 ? '' : 's'} · {dateTime(a.created_at)}</div>
             {a.note && <p>{tidyText(a.note)}</p>}
-            <p className="muted">For: {a.picked.join(', ')}{a.routed_indicators.length ? ` · routed to ${a.routed_indicators.join(', ')}` : ''}{a.over_cap.length ? ` · over the 8-indicator cap: ${a.over_cap.join(', ')}` : ''}</p>
+            <p className="muted">For: {a.picked.map(named).join('; ')}{staff && a.routed_indicators.length ? ` · routed to ${a.routed_indicators.join(', ')}` : ''}{staff && a.over_cap.length ? ` · over the 8-indicator cap: ${a.over_cap.join(', ')}` : ''}</p>
             {a.status === 'checked' && <p className="muted">{a.passages_found} passage(s) found</p>}
             <DocumentLines lines={a.document_lines} staff={false} />
           </article>

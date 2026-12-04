@@ -6,7 +6,7 @@ import { Empty, ErrorState, Loading, PageLink } from './ui';
 /** Renders `children(sprint)` once an audit sprint is selected; otherwise the right loading / error / empty state. */
 export function RequireSprint({ children }: { children: (sprint: Sprint) => ReactNode }) {
   const { sprint, loading, error, reload } = useSprint();
-  if (loading && !sprint) return <Loading label="Loading audit sprints…" />;
+  if (loading && !sprint) return <Loading />;
   if (error && !sprint) return <ErrorState error={error} onRetry={() => void reload()} />;
   if (!sprint) {
     return (

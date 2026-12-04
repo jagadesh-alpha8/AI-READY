@@ -31,7 +31,10 @@ class QueryProfileTests(SimpleTestCase):
             for condition, request in zip(indicator['conditions'], requirement_queries(indicator, self.ranker)):
                 self.assertEqual(len(request['queries']), 2)
                 self.assertEqual(request['query_roles'][0], 'evidence_records')
-                self.assertEqual(request['queries'][0], self.pack['profiles'][condition['id']]['query'])
+                # The profile for the condition's own wording (0.4's 26 changed sentences have their own, 4 Dec 2026).
+                from .capability.alternatives import choose
+                self.assertEqual(request['queries'][0],
+                                 choose(self.pack, 'profiles', condition['id'], condition['text'])['query'])
                 self.assertIn(request['query_roles'][1], ('assertion', 'contextual_assertion'))
                 self.assertTrue(all(len(self.ranker.token_offsets(q)) <= 192 for q in request['queries']))
 

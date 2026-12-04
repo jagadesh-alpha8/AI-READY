@@ -27,6 +27,7 @@ NEGATIVE = 'In 2025-26, computing resources were accessible to 0 learners in the
 
 
 @override_settings(SECURE_SSL_REDIRECT=False, FACT_VERIFICATION_MODE='shadow', CAPABILITY_JUDGMENT='conditions')
+@override_settings(COLLEGE_REVIEW_SCREENS=True)  # Q6: these screens are staff-only for now; tested as they were
 class ReviewJourneyTests(APITestCase):
     def setUp(self):
         self.institution = Institution.objects.create(name='Synthetic College')
@@ -376,6 +377,7 @@ class ReviewJourneyTests(APITestCase):
 
 
 @override_settings(SECURE_SSL_REDIRECT=False, FACT_VERIFICATION_MODE='shadow', CAPABILITY_JUDGMENT='conditions')
+@override_settings(COLLEGE_REVIEW_SCREENS=True)  # Q6: these screens are staff-only for now; tested as they were
 class CollegeWordingTests(APITestCase):
     """The facts check is visible to colleges (27 Nov 2026): what they read is plain, names pillars rather than rubric
     codes, and names documents readably. Staff fields stay as they were."""

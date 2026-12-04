@@ -182,6 +182,21 @@ def summary(records, rubric):
             'held_for_review': sorted(r['condition_id'] for r in records if r.get('depth_review'))}
 
 
+#: What a depth answer has to show, in the words the scoring note uses (claude/ai-ready-how-the-score-works-4-dec.md).
+DEPTH_WORDS = 'how widely and how regularly this is done'
+
+
+def held_share_words(record):
+    """'A quarter' for a requirement in place when a quarter is held; 'A small part' for one nearly in place (credit
+    from 5/8 up to below 1, where the held share ramps up from nothing); else 'Part'. Results-6 (walkthrough audit,
+    4 Dec): the note said only "part" and "how far it goes", and readers could not tell why two partly-in-place
+    requirements carried it."""
+    share = Fraction(str(record.get('depth_share') or 0))
+    if Fraction(str(record.get('credit') or 0)) < 1 and record.get('depth_ramp'):
+        return 'A small part'
+    return 'A quarter' if share == Fraction(1, 4) else 'Part'
+
+
 def follow_up_note(record, closed=False):
     """One plain sentence for a requirement's explanation about the credit held for it, or None. closed: the follow-up
     stage is closed, so the sentence does not invite more answers."""
@@ -191,9 +206,10 @@ def follow_up_note(record, closed=False):
         return 'One of your follow-up answers seemed to go against this evidence, so we have kept the credit and will review it.'
     level = record.get('depth_level') or 'evidenced'
     if level == 'strong':
-        return 'Your follow-up answers showed the full depth of this, which earned back all of the credit held for it.'
+        return (f'Your follow-up answers showed {DEPTH_WORDS}, which earned back all of the credit held for it.')
     if level == 'substantiated':
-        return 'Your follow-up answers showed more of the depth of this, which earned back half of the credit held for it.'
+        return (f'Your follow-up answers showed more of {DEPTH_WORDS}, which earned back half of the credit held for it.')
+    share = held_share_words(record)
     if closed:
-        return 'Part of this credit stays held, because the follow-up answers did not show how far it goes.'
-    return 'Part of this credit is held until your follow-up answers show how far it goes.'
+        return f'{share} of this credit stays held, because the follow-up answers did not show {DEPTH_WORDS}.'
+    return f'{share} of this credit is held until a follow-up answer, with a document, shows {DEPTH_WORDS}.'

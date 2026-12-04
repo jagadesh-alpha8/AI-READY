@@ -6,7 +6,7 @@ said "PASS Number format". The page text below is page 186 of that SSR as the pi
 """
 from decimal import Decimal
 
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from rest_framework.test import APITestCase
 
 from apps.documents.models import Document
@@ -29,6 +29,7 @@ GOOD_QUOTE = ('4.1.4.1. Expenditure incurred, excluding salary, for infrastructu
               'year-wise during the last five years (INR in lakhs) Answer before DVV Verification: 2022-23')
 
 
+@override_settings(COLLEGE_REVIEW_SCREENS=True)  # Q6: these screens are staff-only for now; tested as they were
 class SeparatorTests(TestCase):
     def test_decimal_points_are_never_deleted(self):
         self.assertEqual(normalize.parse_number('5638.56'), Decimal('5638.56'))
@@ -59,6 +60,7 @@ class SeparatorTests(TestCase):
         self.assertEqual(normalize.numbers_in('5638.S6'), [Decimal('5638.56')])  # OCR S for 5, inside a number
 
 
+@override_settings(COLLEGE_REVIEW_SCREENS=True)  # Q6: these screens are staff-only for now; tested as they were
 class ExtractorTests(TestCase):
     def _validate(self, value, data_type='number'):
         from apps.extraction.services.openai_fact_extractor import OpenAIFactExtractor
@@ -81,6 +83,7 @@ class ExtractorTests(TestCase):
         self.assertEqual(fact['tagging_notes'][0]['kind'], 'ambiguous_number')
 
 
+@override_settings(COLLEGE_REVIEW_SCREENS=True)  # Q6: these screens are staff-only for now; tested as they were
 class ValueInDocumentTests(APITestCase):
     def setUp(self):
         institution = Institution.objects.create(name='VELS')
@@ -155,6 +158,7 @@ class ValueInDocumentTests(APITestCase):
         self.assertEqual(bad.outcome, 'invalid')
 
 
+@override_settings(COLLEGE_REVIEW_SCREENS=True)  # Q6: these screens are staff-only for now; tested as they were
 class FactSearchTests(APITestCase):
     """The Facts Review search box (filters.filter_search) -- a 'value_text' annotation once collided with the
     model field of that name and every search failed with ValueError."""

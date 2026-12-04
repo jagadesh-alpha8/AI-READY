@@ -113,6 +113,7 @@ def make_pdf(name='doc.pdf', page_texts=(DEFAULT_PAGE,)):
     return SimpleUploadedFile(name, make_pdf_bytes(page_texts), content_type='application/pdf')
 
 
+@override_settings(COLLEGE_REVIEW_SCREENS=True)  # Q6: these screens are staff-only for now; tested as they were
 class ExtractionJobTestBase(APITestCase):
     def setUp(self):
         # These tests are about the review flow of unreviewed facts, and their fixture facts are 96% confident;
@@ -646,6 +647,7 @@ class StopAndProcessTests(ExtractionJobTestBase):
         self.assertEqual([row['id'] for row in response.data], [str(stopped.id)])
 
 
+@override_settings(COLLEGE_REVIEW_SCREENS=True)  # Q6: these screens are staff-only for now; tested as they were
 class RetryDecisionLogicTests(TestCase):
     """Unit tests for the retry/backoff/exhaustion decision logic itself.
 
@@ -742,6 +744,7 @@ def _fake_completion(content, finish_reason='stop'):
 
 
 @override_settings(AI_BASE_URL='')  # isolate from whatever the real .env happens to have set
+@override_settings(COLLEGE_REVIEW_SCREENS=True)  # Q6: these screens are staff-only for now; tested as they were
 class OpenAIExtractionServiceTests(SimpleTestCase):
     """Unit tests for the OpenAI service layer (apps.extraction.services.
     openai_client). No real network call is ever made here -- either the
@@ -951,6 +954,7 @@ def _fake_tool_use_message(input_data=None, name='extraction_result', stop_reaso
     return message
 
 
+@override_settings(COLLEGE_REVIEW_SCREENS=True)  # Q6: these screens are staff-only for now; tested as they were
 class AnthropicExtractionServiceTests(SimpleTestCase):
     """Unit tests for the Claude counterpart of OpenAIExtractionService --
     same contract, same test shape, so the two stay verifiably equivalent.
@@ -1088,6 +1092,7 @@ class AnthropicExtractionServiceTests(SimpleTestCase):
 
 
 @override_settings(AI_BASE_URL='')  # isolate from whatever the real .env happens to have set
+@override_settings(COLLEGE_REVIEW_SCREENS=True)  # Q6: these screens are staff-only for now; tested as they were
 class AIServiceFactoryTests(SimpleTestCase):
     """Unit tests for apps.extraction.services.ai_service -- the provider
     detection and factory every AI call site goes through."""
@@ -1216,6 +1221,7 @@ class AIServiceFactoryTests(SimpleTestCase):
         self.assertEqual(service.model, 'my-combo')
 
 
+@override_settings(COLLEGE_REVIEW_SCREENS=True)  # Q6: these screens are staff-only for now; tested as they were
 class PDFPageReaderTests(TestCase):
     """Unit tests for the real PDFPageReader (apps.extraction.services.
     pdf_reader). Every PDF here is a real, valid, pdfplumber-readable file
@@ -1358,6 +1364,7 @@ class PDFPageReaderTests(TestCase):
         self.assertTrue(result['pages'][0]['requires_ocr'])
 
 
+@override_settings(COLLEGE_REVIEW_SCREENS=True)  # Q6: these screens are staff-only for now; tested as they were
 class TextCleaningTests(SimpleTestCase):
     def test_garbage_text_is_not_meaningful(self):
         self.assertFalse(is_meaningful_text('��� ### ~~~ ||| ��� ### ~~~ |||', 10))
@@ -1381,6 +1388,7 @@ class TextCleaningTests(SimpleTestCase):
         self.assertEqual(remove_repeated_headers_footers(pages), pages)
 
 
+@override_settings(COLLEGE_REVIEW_SCREENS=True)  # Q6: these screens are staff-only for now; tested as they were
 class OpenAIDocumentClassifierTests(TestCase):
     """Unit tests for the real, OpenAI-backed DocumentClassifier (apps.
     extraction.services.openai_classifier). The OpenAI service itself is
@@ -1519,6 +1527,7 @@ def _valid_fact(**overrides):
     return fact
 
 
+@override_settings(COLLEGE_REVIEW_SCREENS=True)  # Q6: these screens are staff-only for now; tested as they were
 class OpenAIFactExtractorTests(TestCase):
     """Unit tests for the real, OpenAI-backed FactExtractor (apps.
     extraction.services.openai_fact_extractor). The OpenAI service is
@@ -1772,6 +1781,7 @@ class OpenAIFactExtractorTests(TestCase):
     settings.RUN_OPENAI_INTEGRATION_TESTS,
     'Set RUN_OPENAI_INTEGRATION_TESTS=true (and a real OPENAI_API_KEY) to run this against the real API.',
 )
+@override_settings(COLLEGE_REVIEW_SCREENS=True)  # Q6: these screens are staff-only for now; tested as they were
 class OpenAIFactExtractorIntegrationTests(TestCase):
     """Opt-in only -- makes a real call to the real OpenAI API against a
     real PDF, spending real quota. Never runs as part of a normal
@@ -1801,6 +1811,7 @@ class OpenAIFactExtractorIntegrationTests(TestCase):
             self.assertTrue(0.0 <= fact['confidence_score'] <= 1.0)
 
 
+@override_settings(COLLEGE_REVIEW_SCREENS=True)  # Q6: these screens are staff-only for now; tested as they were
 class RuleBasedGapDetectorTests(TestCase):
     """Unit tests for the real, deterministic GapDetector (apps.extraction.
     services.gap_detector). No AI involved -- nothing here is mocked."""
@@ -1878,6 +1889,7 @@ class RuleBasedGapDetectorTests(TestCase):
         self.assertFalse(any(g['gap_type'] == GapItem.GapType.MISSING_DOCUMENT for g in gaps))
 
 
+@override_settings(COLLEGE_REVIEW_SCREENS=True)  # Q6: these screens are staff-only for now; tested as they were
 class OpenAIConflictCheckerTests(TestCase):
     """Unit tests for the real, OpenAI-backed ConflictChecker (apps.
     extraction.services.conflict_checker). The OpenAI service is always a
@@ -2119,6 +2131,7 @@ class EndToEndGapAndConflictTests(ExtractionJobTestBase):
 
 
 
+@override_settings(COLLEGE_REVIEW_SCREENS=True)  # Q6: these screens are staff-only for now; tested as they were
 class AIPricingTests(SimpleTestCase):
     def test_cost_from_price_table(self):
         from decimal import Decimal
@@ -2328,6 +2341,7 @@ FOUR_ROUTERS = ','.join(f'http://localhost:{port}' for port in (20228, 20229, 20
 @override_settings(AI_PROCESSING_MODE='multi_router', AI_ROUTER_MODEL='',
                    AI_ROUTER_URLS=FOUR_ROUTERS, AI_ROUTER_API_KEYS='k1,k2,k3,k4', AI_ROUTER_MAX_CONCURRENT=2,
                    AI_ROUTER_WAIT_SECONDS=0, AI_MODEL='my-combo')
+@override_settings(COLLEGE_REVIEW_SCREENS=True)  # Q6: these screens are staff-only for now; tested as they were
 class RouterPoolTests(SimpleTestCase):
     def _pool(self):
         from .services.router_pool import RouterPool, configured_routers
@@ -2479,6 +2493,7 @@ class RouterTaskTests(ExtractionJobTestBase):
         self.assertEqual(job.status, ExtractionJob.Status.COMPLETED)
 
 
+@override_settings(COLLEGE_REVIEW_SCREENS=True)  # Q6: these screens are staff-only for now; tested as they were
 class ResponseFormatFallbackTests(SimpleTestCase):
     """A gateway that rejects `response_format` gets the request again without
     it (the schema is in the prompt), and isn't sent it again afterwards."""
@@ -2528,6 +2543,7 @@ class ResponseFormatFallbackTests(SimpleTestCase):
 
 # -- AI_PROCESSING_MODE: single | multi_router -------------------------------
 
+@override_settings(COLLEGE_REVIEW_SCREENS=True)  # Q6: these screens are staff-only for now; tested as they were
 class ProcessingModeConfigTests(SimpleTestCase):
     def test_default_mode_is_single(self):
         from config.ai_processing_mode import parse_mode
@@ -2554,6 +2570,7 @@ class ProcessingModeConfigTests(SimpleTestCase):
 
 @override_settings(AI_PROCESSING_MODE='single', AI_API_KEY='single-key', AI_MODEL='single-model',
                    AI_BASE_URL='http://gateway.test/v1', AI_ROUTER_URLS=FOUR_ROUTERS, AI_ROUTER_API_KEYS='k1,k2,k3,k4')
+@override_settings(COLLEGE_REVIEW_SCREENS=True)  # Q6: these screens are staff-only for now; tested as they were
 class SingleModeTests(SimpleTestCase):
     def test_uses_the_single_connection_even_with_routers_listed(self):
         from .services.router_pool import get_router_pool
@@ -2573,6 +2590,7 @@ class SingleModeTests(SimpleTestCase):
                    AI_BASE_URL='http://gateway.test/v1', AI_ROUTER_URLS=FOUR_ROUTERS,
                    AI_ROUTER_API_KEYS='k1,k2,k3,k4', AI_ROUTER_MAX_CONCURRENT=2, AI_ROUTER_WAIT_SECONDS=0,
                    CELERY_WORKER_CONCURRENCY=8)
+@override_settings(COLLEGE_REVIEW_SCREENS=True)  # Q6: these screens are staff-only for now; tested as they were
 class MultiRouterModeTests(SimpleTestCase):
     def _pool(self):
         from .services.router_pool import RouterPool, configured_routers
@@ -2662,6 +2680,7 @@ class MultiRouterMisconfiguredTaskTests(ExtractionJobTestBase):
         mock_pipeline_cls.return_value.run.assert_not_called()
 
 
+@override_settings(COLLEGE_REVIEW_SCREENS=True)  # Q6: these screens are staff-only for now; tested as they were
 class ModeSwitchAfterRestartTests(SimpleTestCase):
     """A fresh process = a restarted worker: the mode and worker slots come
     from the environment it starts with, and a bad value stops the start."""
@@ -2690,6 +2709,7 @@ class ModeSwitchAfterRestartTests(SimpleTestCase):
         self.assertIn("AI_PROCESSING_MODE='turbo' is not valid", result.stderr)
 
 
+@override_settings(COLLEGE_REVIEW_SCREENS=True)  # Q6: these screens are staff-only for now; tested as they were
 class OfficeAndImageReaderTests(TestCase):
     """Word / Excel / CSV / image uploads are read into the same page shape as a PDF."""
 
@@ -2975,6 +2995,7 @@ class DocumentClassificationTests(ExtractionJobTestBase):
         )
 
 
+@override_settings(COLLEGE_REVIEW_SCREENS=True)  # Q6: these screens are staff-only for now; tested as they were
 class ClassifierPromptTests(TestCase):
     def setUp(self):
         institution = Institution.objects.create(name='MKCE', city='Karur', state='TN')
@@ -3016,6 +3037,7 @@ def _indicator(code, confidence=0.9, reason='The evidence states it directly.'):
     return {'indicator': code, 'reason': reason, 'confidence': confidence}
 
 
+@override_settings(COLLEGE_REVIEW_SCREENS=True)  # Q6: these screens are staff-only for now; tested as they were
 class FactAIQIFTaggingTests(TestCase):
     """OpenAIFactExtractor tags each fact with AI-QIF key indicators, from the
     approved 36 only; an unclear or invalid tag is dropped, never guessed."""
@@ -3232,6 +3254,7 @@ def _stage_now():
     return (_scope.get() or {}).get('stage')
 
 
+@override_settings(COLLEGE_REVIEW_SCREENS=True)  # Q6: these screens are staff-only for now; tested as they were
 class DocumentAnalyzerTests(TestCase):
     """services/document_analysis.py: the first chunk's request returns classification AND facts;
     later chunks are fact-only; there is never a separate classification request for the same text."""
@@ -4153,6 +4176,7 @@ class FailoverRedis(FakeRedis):
         return 1 if self.data.pop(key, None) is not None else 0
 
 
+@override_settings(COLLEGE_REVIEW_SCREENS=True)  # Q6: these screens are staff-only for now; tested as they were
 class ProviderQuotaClassificationTests(SimpleTestCase):
     """services/provider_errors.quota_exhaustion: only explicit out-of-quota / credit answers count."""
 
@@ -4186,6 +4210,7 @@ class ProviderQuotaClassificationTests(SimpleTestCase):
             'message': 'Quota exceeded for metric generate_content_requests per minute. Please retry in 21s.'}}), '')
 
 
+@override_settings(COLLEGE_REVIEW_SCREENS=True)  # Q6: these screens are staff-only for now; tested as they were
 class ProviderQuotaClientTests(SimpleTestCase):
     """Both clients raise ProviderQuotaExhausted for out-of-credit answers and keep every other mapping."""
 
@@ -4245,6 +4270,7 @@ class ProviderQuotaClientTests(SimpleTestCase):
 @override_settings(AI_PROCESSING_MODE='multi_router', AI_ROUTER_MODEL='', AI_ROUTER_URLS=FOUR_ROUTERS,
                    AI_ROUTER_API_KEYS='k1,k2,k3,k4', AI_ROUTER_MAX_CONCURRENT=1, AI_ROUTER_WAIT_SECONDS=0,
                    AI_MODEL='my-combo', CELERY_WORKER_CONCURRENCY=4)
+@override_settings(COLLEGE_REVIEW_SCREENS=True)  # Q6: these screens are staff-only for now; tested as they were
 class RouterSlotAndExhaustionTests(SimpleTestCase):
     def setUp(self):
         from .services.router_pool import RouterPool, configured_routers

@@ -1,17 +1,22 @@
-{% load report_tags %}{# Approach and limitations (mock v6), the last section of both reports. #}
-<div class="sec keep" id="approach" style="margin-top:9mm"><div class="kicker">{% term "approach" %}</div>
+{% load report_tags %}{% comment %} Approach and limitations (mock v6), the last section of both reports, on a page of its own (Leadership-3). How the
+   score works is the box from claude/ai-ready-how-the-score-works-4-dec.md, word for word (presentation.SCORE_BOX),
+   with each pillar's share of the overall score and the four pairs of half-weight indicators (4 Dec 2026). {% endcomment %}
+<div class="sec keep approach" id="approach"><div class="kicker">{% term "approach" %}</div>
 <div class="three"><div><h4>How the assessment works</h4><ol>
 <li>{{ v.institution }} submitted {{ v.documents|thousands }} document{{ v.documents|pluralize }} ({{ v.pages|thousands }} page{{ v.pages|pluralize }}).</li>
 <li>Every page was read against {{ v.requirements }} requirements in nine pillars of AI readiness, four indicators to a pillar.</li>
 <li>A requirement is in place when a passage in the documents shows all of it, and partly in place when a passage shows part of it. It is not found when the documents do not show it: it may exist without having been written down or sent. The detailed report gives the document and page behind each finding.</li>
-<li>A pillar’s score is the share of its requirements in place. The overall score combines the nine pillars.</li></ol></div>
+<li>How the scores are worked out is set out below.</li></ol></div>
 <div><h4>Limitations</h4><ul>
 <li>Scores come only from the documents submitted. A requirement in operation but not documented is not credited.</li>
-<li>The rating tiers are provisional until more institutions have been assessed.</li>
+{% if v.stage1 %}<li>The rating tiers are provisional until more institutions have been assessed.</li>{% endif %}
 <li>Completing a step changes the score only when a new assessment reads the document that shows it. A new assessment is suggested every 6 to 12 months.</li></ul></div>
 <div><h4>{% if v.stage1 %}Stage 1 and the final result{% else %}The final result{% endif %}</h4>
-{% if v.stage1 %}<p>The Stage 1 result rests on the documents alone.{% if v.held_share_text and v.held_points %} {{ v.held_share_text|capfirst }} of the credit for each requirement in place is held until follow-up answers, supported by documents, confirm it.{% endif %} The final result is issued once the questions are closed. An answer can raise a score, and it can also lower one.</p>
+{% if v.stage1 %}<p>The Stage 1 result rests on the documents alone. The final result is issued once the questions are closed.{% if v.follow_up_effect %} {{ v.follow_up_effect }}{% endif %}</p>
 {% else %}<p>This result combines the documents first submitted with the follow-up answers the {{ v.word_title }} supported with documents. An answer could raise a score, and it could also lower one.</p>{% endif %}
-<p style="margin-top:1.4mm">Results carry the version of the assessment standard that produced them{% if v.standard_version %} (version {{ v.standard_version }}){% endif %}. Results from different versions may differ.</p></div></div>
-{% if detailed %}<div class="sec"><div class="kicker">The five rating tiers</div><table class="t" style="margin-top:2mm">{% for l in v.levels %}<tr><td style="width:30mm"><b>{{ l.name }}</b></td><td style="width:22mm">{{ l.from }} to {% if l.to is not None %}{{ l.to }}{% else %}100{% endif %}</td><td>{{ l.meaning }}</td></tr>{% endfor %}</table></div>{% endif %}
-</div>
+<p style="margin-top:1.4mm">Results carry the version of the assessment standard that produced them{% if v.standard_version %} (version {{ v.standard_version }}){% endif %}. Results from different versions may differ.</p></div></div></div>
+<div class="sec keep score" id="score"><div class="two"><div><h4>How the score works</h4><ul class="box">{% for line in v.score_box %}<li>{{ line }}</li>{% endfor %}</ul></div>
+<div><h4>Each pillar’s share of the overall score</h4><table class="t shares"><tr><th>Pillar</th><th>Share of the overall score</th></tr>
+{% for row in v.pillar_shares %}<tr><td>{{ row.pillars }}</td><td>{{ row.share }}{% if row.each %} each{% endif %}</td></tr>{% endfor %}</table>
+{% if v.half_pairs %}<p class="pairs">The four pairs of half-weight indicators: {{ v.half_pairs }}.</p>{% endif %}</div></div></div>
+{% if detailed %}<div class="sec keep"><div class="kicker">The five rating tiers</div><table class="t" style="margin-top:2mm">{% for l in v.levels %}<tr><td style="width:30mm"><b>{{ l.name }}</b></td><td style="width:22mm">{{ l.from }} to {% if l.to is not None %}{{ l.to }}{% else %}100{% endif %}</td><td>{{ l.meaning }}</td></tr>{% endfor %}</table></div>{% endif %}

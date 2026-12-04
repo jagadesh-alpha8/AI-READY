@@ -1,12 +1,11 @@
 import { useState } from 'react';
-import { ActionDialog, Empty, ErrorState, Loading, Notice, PageHeading, Panel, Pill, Table, type DialogField } from '../components/ui';
+import { ActionDialog, Empty, ErrorState, Loading, Notice, PageHeading, Pill, Table, type DialogField } from '../components/ui';
 import { useAccess } from '../hooks/useAccess';
 import { useResource } from '../hooks/useResource';
 import { useRunner } from '../hooks/useRunner';
-import { getRoleAccessMatrix } from '../services/auth';
 import { listInstitutions } from '../services/institutions';
 import { createUser, deactivateUser, listUsers, permanentlyDeleteUser, previewUserDeletion, updateUser } from '../services/users';
-import type { AdminUser, Institution, RoleAccessDefinition } from '../types/api';
+import type { AdminUser, Institution } from '../types/api';
 import type { UserDeletionPreview, UserPayload } from '../types/workflow';
 import { ROLE_LABELS } from '../utils/access';
 
@@ -16,7 +15,6 @@ export function Team() {
   const { can, role, user: me } = useAccess();
   const superAdmin = role === 'super_admin';
   const users = useResource<AdminUser[]>(listUsers, 'users', can('users.manage'));
-  const matrix = useResource<{ roles: RoleAccessDefinition[] }>(getRoleAccessMatrix, 'access-matrix');
   const institutions = useResource<Institution[]>(listInstitutions, 'institutions', superAdmin);
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const { busy, msg, setMsg, run } = useRunner();
@@ -70,7 +68,8 @@ export function Team() {
                   <td>{u.role_label}</td>
                   <td>{u.institution_name || 'All institutions'}</td>
                   <td>{u.department_name || '—'}</td>
-                  <td><Pill status={u.is_active ? 'active' : 'blocked'} label={u.is_active ? 'Active' : 'Deactivated'} /></td>
+                  {/* Active is not a warning, and a deactivated account is not an error (Institution-7). */}
+                  <td><Pill tone={u.is_active ? 'good' : 'neutral'} label={u.is_active ? 'Active' : 'Deactivated'} /></td>
                   <td>
                     <div className="row-actions nowrap">
                       <button className="secondary-button" onClick={() => setDialog({ kind: 'edit', user: u })}>Edit</button>
@@ -89,17 +88,9 @@ export function Team() {
             </Table>
           )
       )}
-      <h2 className="section-title">Roles and access</h2>
-      {matrix.loading ? <Loading /> : matrix.error ? <ErrorState error={matrix.error} onRetry={() => void matrix.refetch()} /> : (
-        <div className="feature-grid">
-          {matrix.data!.roles.map((r) => (
-            <Panel key={r.role} title={r.name} sub={r.institution_scope}>
-              <p className="muted">{r.description}</p>
-              <ul className="plain-list">{r.modules.slice(0, 8).map((m) => <li key={m.name}><b>{m.name}</b>: {m.access}</li>)}</ul>
-            </Panel>
-          ))}
-        </div>
-      )}
+      {/* Roles and access is gone (Q11, 4 Dec 2026): it described InGage's own staff roles. One plain line instead. */}
+      <p className="muted team-note">People you add here can see your result, send documents, answer the follow-up questions and
+        manage your plan. They cannot see any other institution.</p>
 
       {dialog?.kind === 'create' && (
         <ActionDialog title="Add a person" confirmLabel="Create" fields={fields()}
