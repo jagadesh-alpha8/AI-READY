@@ -23,7 +23,7 @@ const REPORTS = [
   { audience: 'summary' as const, icon: 'file', title: 'Leadership report',
     text: 'The rating and the score, the nine pillars at a glance, the three priorities with a first step on each, then each pillar with its strengths, gaps and next step.', meta: 'For the governing body' },
   { audience: 'detailed' as const, icon: 'assessment', title: 'Detailed report',
-    text: 'Every practice in all nine pillars: what the documents show, the document and page it was found on, and what to do next.', meta: 'For the teams doing the work' },
+    text: 'Every requirement in all nine pillars: what the documents show, the document and page it was found on, and what to do next.', meta: 'For the teams doing the work' },
 ];
 
 /** Handoff outputs (6.17) and which ones the backend produces today. */

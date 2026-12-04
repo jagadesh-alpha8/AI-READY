@@ -13,7 +13,7 @@ import { LEVELS, status, STATUS_MEANINGS, TIERS } from '../utils/glossary';
 const STEPS: [string, string][] = [
   ['Set up', 'InGage sets up the institution and the people taking part.'],
   ['Documents', 'The institution sends its documents: the self-study report, annual quality reports, policies, minutes, syllabi and the like.'],
-  ['Stage 1 result', 'InGage reads every page and looks for each practice in the documents. The result shows what was found, pillar by pillar.'],
+  ['Stage 1 result', 'InGage reads every page and looks for each requirement in the documents. The result shows what was found, pillar by pillar.'],
   ['Follow-up questions', 'Questions about what the documents did not show clearly. An answer counts only when a document supports it, and an answer can lower a score as well as raise it.'],
   ['Final result', 'The rating, the two reports and the plan, once the questions are closed.'],
 ];
@@ -40,15 +40,15 @@ export function Help() {
         <section className="surface surface-pad">
           <h2>What is assessed</h2>
           <p>Nine <strong>pillars</strong> of AI readiness, such as leadership, responsible use, teaching and data. Each
-            pillar has four <strong>dimensions</strong>, and each dimension six <strong>practices</strong>: 216 in
-            all. A practice is one thing an AI-ready institution does and can show on paper, for example "A person or
+            pillar has four <strong>indicators</strong>, and each indicator six <strong>requirements</strong>: 216 in
+            all. A requirement is one thing an AI-ready institution does and can show on paper, for example "A person or
             office is responsible for personal or sensitive data the institution holds."</p>
-          <p>A practice counts only where a document shows it. Something the institution does but has not written down,
+          <p>A requirement counts only where a document shows it. Something the institution does but has not written down,
             or has not sent, is not counted.</p>
         </section>
 
         <section className="surface surface-pad">
-          <h2>The three results a practice can have</h2>
+          <h2>The three results a requirement can have</h2>
           <dl className="help-terms">
             {(['shown', 'partly', 'missing'] as const).map((k) => (
               <div key={k}><dt>{status(k)}</dt><dd>{STATUS_MEANINGS[k]}</dd></div>
@@ -57,17 +57,17 @@ export function Help() {
         </section>
 
         <section className="surface surface-pad">
-          <h2>The three levels in each dimension</h2>
-          <p>Each dimension's six practices come in pairs, at three levels. The plan starts with the earliest level not
+          <h2>The three levels in each indicator</h2>
+          <p>Each indicator's six requirements come in pairs, at three levels. The plan starts with the earliest level not
             yet in place.</p>
           <dl className="help-terms">
-            {LEVELS.map((l) => <div key={l.key}><dt>{l.name}</dt><dd>Two practices that show {l.gloss}.</dd></div>)}
+            {LEVELS.map((l) => <div key={l.key}><dt>{l.name}</dt><dd>Two requirements that show {l.gloss}.</dd></div>)}
           </dl>
         </section>
 
         <section className="surface surface-pad">
           <h2>The score and the rating tiers</h2>
-          <p>Each pillar is scored out of 100 from its practices; the overall score combines the nine pillars. The score
+          <p>Each pillar is scored out of 100 from its requirements; the overall score combines the nine pillars. The score
             places the institution in one of five rating tiers.</p>
           <dl className="help-terms">
             {TIERS.map((t, i) => (
@@ -81,7 +81,7 @@ export function Help() {
           <p>The plan sets out the work in every pillar, on three time scales. The institution chooses one; the choice
             sets the due dates in Goals and tasks and stays fixed until the next assessment.</p>
           <p>Completing a task does not change the score. Each step names a record to keep: when the next assessment
-            reads those records, the practices they show count.</p>
+            reads those records, the requirements they show count.</p>
         </section>
 
         <div className="feature-grid">

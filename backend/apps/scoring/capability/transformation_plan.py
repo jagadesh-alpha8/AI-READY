@@ -254,52 +254,52 @@ def projection_view(result, records, stages):
 
 # ------------------------------------------------------------------ the writer (one request per pillar)
 
-TASK = """Your task: the institution's transformation plan for ONE pillar, built only from the practices and \
+TASK = """Your task: the institution's transformation plan for ONE pillar, built only from the requirements and \
 passages you are given.
 
 You receive which result the plan is built from ("result": a Stage 1 result, before the follow-up questions, or the \
-final result); the pillar; its practices not yet fully in place, grouped by phase ("foundations": the basics; \
+final result); the pillar; its requirements not yet fully in place, grouped by phase ("foundations": the basics; \
 "practice": putting them to work; "results": measuring what they achieve), each with an id (R1, R2, ...), its label \
 and standard (what it asks, in the words the reader sees), when it counts as done, whether it is partly \
 in place and, if so, what is "still_missing" (the assessors' working language: never copy it); passages from the institution's own documents; and, \
-where one is already written, the recommended next step for this pillar, whose practices are already covered by it.
+where one is already written, the recommended next step for this pillar, whose requirements are already covered by it.
 
 Each passage has an id (P1, P2, ...), the document and page it comes from, and a role:
-- "credited": the assessment found this passage evidences part of a practice of this pillar.
-- "seen": read for this pillar; it may or may not bear on a practice.
+- "credited": the assessment found this passage evidences part of a requirement of this pillar.
+- "seen": read for this pillar; it may or may not bear on a requirement.
 - "related": from elsewhere in the documents, close to this pillar (a policy, office, system, programme or record). It \
-may be something to build on; it is never evidence that a practice exists.
+may be something to build on; it is never evidence that a requirement exists.
 - "ai_work": AI work the assessment confirmed the institution already does, from any pillar.
-"close": true marks a real starting point; a passage with "close": false only shares words with the practices.
+"close": true marks a real starting point; a passage with "close": false only shares words with the requirements.
 
 Write:
 - aims: for each phase given, one phrase of at most 30 words that the report prints after "By the end:": what the \
 institution will have in this pillar once that phase is done, in its own terms, starting with the thing itself ("a \
 named office responsible for its digital and AI priority, and a named support contact for each digital service"). \
-Not "The institution will ...", and not a list of the practices.
-- tasks: the work. Every practice id given must appear in exactly one task, and a task covers practices of one phase \
-only. Put practices in one task only where one piece of work genuinely completes them all (at most three); otherwise \
-one task per practice. For each task:
-  - practice_ids: the ids of the practices it completes.
+Not "The institution will ...", and not a list of the requirements.
+- tasks: the work. Every requirement id given must appear in exactly one task, and a task covers requirements of one phase \
+only. Put requirements in one task only where one piece of work genuinely completes them all (at most three); otherwise \
+one task per requirement. For each task:
+  - practice_ids: the ids of the requirements it completes.
   - kind: how the work starts.
-    Each practice not found says what the assessment "found" in the documents: "nothing", "something related" \
+    Each requirement not found says what the assessment "found" in the documents: "nothing", "something related" \
 (not enough to count) or "digital work, not yet AI".
-    "check_first": only on a Stage 1 result, and only for practices where nothing was found. Before the follow-up \
+    "check_first": only on a Stage 1 result, and only for requirements where nothing was found. Before the follow-up \
 questions, not found in the documents is not the same as not done: the institution may do it without having \
 written it down. The action opens with Confirm, Check or Verify and says what record would show it; how says what to \
 put in place only if the check finds nothing.
-    "extend": the institution has something to build on: a practice partly in place (the task completes exactly \
+    "extend": the institution has something to build on: a requirement partly in place (the task completes exactly \
 what "still_missing" lists, in the institution's terms, and never redoes what is in place), or something related or \
 digital work found, which the task takes further.
     "start": nothing found and nothing in the passages is a fair starting point (on a final result, the follow-up \
 questions have already asked); the first simple version that would count. builds_on is then empty.
   - scope: the size of a first version that would count, as a proposal for the institution to confirm, at most 20 \
 words ("two departments, one existing course each, in the next semester"; "the student information system"). Small \
-numbers (one to five) are allowed here and only here. Empty where the practice is institution-wide by nature (a \
+numbers (one to five) are allowed here and only here. Empty where the requirement is institution-wide by nature (a \
 policy, a register).
   - action: one sentence of at most 20 words, opening with a verb (Extend, Adopt, Document, Establish, Assign, \
 Introduce, Integrate ...), saying what the institution should do in its own terms: its own offices, programmes, \
-systems and documents where the passages name them. Not a copy of the practice.
+systems and documents where the passages name them. Not a copy of the requirement.
   - how: at most two sentences (45 words together): the approach in brief. The suggested implementation, written \
 next, carries it out step by step and is what the reader sees, so this is its brief, not a step.
   - builds_on: a short noun phrase of at most 15 words naming what the task builds on, as the passages name it. Empty \
@@ -314,9 +314,9 @@ Further rules:
 something no passage shows.
 - No quotations: never copy words from the passages inside quotation marks.
 - Keep each task in proportion: a first version that would count, never a large new budget, structure or programme.
-- No codes or ids (other than in practice_ids), scores, months, dates or internal words (requirement, indicator, \
-credit, rubric, passage, phase) in any text.
-- Do not decide whether a practice is in place; the statuses are given."""
+- No codes or ids (other than in practice_ids), scores, months, dates or internal words (credit, \
+rubric, passage, phase) in any text.
+- Do not decide whether a requirement is in place; the statuses are given."""
 
 
 def prompt(word='institution'):
@@ -460,13 +460,13 @@ def validate(given, back, output):
         found = []
         unknown = [i for i in ids if i not in stage_of_short]
         if not ids:
-            found.append(f'{where}: name the practices it completes in practice_ids.')
+            found.append(f'{where}: name the requirements it completes in practice_ids.')
         if unknown:
             found.append(f'{where}: practice_ids {unknown} were not given.')
         if len(ids) > MAX_PER_TASK:
-            found.append(f'{where}: at most {MAX_PER_TASK} practices in one task.')
+            found.append(f'{where}: at most {MAX_PER_TASK} requirements in one task.')
         if len({stage_of_short.get(i) for i in ids if i in stage_of_short}) > 1:
-            found.append(f'{where}: a task covers practices of one phase only.')
+            found.append(f'{where}: a task covers requirements of one phase only.')
         if not action:
             found.append(f'{where}: action is empty.')
         elif len(action.split()) > ACTION_WORDS:
@@ -479,9 +479,9 @@ def validate(given, back, output):
             if action and action.split()[0].strip(',.') not in CHECK_VERBS:
                 found.append(f'{where}: a check_first action opens with Confirm, Check or Verify.')
             if ids and all(i in partly for i in ids):
-                found.append(f'{where}: check_first is for practices not found; one partly in place is extend.')
+                found.append(f'{where}: check_first is for requirements not found; one partly in place is extend.')
             elif any(i in partly or found_of.get(i, 'nothing') != 'nothing' for i in ids):
-                found.append(f'{where}: check_first is only for practices where nothing was found; where something '
+                found.append(f'{where}: check_first is only for requirements where nothing was found; where something '
                              f'related was found, extend it.')
             if final:
                 found.append(f'{where}: this is the final result: the follow-up questions have already checked, so '
@@ -529,11 +529,11 @@ def validate(given, back, output):
     tasks = kept
     twice = sorted(i for i, ns in covered.items() if len(ns) > 1)
     if twice:
-        problems.append(f'practices {twice} are in more than one task; each belongs to exactly one.')
+        problems.append(f'requirements {twice} are in more than one task; each belongs to exactly one.')
         tasks = [t for t in tasks if not any(back_id in {back[i] for i in twice} for back_id in t['practice_ids'])]
     left = sorted(set(stage_of_short) - set(covered))
     if left:
-        problems.append(f'practices {left} are in no task; every practice given belongs to exactly one.')
+        problems.append(f'requirements {left} are in no task; every requirement given belongs to exactly one.')
     return aims, tasks, problems
 
 
@@ -591,7 +591,7 @@ STEPS_TASK = """Your task: a suggested implementation for each task of ONE pilla
 plan: the steps an administrator could follow to carry the task out, so they know exactly where to start.
 
 You receive the pillar; its tasks, each with an id (T1, T2, ...), what to do ("action"), the approach in brief \
-("approach"), what it builds on, who leads it, and the practices it completes, each with its standard and when it \
+("approach"), what it builds on, who leads it, and the requirements it completes, each with its standard and when it \
 counts as done; passages from the institution's own documents (roles as in the plan: credited, seen, related, \
 ai_work; "close" marks a real starting point); and, on a later request, the steps already written for other tasks.
 
@@ -612,15 +612,15 @@ to keep"; nothing is sent anywhere.
 it produces. Use the names the passages give. Where they name none, describe the kind of thing in plain lower-case \
 words ("the office responsible for IT", "a plagiarism-detection service", "the department's staff meeting"), never a \
 brand, product or organisation the passages do not name.
-- The last step's "record" is the one that shows the practice done, as its "done when" line describes; the step \
+- The last step's "record" is the one that shows the requirement done, as its "done when" line describes; the step \
 says who keeps it.
-- Stay inside the task: nothing its practices do not ask for.
+- Stay inside the task: nothing its requirements do not ask for.
 - In proportion: existing bodies, meetings, documents and systems first.
-- Where a practice genuinely needs spending, hiring, a purchase or outside help (computing, a tool, a trainer), \
+- Where a requirement genuinely needs spending, hiring, a purchase or outside help (computing, a tool, a trainer), \
 recommend it the way a careful finance office would expect, in this order: first check what the institution already \
 has that could serve (an existing licence, system, staff member or partnership, or a free or shared option); then \
 propose the smallest version that would count (a pilot, one department, a short-term arrangement); say what it is \
-for and which practice it serves; put it as a short proposal to the body that approves such spending (named in the \
+for and which requirement it serves; put it as a short proposal to the body that approves such spending (named in the \
 passages, else "the body that approves the institution's budget"); and keep the record of the decision. Never an \
 amount, salary or supplier the passages do not give, and never spending where existing means would do.
 - No numbers of people, days, sessions, amounts or percentages unless a passage gives them. No legal or regulatory \

@@ -31,14 +31,14 @@ LABELS = ('supported', 'overstated', 'unsupported', 'judgement')
 
 PROMPT = """You check an AI readiness assessment report before it goes to an institution's leadership. A writer \
 has drafted each item below from evidence: quotations from the institution's own documents, and the assessment's \
-result for each practice (in place, partly in place or not found). You did not write it. Read each item beside \
+result for each requirement (in place, partly in place or not found). You did not write it. Read each item beside \
 its evidence and label it.
 
 Labels:
 - supported: the evidence and the results carry everything the item says.
 - overstated: part of it is true, but it claims more than the evidence: a regular or annual practice from one \
 instance, the whole institution from one department or programme, a policy "in force" from a draft, "established", \
-"systematic" or "fully" for a practice that is only partly in place, a result or effect the evidence does not \
+"systematic" or "fully" for a requirement that is only partly in place, a result or effect the evidence does not \
 report.
 - unsupported: the evidence does not show what it says: a name, office, system, document, partner, number or event \
 that is in none of the evidence, or a claim the quotations do not make. A full name written out for an \

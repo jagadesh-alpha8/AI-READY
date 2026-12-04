@@ -49,7 +49,7 @@ export function PracticeStrip({ a }: { a: ScreenCard }) {
         {Array.from({ length: partly }, (_, i) => <i key={`p${i}`} className="p" />)}
         {Array.from({ length: none }, (_, i) => <i key={`n${i}`} />)}
       </span>
-      <span>Of {total} practices: {a.in_place} {status('shown').toLowerCase()}, {partly} {status('partly').toLowerCase()}, {none} {status('missing').toLowerCase()}</span>
+      <span>Of {total} requirements: {a.in_place} {status('shown').toLowerCase()}, {partly} {status('partly').toLowerCase()}, {none} {status('missing').toLowerCase()}</span>
     </div>
   );
 }
@@ -217,7 +217,7 @@ export function PillarBodyV6({ a }: { a: ScreenCard }) {
           {c.strengths.length ? <ul>{c.strengths.map((x, i) => <li key={i}>{x.text}{x.source && <cite> {x.source}</cite>}</li>)}</ul>
             : <p className="muted">Nothing yet in the documents submitted.</p>}</div>
         <div><div className="v6-kicker">{label('gaps')}</div>
-          {c.gaps.length ? <ul>{c.gaps.map((g, i) => <li key={i}>{g}</li>)}</ul> : <p className="muted">Every practice in this pillar is in place.</p>}</div>
+          {c.gaps.length ? <ul>{c.gaps.map((g, i) => <li key={i}>{g}</li>)}</ul> : <p className="muted">Every requirement in this pillar is in place.</p>}</div>
       </div>
       {a.step && <div className="v6-rec"><div className="v6-kicker g">{label('recommended_step')}</div><StepRows s={a.step} /></div>}
     </div>

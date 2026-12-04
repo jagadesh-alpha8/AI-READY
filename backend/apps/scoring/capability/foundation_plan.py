@@ -85,7 +85,7 @@ def build_foundation_plan(rubric, records, result):
             'existing_strengths': related, 'depends_on': list(dependencies), 'suggested_role': role,
             'status': 'verify_before_implementation' if unresolved else 'documented_development_need',
             'evidence_steps': ([
-                'Check which of the listed practices already operate for the stated population and period; retain supporting records.',
+                'Check which of the listed requirements already operate for the stated population and period; retain supporting records.',
                 'Separate confirmed provision, documented shortfalls and unresolved questions before choosing an intervention.'
             ] if unresolved else []),
             'improvement_steps': list(steps),
@@ -96,7 +96,7 @@ def build_foundation_plan(rubric, records, result):
             'conditional': bool(unresolved), 'automatic_points': False})
         if unresolved:
             questions.append({'id': key, 'title': title, 'condition_ids': unresolved,
-                'question': 'Which of these practices already operate, which are explicitly absent, and which cannot yet be established? Provide the scope, period and supporting records.',
+                'question': 'Which of these requirements already operate, which are explicitly absent, and which cannot yet be established? Provide the scope, period and supporting records.',
                 'requirements': [conditions[cid]['text'] for cid in unresolved],
                 'answer_policy': 'This is a review prompt, not a scoring input. Only a fresh supported assessment changes the baseline.'})
     active_ids = {g['id'] for g in goals}

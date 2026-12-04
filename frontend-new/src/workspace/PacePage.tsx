@@ -120,7 +120,7 @@ function Body({ sprint }: { sprint: Sprint }) {
               <div className="route-content">
                 <div className="duration">{d.label}</div>
                 <p>{d.scope}.</p>
-                <small>{d.practices} practice{d.practices === 1 ? '' : 's'} to put in place</small>
+                <small>{d.practices} requirement{d.practices === 1 ? '' : 's'} to put in place</small>
                 <p className="route-projection">If all are found in place: <ProjectionText projection={d.projection} /></p>
               </div>
             </button>
@@ -128,7 +128,7 @@ function Body({ sprint }: { sprint: Sprint }) {
         })}
       </div>
       <p className="muted" style={{ fontSize: 13, margin: '14px 0 0' }}>
-        The scores are estimates: they assume every practice in the plan is found in place at the next assessment.
+        The scores are estimates: they assume every requirement in the plan is found in place at the next assessment.
         Confirm staff time, budget and purchasing before committing.
       </p>
 
@@ -199,7 +199,7 @@ function Body({ sprint }: { sprint: Sprint }) {
 export function RecordsNote() {
   return (
     <p className="plan-records"><strong>Keep the records these steps produce.</strong> Completing a task here does not
-      change the score. A practice counts when a document shows it, so the records are what the next assessment reads.
+      change the score. A requirement counts when a document shows it, so the records are what the next assessment reads.
       Send them with your documents then.</p>
   );
 }
@@ -209,14 +209,14 @@ function WritingStatus({ data, onRetry }: { data: TransformationPlanResponse; on
     return (
       <Notice tone="info">
         Writing your plan for every pillar. This takes a few minutes, and happens once: every time scale then reads the
-        same plan. You can leave this page and come back. Until then, each practice is shown in its plain form.
+        same plan. You can leave this page and come back. Until then, each requirement is shown in its plain form.
       </Notice>
     );
   }
   if (data.status === 'failed') {
     return (
       <Notice tone="error">
-        The plan could not be written{data.job?.detail ? `: ${data.job.detail}` : ''}. Each practice is shown in its plain form.{' '}
+        The plan could not be written{data.job?.detail ? `: ${data.job.detail}` : ''}. Each requirement is shown in its plain form.{' '}
         <button className="text-btn" onClick={onRetry}>Try again</button>
       </Notice>
     );
@@ -237,13 +237,13 @@ function PillarPlan({ pillar, open }: { pillar: PlanPillarView; open: boolean })
       <summary>
         <span className="plan-pillar-number">{pillar.number}</span>
         <span className="plan-pillar-title"><strong>Pillar {pillar.number}: {pillar.name}</strong>
-          <small>{pillar.tasks.length ? `${pillar.tasks.length} task${pillar.tasks.length === 1 ? '' : 's'} · ${practices} practice${practices === 1 ? '' : 's'}` : 'Nothing to do at this time scale'}</small>
+          <small>{pillar.tasks.length ? `${pillar.tasks.length} task${pillar.tasks.length === 1 ? '' : 's'} · ${practices} requirement${practices === 1 ? '' : 's'}` : 'Nothing to do at this time scale'}</small>
         </span>
       </summary>
       <div className="plan-pillar-body">
         {pillar.tasks.length === 0 && (
-          <p className="muted">{pillar.open === 0 ? 'Every practice in this pillar is already in place.'
-            : `The ${pillar.beyond} practice${pillar.beyond === 1 ? '' : 's'} still open here come${pillar.beyond === 1 ? 's' : ''} in a longer time scale.`}</p>
+          <p className="muted">{pillar.open === 0 ? 'Every requirement in this pillar is already in place.'
+            : `The ${pillar.beyond} requirement${pillar.beyond === 1 ? '' : 's'} still open here come${pillar.beyond === 1 ? 's' : ''} in a longer time scale.`}</p>
         )}
         {pillar.dimensions && pillar.dimensions.length > 0 && <DimensionStandings dimensions={pillar.dimensions} />}
         {phases.map((phase) => (
@@ -257,7 +257,7 @@ function PillarPlan({ pillar, open }: { pillar: PlanPillarView; open: boolean })
           </section>
         ))}
         {pillar.tasks.length > 0 && pillar.beyond > 0 && (
-          <p className="muted" style={{ fontSize: 13 }}>{pillar.beyond} more practice{pillar.beyond === 1 ? '' : 's'} in this pillar come{pillar.beyond === 1 ? 's' : ''} in a longer time scale.</p>
+          <p className="muted" style={{ fontSize: 13 }}>{pillar.beyond} more requirement{pillar.beyond === 1 ? '' : 's'} in this pillar come{pillar.beyond === 1 ? 's' : ''} in a longer time scale.</p>
         )}
       </div>
     </details>
@@ -348,12 +348,12 @@ export function DimensionStandings({ dimensions }: { dimensions: DimensionStandi
   return (
     <div className="plan-standing">
       <h4>Where this pillar stands</h4>
-      <p className="muted plan-standing-note">Each of the pillar's dimensions is assessed at three levels. The plan
+      <p className="muted plan-standing-note">Each of the pillar's indicators is assessed at three levels. The plan
         starts with the earliest level not yet in place.</p>
       <div className="plan-standing-scroll">
         <table className="plan-standing-table">
           <thead>
-            <tr><th scope="col"><span className="sr-only">Dimension</span></th>
+            <tr><th scope="col"><span className="sr-only">Indicator</span></th>
               {levels.map((l) => <th key={l.key} scope="col"><strong>{l.name}</strong><small>{l.gloss}</small></th>)}</tr>
           </thead>
           <tbody>

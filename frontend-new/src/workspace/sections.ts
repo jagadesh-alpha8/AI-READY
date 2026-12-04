@@ -34,7 +34,7 @@ export const SECTIONS: Section[] = [
       { page: 'assessment', label: 'Run and publish', staff: true, title: 'Run and publish', text: 'Run the assessment, and choose which result the college sees.' },
       { page: 'baseline', label: 'Baseline approval', staff: true }] },
   { key: 'results', icon: 'chart', label: 'Results', eyebrow: 'Your result', title: 'The nine pillars',
-    text: 'Numbered 1 to 9. Open a pillar for its findings and four dimensions, and a dimension for its six practices.',
+    text: 'Numbered 1 to 9. Open a pillar for its findings and four indicators, and an indicator for its six requirements.',
     tabs: [{ page: 'areas', label: 'Pillars' },
       { page: 'reports', label: 'Reports', title: 'Your reports', text: 'The leadership report and the detailed report, as PDF files.' },
       // The old Summary repeated the Overview (merged design, 27 Nov); its address still works.
@@ -47,7 +47,7 @@ export const SECTIONS: Section[] = [
         text: 'Paste your own AI plan: what in it would count, what would not yet, and what we would change. A limited number of checks per assessment.' },
       { page: 'pathway', label: 'Your pathway', hidden: true },
       { page: 'goals', label: 'Goals and tasks', title: 'Goals and tasks',
-        text: 'Your transformation plan as work you can assign and track, one goal for each pillar. A practice counts as in place once a published result finds its record.' }] },
+        text: 'Your transformation plan as work you can assign and track, one goal for each pillar. A requirement counts as in place once a published result finds its record.' }] },
   { key: 'benchmarks', icon: 'target', label: 'Benchmarks', eyebrow: 'InGage staff', title: 'Benchmarks', staff: true,
     text: 'How the institution compares, the mapping to regulators, and the benchmark library.',
     tabs: [{ page: 'benchmark', label: 'Benchmark comparison' }, { page: 'compliance', label: 'Compliance' },

@@ -13,7 +13,7 @@ const ROOT = new URL('..', import.meta.url).pathname;
 const FILES = [
   ...readdirSync(join(ROOT, 'workspace')).filter((f) => f.endsWith('.tsx') && !['V5.tsx'].includes(f)).map((f) => `workspace/${f}`),
   'workspace/sections.ts', 'navigation.ts', 'components/AuthLayout.tsx',
-  'pages/Login.tsx', 'pages/Help.tsx', 'pages/Reports.tsx', 'pages/GoalsTasks.tsx',
+  'pages/Login.tsx', 'pages/Help.tsx', 'pages/Reports.tsx', 'pages/GoalsTasks.tsx', 'pages/Questionnaire.tsx',
 ];
 const WORDS: [RegExp, string][] = [
   [/(?<![.\w_'])evidenced\b(?!['_])/i, '"evidenced": say in place, partly in place or not found'],
@@ -23,6 +23,11 @@ const WORDS: [RegExp, string][] = [
   [/\baudit sprint\b/i, '"audit sprint"'],
   [/\blevel and stars\b|\bthe nine areas\b/i, 'the earlier vocabulary'],
   [/To submit\b/, 'nothing is submitted: "Record to keep"'],
+  // 4 Dec 2026 (Harsha): pillars, indicators and requirements again; the sentence a requirement is judged against is
+  // its "Expected standard". The patterns catch the words as prose, not the code's own names (t.practices).
+  [/\b(a|an|the|each|every|six|four|216|of|more) (practices?|dimensions?)\b/i, 'say indicator or requirement'],
+  [/(?<![.\w])(practices?|dimensions?) (in|of|that|to|shown|counts?|come)\b/i, 'say indicator or requirement'],
+  [/>Standard</, '"Expected standard"'],
 ];
 
 /** The file's text without comments (line comments, block comments, JSX comments). */

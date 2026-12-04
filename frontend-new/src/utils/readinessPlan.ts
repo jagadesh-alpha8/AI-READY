@@ -28,7 +28,7 @@ export const stageName = (stage: string | null | undefined) => (stage === 'final
 /** "2 of 5 practices in place". */
 export function practicesLine(goal: Pick<ReadinessGoal, 'practices' | 'practices_shown'>): string {
   const n = goal.practices.length;
-  return `${goal.practices_shown} of ${n} practice${n === 1 ? '' : 's'} in place`;
+  return `${goal.practices_shown} of ${n} requirement${n === 1 ? '' : 's'} in place`;
 }
 
 /** A pillar's line on Goals and tasks (3 Dec 2026): its tasks done out of the plan's tasks for it, and how many of
@@ -40,7 +40,7 @@ export function tasksLine(goal: Pick<ReadinessGoal, 'tasks' | 'dimensions'>, inP
   const total = dims.reduce((n, d) => n + d.practices, 0);
   const inPlace = dims.reduce((n, d) => n + d.evidenced, 0);
   const tasks = `${done} of ${inPace} task${inPace === 1 ? '' : 's'} done`;
-  return total ? `${tasks} · at the last assessment, ${inPlace} of this pillar's ${total} practices were in place` : tasks;
+  return total ? `${tasks} · at the last assessment, ${inPlace} of this pillar's ${total} requirements were in place` : tasks;
 }
 
 /** Tasks first that are not complete, in the plan's order; finished tasks last. */

@@ -694,7 +694,7 @@ function listLabel(q: Layer2Question, topics: Topics) {
   if (q.kind === 'missing') {
     const n = q.condition_ids.length;
     const name = !t ? 'this topic' : /^[A-Z]{2}/.test(t.topic) ? t.topic : t.topic[0].toLowerCase() + t.topic.slice(1);
-    return `What your documents did not show about ${name} (${n} practice${n === 1 ? '' : 's'})`;
+    return `What your documents did not show about ${name} (${n} requirement${n === 1 ? '' : 's'})`;
   }
   const first = q.text.split('\n')[0].split(/(?<=[.?!])\s/)[0];
   return first.length > 120 ? `${first.slice(0, 117).trimEnd()}…` : first;

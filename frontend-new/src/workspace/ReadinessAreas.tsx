@@ -56,7 +56,7 @@ function Body({ sprint }: { sprint: Sprint }) {
           <div className="section-head">
             <div>
               <h2>{a.name}</h2>
-              <p>{a.level.name} · {a.inPlace} of {a.requirements} practices shown in full{a.partly ? `, ${a.partly} in part` : ''}</p>
+              <p>{a.level.name} · {a.inPlace} of {a.requirements} requirements shown in full{a.partly ? `, ${a.partly} in part` : ''}</p>
             </div>
             <div className="ws-row"><Stars stars={a.level.stars} size={18} /><span className="ws-big-number" style={{ fontSize: 24 }}>{whole(a.score)}</span></div>
           </div>

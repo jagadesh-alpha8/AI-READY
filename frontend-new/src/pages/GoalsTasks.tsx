@@ -77,7 +77,7 @@ function GoalsBody({ sprint }: { sprint: Sprint }) {
       <PageHeading page="goals" />
       {msg && <Notice tone={msg.tone} onClose={() => setMsg(null)}>{msg.text}</Notice>}
       <Notice tone="info">
-        Completing a task does not change your score. A practice counts as in place when a new assessment finds its
+        Completing a task does not change your score. A requirement counts as in place when a new assessment finds its
         record in your documents and that result is published.
       </Notice>
       {data.newer_result && data.measured_against && (
@@ -115,8 +115,8 @@ function GoalsBody({ sprint }: { sprint: Sprint }) {
       </div>
 
       {data.goals.length === 0 ? (
-        <Empty title="Every practice is in place" action={<PageLink to="actions">See your steps</PageLink>}>
-          Your published result shows every practice in every pillar.
+        <Empty title="Every requirement is in place" action={<PageLink to="actions">See your steps</PageLink>}>
+          Your published result shows every requirement in every pillar.
         </Empty>
       ) : (
         <div className="action-list">
@@ -195,7 +195,7 @@ function GoalsBody({ sprint }: { sprint: Sprint }) {
 
                     <button className="text-btn" style={{ marginTop: 12 }} aria-expanded={showPractices === g.id}
                       onClick={() => setShowPractices(showPractices === g.id ? null : g.id)}>
-                      {showPractices === g.id ? 'Hide' : 'Show'} the {g.practices.length} practice{g.practices.length === 1 ? '' : 's'} this pillar asks you to show
+                      {showPractices === g.id ? 'Hide' : 'Show'} the {g.practices.length} requirement{g.practices.length === 1 ? '' : 's'} this pillar asks you to show
                     </button>
                     {showPractices === g.id && g.practices.map((p) => (
                       <div key={p.id} className="task-row">

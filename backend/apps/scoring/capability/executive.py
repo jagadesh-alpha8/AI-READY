@@ -38,7 +38,7 @@ TASK = """Your task: the executive summary on page 1 of the report: the conclusi
 
 You receive the overall result (the score out of 100, the rating tier and what it means, and the next rating tier), \
 each pillar's finished card (its score and tier, its headline, verdict, strengths and gaps), the foundational \
-practices not yet evidenced in each pillar (with how much of the overall score they account for), and the \
+requirements not yet evidenced in each pillar (with how much of the overall score they account for), and the \
 recommended next steps already written for this institution.
 
 Write:
@@ -55,11 +55,11 @@ in the sentence.
 - priorities: what stands between the {word} and the next rating tier: up to three priorities, most important first, \
 each a gap in the foundations, in the pillars where most of the distance sits. For each:
   - title: a plain noun phrase of at most eight words naming the gap ("Written rules for using AI", "Named \
-responsibility for data and security"). No verb, no practice label.
+responsibility for data and security"). No verb, no requirement label.
   - text: one sentence of at most 25 words saying, in everyday words, what is missing ("There is no written \
-guidance on AI use, no limit on unsafe use, and no list of the AI tools in use."). Never paste the practices' labels \
+guidance on AI use, no limit on unsafe use, and no list of the AI tools in use."). Never paste the requirements' labels \
 into it: they are table headings, not words for a sentence.
-  - condition_ids: the foundational practices it is about; pillar_codes: their pillars.
+  - condition_ids: the foundational requirements it is about; pillar_codes: their pillars.
   - step_id: the written step that starts it (one of its pillars' steps), or empty when none fits.
 Never say or imply that the priorities alone reach the next tier, and do not name a rating tier in a priority. Leave \
 priorities empty when there is no next tier.
@@ -229,17 +229,17 @@ def check(given, output):
         codes = [c for c in item.get('pillar_codes') or [] if c in pillars]
         ids = [c for c in item.get('condition_ids') or [] if c in foundations]
         if not codes or not ids:
-            problems.append(f'{where}: list its pillars and the foundational practices it is about.')
+            problems.append(f'{where}: list its pillars and the foundational requirements it is about.')
             continue
         if any(foundations[c][0] not in codes for c in ids):
-            problems.append(f'{where}: a practice it lists is not in one of its pillars.')
+            problems.append(f'{where}: a requirement it lists is not in one of its pillars.')
         source = ' '.join(f"{foundations[c][1]['label']} {foundations[c][1]['standard']}" for c in ids)
         if not _grounded(f'{title} {text}', source):
-            problems.append(f'{where}: say what is missing in the words of its practices\' standards.')
+            problems.append(f'{where}: say what is missing in the words of its requirements\' standards.')
         pasted = [foundations[c][1]['label'] for c in foundations
                   if len(foundations[c][1]['label'].split()) >= 2 and foundations[c][1]['label'].lower() in _norm(text)]
         if len(pasted) >= 2:
-            problems.append(f'{where}: pastes practice labels into the sentence ({"; ".join(pasted)}); say in '
+            problems.append(f'{where}: pastes requirement labels into the sentence ({"; ".join(pasted)}); say in '
                             'everyday words what is missing.')
         if not title or _words(title) > MAX_TITLE_WORDS:
             problems.append(f'{where}: title: a plain noun phrase of at most {MAX_TITLE_WORDS} words.')
