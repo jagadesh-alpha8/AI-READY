@@ -48,7 +48,7 @@ function GoalsBody({ sprint }: { sprint: Sprint }) {
         <Empty title={data.reason === 'not_written' || data.reason === 'not_chosen' ? 'Choose a time scale first' : 'Your goals appear once your result is published'}
           action={data.reason === 'not_published' ? undefined : <PageLink to="plan">Choose a time scale</PageLink>}>
           {data.reason === 'not_written' || data.reason === 'not_chosen'
-            ? 'Your goals are made from your transformation plan. Look at the three time scales under Choose a time scale, then choose one. The choice sets the due dates here and stays fixed until the next assessment.'
+            ? 'Your goals are made from your transformation plan. Look at the three time scales under Choose a time scale, then choose one. The choice decides which tasks are in your plan and stays fixed until the next assessment.'
             : data.reason === 'unreadable'
               ? 'The published result could not be read. InGage staff have been shown this message too.'
               : data.staff
@@ -100,8 +100,8 @@ function GoalsBody({ sprint }: { sprint: Sprint }) {
         <div>
           <p className="muted" style={{ margin: 0 }}>
             Made from your {stageName(data.source.stage)}. The plan: <strong>{pace?.duration || data.pace}</strong>,
-            chosen on {date(data.chosen_at || data.starts_on)}{data.chosen_by ? ` by ${data.chosen_by}` : ''}. Due dates count
-            from that day{pace ? `: ${pace.phases.map((p) => `${monthsLabel(p.from, p.to)}, ${phaseWords(p.name).toLowerCase()}`).join('; ')}` : ''}.
+            chosen on {date(data.chosen_at || data.starts_on)}{data.chosen_by ? ` by ${data.chosen_by}` : ''}{pace ? `: ${pace.phases.map((p) => `${monthsLabel(p.from, p.to)}, ${phaseWords(p.name).toLowerCase()}`).join('; ')}` : ''}.
+            Tasks have no due dates unless you set one.
             The time scale stays fixed until the next assessment.
           </p>
         </div>
@@ -111,8 +111,9 @@ function GoalsBody({ sprint }: { sprint: Sprint }) {
         {/* Three counts, each with one meaning (3 Dec 2026): tasks out of the plan's tasks; no practice totals here,
             which counted open practices only and read as "0 of 179" beside a result with 37 in place. */}
         <Stat label="Tasks done" value={`${s.tasks_done} of ${s.tasks}`} note="Mark a task done when its record exists" />
-        <Stat label="Overdue" value={s.tasks_overdue} note="Past their due date and not done" />
-        <Stat label="Next due" value={next ? date(next.due) : '—'} note={next ? `${next.count} task${next.count === 1 ? '' : 's'} due that day` : 'Nothing dated is still open'} />
+        {/* No due dates are set for the college (4 Dec 2026): these show only once someone gives a task a date. */}
+        {next && <Stat label="Overdue" value={s.tasks_overdue} note="Past their due date and not done" />}
+        {next && <Stat label="Next due" value={date(next.due)} note={`${next.count} task${next.count === 1 ? '' : 's'} due that day`} />}
       </div>
 
       {data.goals.length === 0 ? (
@@ -134,7 +135,7 @@ function GoalsBody({ sprint }: { sprint: Sprint }) {
                   <span className="owner" title="Responsible">
                     <i>{g.owner ? initials(g.owner) : '?'}</i>{g.owner || <em>No one named yet</em>}
                   </span>
-                  <span className={`due ${g.overdue ? 'text-danger' : ''}`}>{g.target_date ? `Due ${date(g.target_date)}` : 'Later'}</span>
+                  <span className={`due ${g.overdue ? 'text-danger' : ''}`}>{g.target_date ? `Due ${date(g.target_date)}` : g.tasks.length > 0 && g.tasks.every((t) => t.later) ? 'Later' : ''}</span>
                   {data.editable ? (
                     <select aria-label={`Status of pillar ${g.number}`} value={g.status} disabled={busy}
                       onChange={(e) => void save(() => updateInitiative(g.id, { status: e.target.value as PlanStatus }), 'Pillar updated.')}>
@@ -173,7 +174,7 @@ function GoalsBody({ sprint }: { sprint: Sprint }) {
                                 {t.detail && t.steps.length === 0 && <small className="cell-sub">{t.detail}</small>}
                                 <FactRows rows={[
                                   t.owner ? { label: 'Responsible', text: asName(t.owner) } : { label: 'Suggested lead', text: asName(lead.name) },
-                                  { label: 'Due', text: t.due_date ? `${date(t.due_date)}${t.overdue ? ' (overdue)' : ''}` : 'No date yet' },
+                                  { label: 'Due', text: t.due_date ? `${date(t.due_date)}${t.overdue ? ' (overdue)' : ''}` : '' },
                                   { label: 'Suggested size', text: asName(t.scope) },
                                   { label: 'Builds on', text: asName(t.builds_on) },
                                   { label: 'Comes after', text: t.after?.length ? asName(afterLine(t.after).replace(/^After: /, '')) : '' },

@@ -101,16 +101,15 @@ function Body({ sprint }: { sprint: Sprint }) {
       {chosenPlan ? (
         <div className="pace-chosen" role="status">
           <strong>The plan: {data.durations.find((d) => d.pace === chosenPlan.pace)?.label || chosenPlan.pace}</strong>
-          <p>Chosen on {date(chosenPlan.chosen_at)}{chosenPlan.chosen_by ? ` by ${chosenPlan.chosen_by}` : ''}. Due dates in Goals and
-            tasks count from that day. The choice stays fixed until the next assessment; if it was made by mistake,
+          <p>Chosen on {date(chosenPlan.chosen_at)}{chosenPlan.chosen_by ? ` by ${chosenPlan.chosen_by}` : ''}. The choice stays fixed until the next assessment; if it was made by mistake,
             ask InGage to reset it. The other time scales can still be looked at.</p>
           {staff && <button className="text-btn" disabled={busy} onClick={() => void resetPace()}>Reset the time scale (InGage staff)</button>}
         </div>
       ) : (
         <p style={{ margin: '0 0 14px', maxWidth: 820, lineHeight: 1.55 }}>The same plan at three lengths. Each one works
           through requirements the documents do not yet show in place; a longer one goes further, from setting things up
-          to using them regularly and then checking their results. Look at each, then choose one. <strong>The choice sets
-          the due dates in Goals and tasks and stays fixed until the next assessment.</strong></p>
+          to using them regularly and then checking their results. Look at each, then choose one. <strong>The choice decides
+          which tasks Goals and tasks tracks, and stays fixed until the next assessment.</strong></p>
       )}
       <div className="route-grid" role="tablist" aria-label="Time scale">
         {data.durations.map((d) => {
@@ -156,7 +155,7 @@ function Body({ sprint }: { sprint: Sprint }) {
               {asking === plan.pace && !chosen && (
                 <div className="pace-confirm" role="alertdialog" aria-label="Choose this plan">
                   <strong>Choose the {plan.label} plan?</strong>
-                  <p>Goals and tasks will follow this plan, with due dates counted from today. It cannot be changed
+                  <p>Goals and tasks will follow this plan. It cannot be changed
                     until the next assessment.</p>
                   <div className="ws-row">
                     <button className="primary-action" disabled={busy} onClick={() => void adoptPace(plan.pace)}>Yes, choose it</button>
@@ -166,7 +165,7 @@ function Body({ sprint }: { sprint: Sprint }) {
               )}
               {saved === plan.pace && chosen === plan.pace && (
                 <Notice tone="success" onClose={() => setSaved(null)}>
-                  Goals and tasks now follows the {plan.label} plan, with due dates counted from today.
+                  Goals and tasks now follows the {plan.label} plan.
                 </Notice>
               )}
               {plan.written && (
