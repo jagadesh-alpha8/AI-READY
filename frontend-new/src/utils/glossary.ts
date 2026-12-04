@@ -13,6 +13,8 @@ export const GLOSSARY_VERSION = data.version;
 
 /** {code: name} in rubric order. */
 export const PILLARS: Record<string, string> = Object.fromEntries(data.pillars.map((p) => [p.code, p.name]));
+/** {code: number}: pillars are numbered 1 to 9 everywhere a reader sees them. */
+export const PILLAR_NUMBERS: Record<string, number> = Object.fromEntries(data.pillars.map((p) => [p.code, p.number]));
 export const PILLAR_DEFINITIONS: Record<string, string> = Object.fromEntries(data.pillars.map((p) => [p.code, p.definition]));
 /** The key indicators' names (topics until 30 Nov 2026). */
 export const DIMENSIONS: Record<string, string> = Object.fromEntries(data.dimensions.map((d) => [d.code, d.name]));

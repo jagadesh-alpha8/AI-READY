@@ -48,13 +48,15 @@ export const PAGE_ROLES = {
   onboarding: 'all', // institution-dna (+ sprint-setup actions)
   profile: 'all', // institution-dna
   sprint: ALL_ROLES, // sprint-setup
-  requests: ALL_ROLES, // evidence-requests
+  // Q6 (4 Dec 2026): Requests, Facts to check and Conflicts and gaps are InGage staff's until they are rebuilt for
+  // colleges (after the demo). The server holds them back too (chat A); this only stops the menu offering them.
+  requests: STAFF, // evidence-requests
   uploads: ALL_ROLES, // sprint-upload / sprint-monitor
   evidence: ALL_ROLES, // evidence-intelligence
-  review: ALL_ROLES, // sprint-facts
+  review: STAFF, // sprint-facts (Q6)
   assessment: 'all', // sprint-score
   benchmark: 'all', // benchmark-assessment
-  gaps: ALL_ROLES, // sprint-gaps
+  gaps: STAFF, // sprint-gaps (Q6)
   cri: 'all', // cri-benchmark-intelligence / sprint-score
   pathway: 'all', // benchmark-assessment
   plan: 'all', // transformation-plan
@@ -74,6 +76,7 @@ export const PAGE_ROLES = {
   baseline: ALL_ROLES, // baseline-approval
   questionnaire: ALL_ROLES, // A2 second layer: review items, follow-up questions, additional evidence
   answers: ALL_ROLES, // the follow-up answers given so far (merged website design, 27 Nov)
+  missed: ALL_ROLES, // "Send a document we missed", its own tab since 4 Dec 2026 (Assessment-3)
   actions: 'all', // ai-recommendations: grounded advice and action tracking
   plancompare: 'all', // transformation-plan: compare a written plan with the assessment
   institutions: STAFF, // institution management

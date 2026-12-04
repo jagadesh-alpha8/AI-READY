@@ -19,6 +19,7 @@ import { useState } from 'react';
 import './v5.css';
 import { JOURNEY, useJourney } from './journey';
 import { label } from '../utils/glossary';
+import { reportFileName } from '../utils/reportName';
 
 /** The college's dashboard (Vijay, 23 Nov): the level, what you do well, where to focus, and the next step. */
 export function OverviewPage() {
@@ -45,7 +46,10 @@ function OverviewBody({ sprint }: { sprint: Sprint }) {
   const left = progress?.open ?? 0;
   const closed = !!progress?.final_run_id || view.final;
   const v5 = view.run.next_steps?.presentation;
-  if (v5) return <OverviewV5 v={v5} sprint={sprint} runId={view.run.id} final={view.final} closed={closed} left={progress ? left : null} />;
+  // Questions not planned yet (none on the result): the next-step box says so instead of sending the college to an
+  // empty page (Overview-1, 4 Dec 2026).
+  const waiting = !!questions.data && !progress?.questions && !closed;
+  if (v5) return <OverviewV5 v={v5} sprint={sprint} runId={view.run.id} final={view.final} closed={closed} left={progress ? left : null} waiting={waiting} />;
 
   return (
     <>
@@ -117,14 +121,14 @@ function OverviewBody({ sprint }: { sprint: Sprint }) {
 
       <div className="spacer" />
       <div className="section-head"><div><h2>Where to focus next</h2><p>The areas with the most room to grow, and where to start</p></div>
-        <Link className="text-btn" to={pathOf('actions')}>All recommended actions <Icon name="chevron" size={14} /></Link></div>
+        <Link className="text-btn" to={pathOf('plan')}>Your plan <Icon name="chevron" size={14} /></Link></div>
       <FocusCards view={view} />
 
       {startHere.length > 0 && (
         <>
           <div className="spacer" />
           <div className="section-head"><div><h2>{label('where_to_start')}</h2><p>{label('where_to_start_note')}</p></div>
-            <Link className="text-btn" to={pathOf('actions')}>All recommended actions <Icon name="chevron" size={14} /></Link></div>
+            <Link className="text-btn" to={pathOf('plan')}>Your plan <Icon name="chevron" size={14} /></Link></div>
           <div className="ws-action-list">{startHere.map((a, i) => <ActionCard key={a.key} a={a} n={i + 1} compact />)}</div>
         </>
       )}
@@ -153,17 +157,18 @@ function OverviewBody({ sprint }: { sprint: Sprint }) {
 
 /** The v5 Overview (approved 26 Nov 2026): how to read the page, the result, one next step chosen by the state,
  * one chart of the overall score and the nine areas, the next level, and where to start. */
-function OverviewV5({ v, sprint, runId, final, closed, left }: {
-  v: ScreenView; sprint: Sprint; runId: string; final: boolean; closed: boolean; left: number | null;
+function OverviewV5({ v, sprint, runId, final, closed, left, waiting }: {
+  v: ScreenView; sprint: Sprint; runId: string; final: boolean; closed: boolean; left: number | null; waiting: boolean;
 }) {
   // "Step 4 of 5" in the next-step box says the same as the progress bar above (merged design, 27 Nov).
   const journey = useJourney(sprint);
+  const fileName = (audience: 'summary' | 'detailed') => reportFileName(sprint.institution_name || '', audience, final, journey.shownDate);
   // The v6 layout (approved 1 Dec 2026), when the result carries it: the reports' first page, on the screen.
   if (v.cards.some((c) => c.number)) {
     return (
       <div className="v5">
         {/* The one next step leads, full width, so the rating's scale has the page's width (v6, 1 Dec 2026). */}
-        <NextStepBox v={v} sprintId={sprint.id} runId={runId} final={final} closed={closed} left={left} step={journey.stepNumber} />
+        <NextStepBox v={v} sprintId={sprint.id} runId={runId} final={final} closed={closed} left={left} waiting={waiting} step={journey.stepNumber} fileName={fileName} />
         <div className="v6-page">
           <TitleV6 v={v} kicker={final ? 'Final result' : 'Stage 1 result · from the documents'} />
           <ScaleV6 v={v} />
@@ -172,7 +177,7 @@ function OverviewV5({ v, sprint, runId, final, closed, left }: {
         </div>
         <div className="v6-page"><PillarChartV6 v={v} /></div>
         {v.level.next && v.executive?.priorities.length ? <div className="v6-page"><PathV6 v={v} /></div> : <NextLevelV5 v={v} />}
-        <ReportsStrip sprintId={sprint.id} runId={runId} final={final} />
+        <ReportsStrip sprintId={sprint.id} runId={runId} final={final} fileName={fileName} />
       </div>
     );
   }
@@ -184,18 +189,18 @@ function OverviewV5({ v, sprint, runId, final, closed, left }: {
           <ResultV5 v={v} tag={final ? 'Final result' : 'Stage 1 · from your documents'} />
           <p className="muted v6-docs">Read from the {v.documents.toLocaleString('en-IN')} documents{v.pages ? ` (${v.pages.toLocaleString('en-IN')} pages)` : ''} you sent.</p>
         </div>
-        <NextStepBox v={v} sprintId={sprint.id} runId={runId} final={final} closed={closed} left={left} step={journey.stepNumber} />
+        <NextStepBox v={v} sprintId={sprint.id} runId={runId} final={final} closed={closed} left={left} waiting={waiting} step={journey.stepNumber} fileName={fileName} />
       </div>
       <ChartV5 v={v} />
       <NextLevelV5 v={v} />
       <WhereToStartV5 v={v} />
-      <ReportsStrip sprintId={sprint.id} runId={runId} final={final} />
+      <ReportsStrip sprintId={sprint.id} runId={runId} final={final} fileName={fileName} />
     </div>
   );
 }
 
 /** The reports, on the Overview at both stages (merged design, 27 Nov): Harsha's placement, our PDFs. */
-function ReportsStrip({ sprintId, runId, final }: { sprintId: string; runId: string; final: boolean }) {
+function ReportsStrip({ sprintId, runId, final, fileName }: { sprintId: string; runId: string; final: boolean; fileName: (a: 'summary' | 'detailed') => string }) {
   const { staff } = useAccess();
   const readiness = useResource<ReportReadiness>(() => getReportReadiness(sprintId, runId), `ws-ready:${runId}`);
   const [busy, setBusy] = useState(false);
@@ -204,7 +209,7 @@ function ReportsStrip({ sprintId, runId, final }: { sprintId: string; runId: str
   const get = async (audience: 'summary' | 'detailed') => {
     setBusy(true);
     setFailed(false);
-    try { await downloadCapabilityReport(sprintId, runId, 'pdf', audience); } catch { setFailed(true); } finally { setBusy(false); }
+    try { await downloadCapabilityReport(sprintId, runId, 'pdf', audience, undefined, fileName(audience)); } catch { setFailed(true); } finally { setBusy(false); }
   };
   return (
     <section className="surface surface-pad v6-reports" aria-label="Your reports">
@@ -217,8 +222,8 @@ function ReportsStrip({ sprintId, runId, final }: { sprintId: string; runId: str
       </div>
       {open && (
         <div className="row">
-          <button className="btn" disabled={busy} onClick={() => void get('summary')}>Leadership report (PDF)</button>
-          <button className="btn" disabled={busy} onClick={() => void get('detailed')}>Detailed report (PDF)</button>
+          <button className="btn" disabled={busy} onClick={() => void get('summary')}>Download the leadership report</button>
+          <button className="btn" disabled={busy} onClick={() => void get('detailed')}>Download the detailed report</button>
         </div>
       )}
     </section>
@@ -227,8 +232,9 @@ function ReportsStrip({ sprintId, runId, final }: { sprintId: string; runId: str
 
 /** One main button, by the state (audit finding 11): the final result goes to the board; at Stage 1 the questions
  * are the next step; with the questions closed, the final result is being prepared. */
-function NextStepBox({ v, sprintId, runId, final, closed, left, step }: {
-  v: ScreenView; sprintId: string; runId: string; final: boolean; closed: boolean; left: number | null; step: number;
+function NextStepBox({ v, sprintId, runId, final, closed, left, waiting, step, fileName }: {
+  v: ScreenView; sprintId: string; runId: string; final: boolean; closed: boolean; left: number | null; waiting: boolean; step: number;
+  fileName: (a: 'summary' | 'detailed') => string;
 }) {
   const eb = `Step ${step} of ${JOURNEY.length}: your next step`;
   const { staff } = useAccess();
@@ -239,7 +245,7 @@ function NextStepBox({ v, sprintId, runId, final, closed, left, step }: {
   const get = async (audience: 'summary' | 'detailed') => {
     setBusy(true);
     setFailed(false);
-    try { await downloadCapabilityReport(sprintId, runId, 'pdf', audience); } catch { setFailed(true); } finally { setBusy(false); }
+    try { await downloadCapabilityReport(sprintId, runId, 'pdf', audience, undefined, fileName(audience)); } catch { setFailed(true); } finally { setBusy(false); }
   };
   if (final) {
     return (
@@ -269,12 +275,25 @@ function NextStepBox({ v, sprintId, runId, final, closed, left, step }: {
       </section>
     );
   }
+  if (waiting) {
+    return (
+      <section className="v5-next" aria-label="Your next step">
+        <div className="eb">{eb}</div>
+        <h2>Your follow-up questions are being prepared.</h2>
+        <p>They will appear under Assessment once they are ready. Meanwhile, read your result pillar by pillar and look at your plan.</p>
+        <div className="row">
+          <Link className="btn-ol" to={pathOf('areas')}>Read your result</Link>
+          <Link className="lnk" to={pathOf('plan')}>See your plan</Link>
+        </div>
+      </section>
+    );
+  }
   const more = v.held_whole;
   return (
     <section className="v5-next" aria-label="Your next step">
       <div className="eb">{eb}</div>
       <h2>Answer the follow-up questions, and attach a document to each answer.</h2>
-      <p>{more > 0 ? `The answers can add up to ${more} point${more === 1 ? '' : 's'} to this result. ` : ''}An answer counts only when a document supports it. The final result follows once the questions are closed.{left !== null && left > 0 ? ` ${left} question${left === 1 ? '' : 's'} left.` : ''}</p>
+      <p>{more > 0 ? `The answers can add up to ${more} point${more === 1 ? '' : 's'} to this result. ` : ''}An answer counts only when a document supports it. When you have answered what you can, press “Finish and get the final result” under Assessment; the final result is then prepared.{left !== null && left > 0 ? ` ${left} question${left === 1 ? '' : 's'} left.` : ''}</p>
       <div className="row"><Link className="btn-ol" to={pathOf('questionnaire')}>Answer the questions</Link></div>
     </section>
   );

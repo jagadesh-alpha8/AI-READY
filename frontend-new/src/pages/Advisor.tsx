@@ -39,10 +39,10 @@ function AdvisorBody({ sprint }: { sprint: Sprint }) {
       <Panel className="advisor-panel">
         <form className="advisor-ask" onSubmit={ask}>
           <label className="sr-only" htmlFor="advisor-q">Question</label>
-          <input id="advisor-q" value={question} onChange={(e) => setQuestion(e.target.value)} placeholder="Search this institution's documents…" />
-          <button className="primary-action" disabled={busy || !question.trim()}>{busy ? 'Searching…' : 'Search evidence'}</button>
+          <input id="advisor-q" value={question} onChange={(e) => setQuestion(e.target.value)} placeholder="Search your documents…" />
+          <button className="primary-action" disabled={busy || !question.trim()}>{busy ? 'Searching…' : 'Search'}</button>
         </form>
-        {turns.length === 0 && <Empty title="Search the evidence">For example: “Is there an approved AI policy?” or “How many faculty completed AI training?”</Empty>}
+        {turns.length === 0 && <Empty title="Search your documents">Type a few words to find, for example “AI policy” or “faculty training”. Every passage names its document and page.</Empty>}
         <div className="activity-list">
           {turns.map((t, i) => (
             <div key={i} className="advisor-turn">

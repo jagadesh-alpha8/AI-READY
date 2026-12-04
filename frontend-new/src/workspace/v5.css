@@ -342,3 +342,50 @@
 .v5-st { background: none !important; padding: 0; border-radius: 0; font-size: 12.5px; font-weight: 600; color: var(--g); }
 .v5-st.partly { color: #6b7d17; }
 .v5-st.missing { color: var(--mu); font-weight: 500; }
+
+/* First-time reader walkthrough, 4 Dec 2026 (chat B) */
+/* Overview-4: the score on its marker, inside its band. */
+.v6-scale .axis .v6-marker { position: absolute; top: -26px; transform: translateX(-50%); background: var(--g); color: #fff;
+  font-size: 12px; font-weight: 700; line-height: 1; padding: 4px 6px; border-radius: 3px; white-space: nowrap; }
+.v6-scale .axis .v6-marker::after { content: ""; position: absolute; left: 50%; bottom: -5px; margin-left: -5px;
+  border: 5px solid transparent; border-bottom: 0; border-top-color: var(--g); }
+.v6-scale { padding-top: 26px; }
+/* Q1: the sentence beside a rating on a tier line. */
+.v6-rating .v6-boundary { color: var(--ink6); }
+/* Overview-6: from the priorities to the plan. */
+.v6-plan-link { margin: 4px 0 0; }
+.v6-prio small a { color: inherit; }
+/* Widths-2: on a short laptop screen the next-step box is shorter, so the score is on the first screen. */
+@media (max-height: 820px) and (min-width: 801px) {
+  .v5-next { padding: 18px 22px; gap: 8px; }
+  .v5-next h2 { font-size: 19px; }
+}
+@media (max-width: 800px) {
+  /* Widths-6: each pillar keeps its rating tier on a phone, under its bar. */
+  .v6-chart .crow .tr { display: block; grid-column: 2 / 4; grid-row: 3; text-align: left; font-size: 12px; margin: -4px 0 6px; }
+  .v6-chart .crow.head .tr { display: none; }
+}
+/* Results-1, -7, -8; Q7 (4 Dec 2026) */
+.v6-overall { margin: 0 0 14px; font-size: 15px; }
+.v6-overall span { color: var(--mu2); }
+.v6-matches { display: grid; gap: 14px; }
+.v6-match-topic h3.v6-sub { display: flex; gap: 14px; align-items: baseline; flex-wrap: wrap; }
+.v6-match-topic ul { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 6px; font-size: 14px; }
+.v6-match-topic mark { background: #edf4df; color: inherit; padding: 0 1px; }
+.v6-match-topic .v5-st { margin-left: 8px; font-size: 12px; }
+.v6-drawer .v6-dscore { margin: 4px 0 2px; font-size: 15px; color: var(--g); }
+.v6-level { margin-bottom: 8px; }
+.v6-level-h { font-size: 13px; text-transform: none; color: var(--g); margin: 4px 0 6px; padding-bottom: 4px; border-bottom: 1px solid var(--hair2); }
+.v6-level-h small { font-weight: 400; color: var(--mu2); margin-left: 6px; }
+/* Widths-5, spec 5.3: two thin bars fixed, the heading scrolls with the requirements. */
+.v6-drawer .drawer-top.v6-dbar { min-height: 56px; padding: 8px 12px 8px 20px; align-items: center; gap: 12px; }
+.v6-dbar-t { font-size: 13px; color: var(--mu2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.v6-dbar-t.on { color: var(--ink6); font-weight: 600; }
+.v6-close { min-width: 44px; min-height: 44px; justify-content: center; }
+.v6-dhead { background: #fff; border: 1px solid var(--ln); border-radius: 6px; padding: 16px 18px; }
+.v6-dhead h2 { font-size: 22px; margin: 4px 0; outline: none; }
+.v6-dhead p { margin: 4px 0 0; font-size: 13.5px; }
+.v6-drawer .drawer-bottom.v6-dnav { min-height: 56px; padding: 6px 16px; align-items: center; justify-content: space-between; }
+.v6-drawer .drawer-bottom.v6-dnav button { min-height: 44px; }
+.v6-cm { white-space: nowrap; }
+.v6-cm .v5-mk { display: inline-block; vertical-align: -1px; margin-right: 4px; }

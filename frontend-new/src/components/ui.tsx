@@ -104,7 +104,6 @@ export function Stat({ label, value, note }: { label: string; value: ReactNode; 
       <label>{label}</label>
       <strong>{value}</strong>
       {note && <small>{note}</small>}
-      <span className="mini-line" aria-hidden="true"><i /><i /><i /><i /><i /></span>
     </article>
   );
 }

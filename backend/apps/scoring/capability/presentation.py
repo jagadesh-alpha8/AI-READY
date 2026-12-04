@@ -41,8 +41,10 @@ NUMBER_WORDS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Ei
 
 
 def _priorities_lead(n):
-    """"Three priorities stand", "One priority stands": the opening of the priorities title (glossary priorities_title)."""
-    return f"{NUMBER_WORDS[n]} priorit{'y stands' if n == 1 else 'ies stand'}"
+    """"Three priorities come", "One priority comes": the opening of the priorities title (glossary priorities_title:
+    "... first on the way to the next rating tier"; 4 Dec 2026, Overview-5: they do not by themselves "stand between"
+    the institution and the tier)."""
+    return f"{NUMBER_WORDS[n]} priorit{'y comes' if n == 1 else 'ies come'}"
 
 
 def tier_spread_title(areas):

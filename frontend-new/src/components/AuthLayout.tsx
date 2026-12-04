@@ -9,9 +9,10 @@ import { PILLARS as PILLAR_NAMES } from '../utils/glossary';
 const STEPS = [
   ['Set up', 'The institution and the people taking part'],
   ['Documents', 'Send the documents the assessment reads'],
-  ['Stage 1 result', 'What the documents show, pillar by pillar'],
+  // Sign-in-2 (4 Dec 2026): the Stage 1 result already has a rating, two reports and a plan.
+  ['Stage 1 result', 'Your rating, reports and plan, from the documents alone'],
   ['Follow-up questions', 'Answer, with a document for each answer'],
-  ['Final result', 'The rating, the reports and the plan'],
+  ['Final result', 'The same, confirmed by your answers'],
 ] as const;
 
 /** The nine pillars, as the result and the reports name them (glossary_v1.json): one vocabulary from sign-in on
@@ -23,7 +24,7 @@ export function AuthLayout({ children }: { children: ReactNode }) {
     <div className="auth-page">
       <div className="auth-grid">
         <section className="auth-intro" aria-labelledby="auth-heading">
-          <img className="auth-logo" src={ingageLogo} alt="Ingage" />
+          <img className="auth-logo" src={ingageLogo} alt="InGage" />
           <span className="eyebrow">AI readiness assessment</span>
           <h1 id="auth-heading">How ready is your institution for AI?</h1>
           <p className="auth-lead">InGage reads your institution's documents, rates its AI readiness in nine pillars, and
@@ -43,7 +44,7 @@ export function AuthLayout({ children }: { children: ReactNode }) {
             <span className="eyebrow">The nine pillars</span>
             <ul>{PILLARS.map((p) => <li key={p}>{p}</li>)}</ul>
           </div>
-          <p className="auth-foot">Built by InGage Technologies.</p>
+          <p className="auth-foot">AI-READY by InGage.</p>
         </section>
 
         <section className="auth-card-col">{children}</section>

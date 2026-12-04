@@ -320,3 +320,217 @@
 .ws .plan-pillar > summary::after { content: '+'; margin-left: auto; font-size: 20px; color: var(--green); line-height: 1; }
 .ws .plan-pillar[open] > summary::after { content: '−'; }
 .ws .plan-pillars + .plan-records, .ws .plan-pillar:last-child + .plan-records { margin-top: 18px; }
+
+/* First-time reader walkthrough, 4 Dec 2026 (chat B) */
+/* Widths-1: on a short laptop screen the sidebar scrolls, so the name and Sign out stay reachable. */
+.ws #sidebar { overflow-y: auto; }
+/* Global-11: the initial opens who is signed in and Sign out. */
+.ws .ws-account { position: relative; }
+.ws .ws-account-btn { border: 0; cursor: pointer; }
+.ws .ws-account-menu { position: absolute; right: 0; top: 42px; z-index: 40; background: white; border: 1px solid var(--line);
+  border-radius: 6px; box-shadow: var(--shadow); padding: 14px; min-width: 200px; display: grid; gap: 12px; }
+.ws .ws-account-menu p strong { display: block; font-size: 13px; }
+.ws .ws-account-menu p small { display: block; font-size: 12px; }
+/* Global-11: "Final result" is a step, not a link, until there is one. */
+.ws .ws-progress .ws-step-off { display: inline-flex; align-items: center; gap: 9px; color: var(--muted); font-size: 13px; white-space: nowrap; padding: 6px 0; cursor: default; }
+.ws .ws-progress li.current .ws-step-off { color: var(--ink); font-weight: 650; }
+@media (max-width: 760px) {
+  /* Widths-3: the tabs wrap instead of running off the side. */
+  .ws .tabs { flex-wrap: wrap; row-gap: 12px; white-space: normal; }
+  /* Widths-6: no lone ">" where "Workspace" is hidden. */
+  .ws .crumb svg { display: none; }
+  .ws .header-right .ws-account .avatar { display: inline-grid; }
+}
+@media (prefers-reduced-motion: reduce) { .ws .ws-pulse { animation: none; } }
+/* Institution-1, -5: the profile's lead line; values use the card's width (a long value is no longer three words to a line). */
+.ws .profile-lead { margin: -10px 0 18px; font-size: 14px; }
+.ws .kv.kv-wide { display: grid; grid-template-columns: 1fr; gap: 10px; }
+.ws .kv.kv-wide .kv-row { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 12px; align-items: baseline; }
+@media (max-width: 760px) { .ws .kv.kv-wide .kv-row { grid-template-columns: 1fr; gap: 2px; } }
+.ws .team-note { margin-top: 18px; font-size: 14px; }
+/* Documents-16: plain tick marks, not tick-boxes. */
+.ws .plain-ticks .check-item i { border: 0 !important; background: none !important; color: var(--green); width: auto; height: auto; font-style: normal; font-weight: 700; }
+/* Documents-12: search, pages, and one menu per row. */
+.ws .docs-toolbar { justify-content: space-between; }
+.ws .pager { display: flex; gap: 14px; align-items: center; justify-content: flex-end; margin: 14px 0 0; }
+.ws .row-menu { position: relative; display: inline-block; }
+.ws .row-menu > summary { list-style: none; cursor: pointer; }
+.ws .row-menu > summary::-webkit-details-marker { display: none; }
+.ws .row-menu-list { position: absolute; right: 0; top: calc(100% + 4px); z-index: 20; background: white; border: 1px solid var(--line);
+  border-radius: 6px; box-shadow: var(--shadow); display: grid; min-width: 200px; padding: 6px; }
+.ws .row-menu-list button { border: 0; background: none; text-align: left; padding: 9px 10px; font-size: 13px; border-radius: 4px; }
+.ws .row-menu-list button:hover { background: var(--canvas); }
+.ws .row-menu-list button.danger { color: var(--red); }
+/* Documents-14: after the result, one line instead of the upload box. */
+.ws .docs-after { display: grid; gap: 8px; padding: 8px 4px; font-size: 14px; }
+/* Assessment-5, -6: what happens after sending; one compact line per pillar. */
+.ws .missed-next { margin: 0 0 16px; padding-left: 18px; font-size: 14px; display: grid; gap: 4px; }
+.ws .pillar-pick { border: 0; padding: 0; margin: 0; display: grid; gap: 2px; }
+.ws .pillar-pick legend { font-size: 13px; font-weight: 600; margin-bottom: 8px; }
+.ws .pick-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.ws .pick-row > label { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; flex: 1 1 320px; }
+.ws .pick-row > label b { min-width: 14px; color: var(--green); }
+.ws .pick-row details { font-size: 13px; }
+.ws .pick-row details summary { cursor: pointer; color: var(--green); }
+.ws .pick-row details label { display: flex; gap: 8px; align-items: center; padding: 4px 0 4px 22px; }
+/* Plan-13: the task's number on the same line as its flags and title; one style of pillar number (Results' serif). */
+.ws .plan-task-head { display: inline-flex; margin-right: 10px; vertical-align: baseline; }
+.ws .plan-task-head + .v6-step-title { display: inline; }
+.ws .plan-pillar-number { border: 0; font-family: 'Source Serif 4', Georgia, serif; font-size: 20px; font-weight: 600; }
+/* Plan-14: the records rule leads the plan. */
+.ws .plan-records:first-child, .ws main .plan-records:first-of-type { margin-top: 0; margin-bottom: 16px; }
+
+/* ---- Your plan, merged (spec claude/ai-ready-plan-tab-design-spec-4-dec.md, 4 Dec 2026) ---- */
+.ws .plan-block { margin-top: 28px; }
+.ws .plan-block .v6-kicker { font-size: 11px; font-weight: 650; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin-bottom: 6px; }
+.ws .plan-block .v6-kicker.g { color: var(--green); }
+.ws .plan-block .v6-h { font-family: 'Source Serif 4', Georgia, serif; font-size: 22px; font-weight: 600; margin: 0 0 6px; line-height: 1.3; }
+.ws .plan-records { font-size: 14px; }
+/* 3.3 Where to start: one list, two weights */
+.ws .first-list { margin-top: 14px; border-top: 1px solid var(--line); }
+.ws .first-row { display: grid; grid-template-columns: 44px minmax(0, 1fr) minmax(0, 1.15fr); gap: 20px; padding: 16px 0; border-bottom: 1px solid var(--line); align-items: start; }
+.ws .first-row .n { font-family: 'Source Serif 4', Georgia, serif; font-size: 30px; font-weight: 600; color: var(--green); line-height: 1; }
+.ws .first-row .n.small { font-size: 20px; }
+.ws .first-row .what .t { font-weight: 600; font-size: 15px; }
+.ws .first-row .what p { font-size: 14px; color: var(--muted); }
+.ws .first-row .what .t + p { margin-top: 3px; }
+.ws .first-row .what small { display: block; margin-top: 6px; font-size: 12px; }
+.ws .first-row p { font-size: 14px; }
+.ws .step-panel { background: #f4f8ed; border-radius: 6px; padding: 12px 14px; }
+.ws .first-line { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 8px; font-size: 13px; }
+.ws .first-line a { font-weight: 600; text-decoration: none; }
+.ws .first-lead { display: block; margin-top: 8px; font-size: 13px; }
+.ws .first-divider { padding: 16px 0 4px; border-bottom: 1px solid var(--line); }
+.ws .where-bridge { margin-top: 14px; font-size: 14px; }
+/* 3.4 Time scale */
+.ws .pace-chosen-block, .ws .pace-choose-block { border: 1px solid var(--line); border-radius: 6px; padding: 20px 22px; background: white; }
+.ws .pace-chosen-block { border: 2px solid var(--green); }
+.ws .pace-chosen-top { display: flex; justify-content: space-between; gap: 20px; align-items: flex-start; }
+.ws .pace-chosen-top p { font-size: 14px; color: var(--muted); margin-top: 6px; max-width: 720px; }
+.ws .pace-name { font-size: 18px; display: block; }
+.ws .scale-cards { margin-top: 16px; }
+.ws .scale-card h3 { font-size: 18px; margin: 0; }
+.ws .scale-card p { margin-top: 8px; }
+.ws .route-band.lime { background: var(--olive); color: var(--green); }
+.ws .scale-bar { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin: 14px 0 4px; }
+.ws .scale-bar .seg i { display: block; height: 8px; border-radius: 2px; background: #e8ece8; }
+.ws .scale-bar .seg.on i { background: var(--green); }
+.ws .scale-bar small { display: block; font-size: 11px; margin-top: 5px; line-height: 1.35; }
+.ws .scale-bar small b { display: block; color: var(--ink); font-weight: 600; }
+.ws .scale-counts { font-size: 13px; color: var(--ink) !important; }
+.ws .scale-actions { margin-top: 14px; flex-wrap: wrap; }
+.ws .plan-estimate { font-size: 13px; margin-top: 12px; }
+.ws .pace-looking { display: flex; justify-content: space-between; align-items: center; gap: 16px; border: 2px solid var(--ink); border-radius: 6px; padding: 12px 16px; margin-bottom: 16px; font-size: 14px; }
+/* 3.5 the full plan */
+.ws .plan-head { align-items: flex-end; }
+.ws .plan-suggest-note { font-size: 13px; margin: 0 0 10px; }
+.ws .plan-pillar > summary { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto 20px; gap: 14px; align-items: center; min-height: 64px; }
+.ws .plan-pillar-count { color: var(--muted); font-size: 13px; text-align: right; max-width: 440px; }
+.ws .plan-beyond { font-size: 13px; margin-top: 12px; }
+/* 3.6 Where this pillar stands */
+.ws .standing-key { display: none; }
+.ws .standing-grid { display: grid; font-size: 13.5px; }
+.ws .sg-row { display: grid; grid-template-columns: minmax(0, 1.3fr) repeat(3, minmax(0, 1fr)); border-top: 1px solid #e9eee9; }
+.ws .sg-row > * { padding: 8px 10px 8px 0; }
+.ws .sg-head { border-top: 0; font-size: 12.5px; color: #5a665e; }
+.ws .sg-head strong { display: block; color: var(--ink); font-weight: 600; }
+.ws .sg-head small, .ws .sg-head em { display: block; font-size: 12px; font-style: normal; }
+.ws .sg-head em { color: var(--muted); margin-top: 2px; }
+.ws .sg-head .in-plan { background: #f4f8ed; padding-left: 8px; }
+.ws .sg-head .in-plan em { color: var(--green); font-weight: 600; }
+.ws .sg-cell.in-plan { background: #fafcf6; padding-left: 8px; }
+.ws .sg-row > strong { font-weight: 500; }
+.ws .sg-level { display: none; }
+.ws .sg-val { display: inline-flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; }
+.ws .lvl-partly { flex-basis: 100%; color: var(--muted); font-size: 12px; }
+.ws .lvl-marks { display: inline-flex; gap: 3px; }
+.ws .plan-standing .mark { display: inline-block; width: 11px; height: 11px; border-radius: 50%; border: 2px solid #0c4320; box-sizing: border-box; }
+.ws .plan-standing .mark.shown { background: #0c4320; }
+.ws .plan-standing .mark.partly { background: linear-gradient(90deg, #0c4320 50%, #fff 50%); }
+.ws .plan-standing .mark.not_shown { background: #fff; }
+/* 3.7 task card: number in the title, chips above, "Now" under each done-when line, no side bar */
+.ws .task-cards { list-style: none; padding-left: 0; }
+.ws .plan-task.recommended, .ws .task-card { border-left: 0; padding-left: 0; }
+.ws .task-card { padding: 16px 0; border-top: 1px solid var(--line); }
+.ws .task-card:first-child { border-top: 0; }
+.ws .task-card.focused { background: #fafcf6; }
+.ws .task-title { display: block; font-size: 15px; }
+.ws .plan-chips { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
+.ws .plan-chip { display: inline-block; font-size: 11px; padding: 3px 7px; border-radius: 4px; background: #f0f2f0; color: #4d5850; font-weight: 600; margin-left: 8px; }
+.ws .plan-chips .plan-chip { margin-left: 0; }
+.ws .task-card .v6-step-rows .row { grid-template-columns: 130px minmax(0, 1fr); }
+.ws .done-now { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.ws .done-now li { display: block; }
+.ws .done-now .now { display: flex; gap: 6px; align-items: center; color: var(--muted); font-size: 12px; margin-top: 2px; }
+.ws .done-now .mark { display: inline-block; width: 10px; height: 10px; border-radius: 50%; border: 2px solid #0c4320; box-sizing: border-box; }
+.ws .done-now .mark.shown { background: #0c4320; }
+.ws .done-now .mark.partly { background: linear-gradient(90deg, #0c4320 50%, #fff 50%); }
+/* 4 Goals and tasks */
+.ws .goals-rule { font-size: 14px; margin: -10px 0 16px; }
+.ws .goals-strip { display: grid; grid-template-columns: 2fr repeat(3, 1fr); background: white; border: 1px solid var(--line); border-radius: 6px; margin-bottom: 22px; }
+.ws .goals-strip > div { padding: 16px 18px; border-right: 1px solid var(--line); display: grid; gap: 4px; align-content: start; }
+.ws .goals-strip > div:last-child { border-right: 0; }
+.ws .goals-strip small { font-size: 12px; }
+.ws .goals-strip strong { font-size: 20px; font-weight: 600; color: var(--green); }
+.ws .goals-strip .gs-scale strong { font-size: 16px; color: var(--ink); }
+.ws .goals-strip span { font-size: 12px; color: var(--muted); }
+.ws .goals-list { background: white; border: 1px solid var(--line); border-radius: 6px; }
+.ws .goals-head, .ws .goal-row-head { display: grid; grid-template-columns: 40px minmax(0, 1fr) 200px 120px; gap: 14px; align-items: center; }
+.ws .goals-head { padding: 10px 18px; font-size: 11px; color: var(--muted); }
+.ws .goals-head span:first-child { grid-column: 1 / 3; }
+.ws .goal-row { border-top: 1px solid var(--line); }
+.ws .goal-row-head { width: 100%; border: 0; background: none; text-align: left; padding: 14px 18px; min-height: 64px; }
+.ws .goal-row-head:hover { background: #fafcf7; }
+.ws .gr-name strong { display: block; font-size: 14px; }
+.ws .gr-name small { display: block; margin-top: 3px; }
+.ws .gr-lead, .ws .gr-due { font-size: 13px; }
+.ws .gr-lead em { color: var(--muted); font-style: normal; }
+.ws .goal-body { padding: 4px 18px 18px 72px; display: grid; gap: 10px; justify-items: start; }
+.ws .goal-body > p { font-size: 13px; }
+.ws .goal-tasks { list-style: none; margin: 0; padding: 0; width: 100%; }
+.ws .goal-task { border-top: 1px solid var(--line); padding: 20px 0; }
+.ws .gt-title { display: flex; justify-content: space-between; gap: 16px; align-items: flex-start; }
+.ws .gt-title strong { font-size: 14.5px; flex: 1; }
+.ws .gt-controls { display: inline-flex; gap: 12px; align-items: center; flex-shrink: 0; }
+.ws .gt-meta { display: flex; gap: 8px 22px; flex-wrap: wrap; align-items: center; margin-top: 8px; font-size: 13px; }
+.ws .gt-meta small { color: var(--muted); margin-right: 4px; }
+.ws .gt-meta em { color: var(--muted); font-style: normal; }
+.ws .gt-more { margin-top: 8px; }
+.ws .gt-detail { margin-top: 8px; }
+.ws .gt-howto { font-size: 13px; margin-top: 8px; }
+.ws .gt-howto small { color: var(--muted); display: inline-block; width: 130px; }
+.ws .goal-later { width: 100%; border-top: 1px solid var(--line); padding-top: 12px; font-size: 13px; }
+.ws .goal-later summary { cursor: pointer; }
+.ws .goal-later h5 { margin: 10px 0 4px; font-size: 12px; color: var(--muted); }
+.ws .goal-later ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
+
+/* 5 phones */
+@media (max-width: 760px) {
+  .ws .first-row { grid-template-columns: 32px minmax(0, 1fr); gap: 10px 12px; }
+  .ws .first-row > :last-child { grid-column: 1 / -1; }
+  .ws .first-line { flex-direction: column; gap: 4px; }
+  .ws .pace-chosen-top, .ws .pace-looking { flex-direction: column; align-items: stretch; }
+  .ws .plan-pillar > summary { grid-template-columns: 30px minmax(0, 1fr) 16px; }
+  .ws .plan-pillar-count { grid-column: 2; grid-row: 2; text-align: left; }
+  /* 5.2 Where this pillar stands, stacked: no table, no sideways scroll */
+  .ws .standing-key { display: block; background: #f6f8f6; border-radius: 6px; padding: 8px 10px; font-size: 12.5px; margin-bottom: 8px; }
+  .ws .standing-key p { margin: 2px 0; }
+  .ws .sg-head { display: none; }
+  .ws .sg-row { grid-template-columns: 1fr; padding: 8px 0; }
+  .ws .sg-row > strong { padding-bottom: 4px; }
+  .ws .sg-cell { display: grid; grid-template-columns: minmax(0, 1fr) 150px; padding: 4px 6px; }
+  .ws .sg-cell.in-plan { background: #f1f6e7; }
+  .ws .sg-level { display: block; }
+  .ws .task-card .v6-step-rows .row { grid-template-columns: 1fr; gap: 2px; }
+  .ws .goals-strip { grid-template-columns: 1fr 1fr; }
+  .ws .goals-strip .gs-scale { grid-column: 1 / -1; border-right: 0; border-bottom: 1px solid var(--line); }
+  .ws .goals-head { display: none; }
+  .ws .goal-row-head { grid-template-columns: 30px minmax(0, 1fr); }
+  .ws .gr-lead, .ws .gr-due { grid-column: 2; font-size: 12px; }
+  .ws .goal-body { padding-left: 18px; }
+  .ws .gt-title { flex-direction: column; gap: 8px; }
+  .ws .gt-howto small { width: auto; display: block; }
+}
+.ws .goal-body { justify-items: stretch; }
+.ws .goal-body > button { justify-self: start; }
+.ws .gt-controls select { min-width: 140px; }

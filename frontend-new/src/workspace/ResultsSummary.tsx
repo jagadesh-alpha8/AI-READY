@@ -57,7 +57,7 @@ function Body({ sprint }: { sprint: Sprint }) {
       <StrengthCards view={view} />
       <div className="spacer" />
       <div className="section-head"><div><h2>Where to focus next</h2></div>
-        <Link className="text-btn" to={pathOf('actions')}>All recommended actions <Icon name="chevron" size={14} /></Link></div>
+        <Link className="text-btn" to={pathOf('plan')}>Your plan <Icon name="chevron" size={14} /></Link></div>
       <FocusCards view={view} />
       <div className="spacer" />
       <div className="callout"><Icon name="download" />

@@ -5,10 +5,11 @@
  * buttons) may address the reader; any block that shows a finding is the report's, in the third person.
  */
 import { Link } from 'react-router-dom';
-import { pathOf } from '../navigation';
+import { pathOf, resultsLink } from '../navigation';
 import type { ScreenCard, ScreenStep, ScreenView } from '../types/capability';
-import { label, status } from '../utils/glossary';
+import { label } from '../utils/glossary';
 import { asName } from '../utils/lines';
+import { countLine, plainSource } from '../utils/practices';
 
 export const round = (n: number | null | undefined) => Math.round(n ?? 0);
 const clamp = (n: number) => Math.max(0, Math.min(100, n));
@@ -50,9 +51,36 @@ export function PracticeStrip({ a }: { a: ScreenCard }) {
         {Array.from({ length: partly }, (_, i) => <i key={`p${i}`} className="p" />)}
         {Array.from({ length: none }, (_, i) => <i key={`n${i}`} />)}
       </span>
-      <span>Of {total} requirements: {a.in_place} {status('shown').toLowerCase()}, {partly} {status('partly').toLowerCase()}, {none} {status('missing').toLowerCase()}</span>
+      <span>Of {total} requirements: {countLine(a.in_place, partly, none)}</span>
     </div>
   );
+}
+
+/** Where the score's marker sits on the 0-100 axis: at the score, but never on a tier line itself, so the reader can
+ * see which band it is in (Overview-4, 4 Dec 2026). */
+export function markerAt(v: Pick<ScreenView, 'confirmed_whole' | 'levels' | 'level_index'>): number {
+  const tier = v.levels[v.level_index];
+  const from = tier?.from ?? 0;
+  const to = tier?.to ?? 100;
+  return clamp(Math.min(Math.max(v.confirmed_whole, from + 1), to - 0.5));
+}
+
+/** Q1 (4 Dec 2026): at Stage 1, a sentence beside the rating when the score is within two points of a tier line, since
+ * the follow-up answers can move it either way. Null otherwise, and always null for a final result. */
+export function boundaryLine(v: Pick<ScreenView, 'stage1' | 'confirmed_whole' | 'levels' | 'level_index'>): string | null {
+  if (!v.stage1) return null;
+  const s = v.confirmed_whole;
+  const tier = v.levels[v.level_index];
+  const below = v.levels[v.level_index - 1];
+  const above = v.levels[v.level_index + 1];
+  if (!tier) return null;
+  if (below && s - tier.from <= 2) {
+    return `${s} is ${s === tier.from ? 'the first point' : 'just inside'} of ${tier.name}, close to the line with ${below.name}. The follow-up answers can move the score either way, so the final result settles the tier.`;
+  }
+  if (above && above.from - s <= 2) {
+    return `${s} is close to the next rating tier, ${above.name}, which begins at ${above.from}. The final result settles the tier.`;
+  }
+  return null;
 }
 
 /** The governing sentence as the page's title. */
@@ -68,16 +96,20 @@ export function TitleV6({ v, kicker }: { v: ScreenView; kicker: string }) {
 /** The score, and the five rating tiers as the axis of its bar, each with its definition. */
 export function ScaleV6({ v }: { v: ScreenView }) {
   const held = v.stage1 && v.held_whole > 0;
+  const boundary = boundaryLine(v);
   return (
     <section className="v6-rating" aria-label="The rating">
       <div className="num">
         <div className="big">{v.confirmed_whole}<small>out of 100</small></div>
         <div className="tier">{v.level.name}</div>
+        {boundary && <p className="more v6-boundary">{boundary}</p>}
         <p className="more">{held ? `Answers to the follow-up questions, with a document for each, can add up to ${v.held_whole} point${v.held_whole === 1 ? '' : 's'}.`
           : v.stage1 ? 'Stage 1 result, from the documents alone.' : 'Final result, after the follow-up questions.'}</p>
       </div>
       <div className="v6-scale">
-        <div className="axis"><b style={{ width: `${clamp(v.score)}%` }} />{held && <i style={{ left: `${clamp(v.score)}%`, width: `${clamp(v.held_points)}%` }} />}</div>
+        <div className="axis"><b style={{ width: `${clamp(v.score)}%` }} />{held && <i style={{ left: `${clamp(v.score)}%`, width: `${clamp(v.held_points)}%` }} />}
+          {/* The number on the marker, inside its own band even on a boundary (Overview-4). */}
+          <span className="v6-marker" style={{ left: `${markerAt(v)}%` }}>{v.confirmed_whole}</span></div>
         <div className="cells">
           {v.levels.map((l, i) => (
             <div key={l.name} className={`cell${i === v.level_index ? ' on' : ''}`}>
@@ -119,7 +151,7 @@ export function PillarChartV6({ v, link = true }: { v: ScreenView; link?: boolea
         <div className="crow head"><span className="no" /><span className="nm">Pillar</span>
           <span className="bars">{v.levels.map((l) => <span key={l.name}>{l.name}</span>)}</span><span className="sc">Score</span><span className="tr">Rating tier</span></div>
         {inOrder(v.cards).map((a) => (
-          <Link key={a.code} className="crow" to={`${pathOf('areas')}?area=${a.code}`}>
+          <Link key={a.code} className="crow" to={resultsLink(a.code)}>
             <span className="no">{a.number}</span><span className="nm">{a.name}</span>
             <span className="bars"><BarV6 score={a.score} /></span>
             <span className="sc">{round(a.score)}</span>
@@ -158,6 +190,8 @@ export function StepRows({ s, showTitle = true }: { s: ScreenStep; showTitle?: b
   );
 }
 
+const numberOf = (v: ScreenView, code: string) => v.cards.find((c) => c.code === code)?.number ?? '';
+
 /** The path to the next rating tier: the three priorities beside the first step on each, then the other pillars' steps. */
 export function PathV6({ v, full = false }: { v: ScreenView; full?: boolean }) {
   const e = v.executive;
@@ -166,13 +200,14 @@ export function PathV6({ v, full = false }: { v: ScreenView; full?: boolean }) {
   const others = inOrder(v.cards).filter((a) => a.step && !first.has(a.code));
   return (
     <section className="v6-path" aria-label={label('path_to_next')}>
-      <h2 className="v6-h">{label('priorities_title', { count: v.priorities_lead || `${['No', 'One', 'Two', 'Three'][e.priorities.length] ?? 'The'} priorit${e.priorities.length === 1 ? 'y stands' : 'ies stand'}`, word: v.word_title || v.institution_word })}</h2>
-      <p className="muted">The next rating tier, {v.level.next}, begins at {e.next_from} out of 100. Each priority is a gap in the foundations, with its first step beside it.</p>
+      <h2 className="v6-h">{label('priorities_title', { count: v.priorities_lead || `${['No', 'One', 'Two', 'Three'][e.priorities.length] ?? 'The'} priorit${e.priorities.length === 1 ? 'y comes' : 'ies come'}`, word: v.word_title || v.institution_word })}</h2>
+      <p className="muted">{label('priorities_lede', { tier: v.level.next, start: e.next_from ?? '' })}</p>
       <div className="v6-prio">
         {e.priorities.map((p, i) => (
           <div key={i} className="prow">
             <b className="n">{i + 1}</b>
-            <div className="p">{p.title ? <><p>{p.title}</p><p className="gap">{p.text}</p></> : <p>{p.text}</p>}<small>Pillar {p.number || ''} · {p.area}</small></div>
+            <div className="p">{p.title ? <><p>{p.title}</p><p className="gap">{p.text}</p></> : <p>{p.text}</p>}{/* Each priority opens its pillar (Overview-6). */}
+              <small><Link to={resultsLink(p.area_code)}>Pillar {p.number || numberOf(v, p.area_code)} · {p.area}</Link></small></div>
             <div className="s">{p.step && <>
               <div className="v6-kicker g">First step</div>
               <p><strong>{stop(cap(p.step.title))}</strong></p>
@@ -182,6 +217,7 @@ export function PathV6({ v, full = false }: { v: ScreenView; full?: boolean }) {
         ))}
       </div>
       <p className="muted v6-note">{label('foundations_line', { word: v.word_title || v.institution_word, score: e.basics_whole })}</p>
+      {!full && <p className="v6-plan-link"><Link className="btn" to={pathOf('plan')}>See the full plan</Link></p>}
       {others.length > 0 && (
         <>
           <div className="v6-kicker">{label('other_steps')}</div>
@@ -218,7 +254,7 @@ export function PillarBodyV6({ a }: { a: ScreenCard }) {
       {c.verdict && <p className="v6-vd">{c.verdict}</p>}
       <div className="v6-sg">
         <div><div className="v6-kicker">{c.strengths_title}</div>
-          {c.strengths.length ? <ul>{c.strengths.map((x, i) => <li key={i}>{x.text}{x.source && <cite> {x.source}</cite>}</li>)}</ul>
+          {c.strengths.length ? <ul>{c.strengths.map((x, i) => <li key={i}>{x.text}{x.source && <cite> {plainSource(x.source)}</cite>}</li>)}</ul>
             : <p className="muted">Nothing yet in the documents submitted.</p>}</div>
         <div><div className="v6-kicker">{label('gaps')}</div>
           {c.gaps.length ? <ul>{c.gaps.map((g, i) => <li key={i}>{g}</li>)}</ul> : <p className="muted">Every requirement in this pillar is in place.</p>}</div>

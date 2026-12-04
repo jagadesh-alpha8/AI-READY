@@ -7,6 +7,7 @@ import { useAccess } from '../hooks/useAccess';
 import { useResource } from '../hooks/useResource';
 import { getEvidenceRequestSummary } from '../services/evidenceRequests';
 import { JOURNEY, useJourney } from './journey';
+import { resultLine } from './resultLine';
 import type { EvidenceRequestSummary } from '../types/api';
 import type { PageKey } from '../utils/access';
 import { roleLabel } from '../utils/access';
@@ -22,6 +23,9 @@ const STAFF_ROLES = new Set(['super_admin', 'consultant']);
 
 const Beta = () => <span className="tag ws-beta">Beta</span>;
 
+/** The product's one name, on the site and in the reports (Global-5, 4 Dec 2026). */
+export const PRODUCT_NAME = 'AI-READY';
+
 /** Sidebar, header, progress bar, heading and tabs of the merged website design (27 Nov 2026: Harsha's six
  * workspaces around our result screens), around every signed-in screen. */
 export function WorkspaceShell({ page, children }: { page: PageKey; children: ReactNode }) {
@@ -31,15 +35,18 @@ export function WorkspaceShell({ page, children }: { page: PageKey; children: Re
   const navigate = useNavigate();
   const location = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [accountOpen, setAccountOpen] = useState(false);
   const section = sectionOf(page);
   const staff = STAFF_ROLES.has(user?.role || '');
   const tabs = visibleTabs(section, staff).filter((t) => canSee(t.page));
   const tab = tabOf(page);
   const journey = useJourney(sprint);
 
-  useEffect(() => setMenuOpen(false), [location.pathname]);
+  useEffect(() => { setMenuOpen(false); setAccountOpen(false); }, [location.pathname]);
   useEffect(() => {
-    document.title = `${tab && tabs.length > 1 ? `${tab.label} · ` : ''}${section.label} · AI READY`;
+    // One product name everywhere (Global-5, 4 Dec 2026); a tab named like its section is not repeated (Global-11).
+    const tabPart = tab && tabs.length > 1 && tab.label !== section.label ? `${tab.label} · ` : '';
+    document.title = `${tabPart}${section.label} · ${PRODUCT_NAME}`;
   }, [page, section, tab, tabs.length]);
 
   const summary = useResource<EvidenceRequestSummary>(getEvidenceRequestSummary, `er-summary:${user?.id}`, canSee('requests'));
@@ -74,11 +81,13 @@ export function WorkspaceShell({ page, children }: { page: PageKey; children: Re
       <div className={`ws ${menuOpen ? 'menu-open' : ''}`}>
         <a className="skip" href="#content">Skip to content</a>
         <aside id="sidebar" className={menuOpen ? 'open' : ''} aria-label="Main navigation">
-          <div className="brand"><img src={logo} alt="InGage" /><div className="brand-name">AI READY<small>by InGage</small></div></div>
+          <div className="brand"><img src={logo} alt="InGage" /><div className="brand-name">{PRODUCT_NAME}<small>by InGage</small></div></div>
           <label className="campus-switch ws-campus">
             <span className="campus-icon"><Icon name="building" /></span>
             <span className="ws-campus-text"><strong title={institutionName}>{institutionName}</strong>
-              <small>{sprint ? [sprint.name || sprint.sprint_code, sprint.academic_year].filter(Boolean).join(' · ') : 'Campus workspace'}</small></span>
+              {/* Staff see the assessment's working name; a college sees which result it is looking at (Global-9). */}
+              <small>{staff ? (sprint ? [sprint.name || sprint.sprint_code, sprint.academic_year].filter(Boolean).join(' · ') : '')
+                : resultLine(journey.shown.stage, journey.shownDate)}</small></span>
             {sprints.length > 1 && <Icon name="down" />}
             {sprints.length > 1 && (
               <select aria-label="Switch institution or assessment" value={sprint?.id || ''} onChange={(e) => select(e.target.value)}>
@@ -100,7 +109,7 @@ export function WorkspaceShell({ page, children }: { page: PageKey; children: Re
             </>
           )}
           <div className="side-bottom">
-            <NavLink className="help-link" to={pathOf('help')}><Icon name="help" />Help & guidance</NavLink>
+            <NavLink className="help-link" to={pathOf('help')}><Icon name="help" />Help</NavLink>
             <div className="person">
               <span className="avatar">{initials(user?.name || user?.email)}</span>
               <div><strong>{user?.name || user?.email}</strong><small>{roleLabel(user?.role)}</small></div>
@@ -120,12 +129,24 @@ export function WorkspaceShell({ page, children }: { page: PageKey; children: Re
                 <button className="header-search ws-search-btn" onClick={() => navigate(pathOf('copilot'))}><Icon name="search" /><span>Search your documents</span></button>
               )}
               {canSee('requests') && (
-                <button className="icon-btn" aria-label={`Requests waiting for you${waiting ? `: ${waiting}` : ''}`} title="Requests waiting for you"
+                <button className="icon-btn" aria-label={`Requests${waiting ? `: ${waiting} waiting for you` : ''}`} title="Requests"
                   onClick={() => navigate(pathOf('requests'))}>
                   <Icon name="bell" />{waiting > 0 && <i className="ws-dot" />}
                 </button>
               )}
-              <span className="avatar">{initials(user?.name || user?.email)}</span>
+              {/* The round initial opens who is signed in and Sign out (Global-11), which on a short laptop screen is
+                  also the one Sign out always in reach (Widths-1). */}
+              <div className="ws-account">
+                <button type="button" className="avatar ws-account-btn" aria-haspopup="true" aria-expanded={accountOpen}
+                  aria-label={`Signed in as ${user?.name || user?.email || ''}`} onClick={() => setAccountOpen(!accountOpen)}>
+                  {initials(user?.name || user?.email)}</button>
+                {accountOpen && (
+                  <div className="ws-account-menu" role="menu">
+                    <p><strong>{user?.name || user?.email}</strong><small>{roleLabel(user?.role)}</small></p>
+                    <button type="button" role="menuitem" className="btn" onClick={() => void logout()}>Sign out</button>
+                  </div>
+                )}
+              </div>
             </div>
           </header>
           {sprint && (
@@ -133,12 +154,17 @@ export function WorkspaceShell({ page, children }: { page: PageKey; children: Re
               <ol>
                 {JOURNEY.map((s, i) => {
                   const state = i < journey.current ? 'done' : i === journey.current ? 'current' : 'todo';
+                  const inner = (
+                    <>
+                      <span className="n" aria-hidden="true">{state === 'done' ? <Icon name="check" size={12} /> : i + 1}</span>
+                      <span>{s.label}<span className="ws-sr">{state === 'done' ? ', done' : state === 'current' ? ', current step' : ''}</span></span>
+                    </>
+                  );
+                  // "Final result" opens nothing until there is one (Global-11): it would show the Stage 1 result.
+                  const linked = !(i === JOURNEY.length - 1 && !journey.final);
                   return (
                     <li key={s.label} className={state} aria-current={state === 'current' ? 'step' : undefined}>
-                      <NavLink to={pathOf(s.page)}>
-                        <span className="n" aria-hidden="true">{state === 'done' ? <Icon name="check" size={12} /> : i + 1}</span>
-                        <span>{s.label}<span className="ws-sr">{state === 'done' ? ', done' : state === 'current' ? ', current step' : ''}</span></span>
-                      </NavLink>
+                      {linked ? <NavLink to={pathOf(s.page)}>{inner}</NavLink> : <span className="ws-step-off">{inner}</span>}
                     </li>
                   );
                 })}
@@ -146,7 +172,7 @@ export function WorkspaceShell({ page, children }: { page: PageKey; children: Re
             </nav>
           )}
           <main id="content" tabIndex={-1}>
-            <div className="fade">
+            <div>
               <div className="page-heading">
                 <div>
                   <h1>{tab?.title || section.title}{tab?.beta && <Beta />}</h1>
@@ -180,7 +206,7 @@ export function WorkspaceShell({ page, children }: { page: PageKey; children: Re
               {children}
             </div>
           </main>
-          <footer>InGage AI READY</footer>
+          <footer>{PRODUCT_NAME} by InGage</footer>
         </div>
       </div>
     </InWorkspace.Provider>
