@@ -548,3 +548,20 @@ class OwnerAndShareTests(SimpleTestCase):
             tp.write(target, object(), max_calls=90)
         self.assertEqual(set(used.values()), {10})
         self.assertEqual(tp.MAX_CALLS // 9, tp.PER_PILLAR)
+
+
+class FirstTimeScaleTests(SimpleTestCase):
+    """Plan-6 (walkthrough audit, 4 Dec 2026): the shortest time scale that takes a step in."""
+
+    def test_by_stage(self):
+        from apps.scoring.capability.transformation_plan import first_time_scale
+        self.assertEqual(first_time_scale(['AIQIF-C7.3.F1'])['name'], 'Short term')
+        self.assertEqual(first_time_scale(['AIQIF-C7.3.A2'])['word'], 'medium-term')
+        self.assertEqual(first_time_scale(['AIQIF-C7.3.F2', 'AIQIF-C7.3.O1']),
+                         {'pace': 'Gradual', 'name': 'Long term', 'word': 'long-term', 'length': 'about 18 months'})
+        self.assertIsNone(first_time_scale([]))
+
+    def test_a_step_carries_it(self):
+        from apps.scoring.capability.presentation import step_view
+        step = step_view({'title': 'x', 'requirements': [{'id': 'AIQIF-C7.3.A1', 'done_when': 'A thing is done.'}]})
+        self.assertEqual(step['time_scale']['pace'], 'Progressive')
