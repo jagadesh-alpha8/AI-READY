@@ -153,6 +153,35 @@ STATIC_ROOT = BASE_DIR / 'staticfiles'
 MEDIA_URL = 'media/'
 MEDIA_ROOT = BASE_DIR / 'media'
 
+# Uploaded files (documents, evidence, generated reports) in a private S3 bucket when AWS_STORAGE_BUCKET_NAME is set;
+# on the local disk (MEDIA_ROOT) otherwise, as before. Every FileField goes through this storage, so reading a
+# document for extraction (document.file.open/read), downloads and report files work the same either way.
+# The bucket is private: links are signed and expire (AWS_QUERYSTRING_EXPIRE seconds), and an upload never replaces
+# an existing object of the same name. AWS_LOCATION is a folder prefix inside the bucket ('media' on the server;
+# a different one for a local copy so it never mixes with the live files). Benchmark Studio's source-library files
+# are written to MEDIA_ROOT directly (apps/benchmarks/services) and stay on the disk.
+AWS_STORAGE_BUCKET_NAME = os.getenv('AWS_STORAGE_BUCKET_NAME', '').strip()
+STORAGES = {
+    'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
+    'staticfiles': {'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage'},
+}
+if AWS_STORAGE_BUCKET_NAME:
+    STORAGES['default'] = {
+        'BACKEND': 'storages.backends.s3.S3Storage',
+        'OPTIONS': {
+            'bucket_name': AWS_STORAGE_BUCKET_NAME,
+            'region_name': os.getenv('AWS_S3_REGION_NAME', 'ap-south-1').strip() or 'ap-south-1',
+            'location': os.getenv('AWS_LOCATION', 'media').strip().strip('/'),
+            # The keys come from AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY in the environment (boto3's default chain).
+            'default_acl': None,             # the bucket enforces owner-only objects; no ACLs are sent
+            'querystring_auth': True,        # private bucket: signed, expiring URLs
+            'querystring_expire': int(os.getenv('AWS_QUERYSTRING_EXPIRE', '3600')),
+            'file_overwrite': False,         # never replace an existing object of the same name
+            'signature_version': 's3v4',
+            'addressing_style': 'virtual',
+        },
+    }
+
 # Document uploads (NAAC SSR, AQAR, faculty lists, etc.) can run up to 50MB.
 DATA_UPLOAD_MAX_MEMORY_SIZE = int(os.getenv('DATA_UPLOAD_MAX_MEMORY_SIZE', 50 * 1024 * 1024))
 FILE_UPLOAD_MAX_MEMORY_SIZE = int(os.getenv('FILE_UPLOAD_MAX_MEMORY_SIZE', 50 * 1024 * 1024))
