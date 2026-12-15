@@ -55,12 +55,20 @@ def tier_meanings():
     return {t['name']: t['meaning'] for t in data()['tiers']}
 
 
+def medals():
+    """{medal name: {plain, colour, face, mark, stars}}: the level's earlier name (shown in small text), the medal's
+    rim colour and lighter face, its mark (a star, or a diamond for Diamond) and its stars (1 to 5). Medal names
+    since 15 Dec 2026."""
+    return {t['name']: {'plain': t.get('plain', ''), 'colour': t.get('colour', '#6E7882'), 'face': t.get('face', '#CBD2D9'),
+                        'mark': t.get('mark', 'star'), 'stars': t.get('stars', 0)} for t in data()['tiers']}
+
+
 def status(key):
     """A practice's status as a reader sees it: shown, partly, missing, missing_long, not_started."""
     return data()['status'][key]
 
 
 def label(key, **values):
-    """A shared label, with its {placeholders} filled: label('path_to_next', tier='Established')."""
+    """A shared label, with its {placeholders} filled: label('path_to_next', tier='Gold')."""
     text = data()['labels'][key]
     return text.format(**values) if values else text

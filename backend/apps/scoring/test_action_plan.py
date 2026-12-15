@@ -12,16 +12,16 @@ def record(cid, credit=0.0, state=None, reason='Not established in the supplied 
 
 class TierTests(SimpleTestCase):
     def test_default_bands_on_the_final_score(self):
-        # Five levels with stars, every 20 points (Vijay, 23 Nov): Emerging from 0, so every score has a level.
-        self.assertEqual(action_plan.tier_for(0)['current'], 'Emerging')
+        # Five levels with stars, every 20 points (Vijay, 23 Nov): Bronze from 0, so every score has a level.
+        self.assertEqual(action_plan.tier_for(0)['current'], 'Bronze')
         band = action_plan.tier_for(14.06)
-        self.assertEqual((band['current'], band['stars'], band['next']), ('Emerging', 1, 'Developing'))
+        self.assertEqual((band['current'], band['stars'], band['next']), ('Bronze', 1, 'Silver'))
         self.assertAlmostEqual(band['points_to_next'], 5.94)
-        self.assertEqual(action_plan.tier_for(20)['current'], 'Developing')
-        self.assertEqual((action_plan.tier_for(59.9)['current'], action_plan.tier_for(59.9)['stars']), ('Established', 3))
-        self.assertEqual(action_plan.tier_for(60)['current'], 'Advanced')
+        self.assertEqual(action_plan.tier_for(20)['current'], 'Silver')
+        self.assertEqual((action_plan.tier_for(59.9)['current'], action_plan.tier_for(59.9)['stars']), ('Gold', 3))
+        self.assertEqual(action_plan.tier_for(60)['current'], 'Platinum')
         self.assertEqual((action_plan.tier_for(95)['current'], action_plan.tier_for(95)['stars'],
-                          action_plan.tier_for(95)['next']), ('Leading', 5, None))
+                          action_plan.tier_for(95)['next']), ('Diamond', 5, None))
         self.assertTrue(action_plan.tier_for(95)['meaning'])
         self.assertTrue(action_plan.tier_for(10)['provisional'])
 
@@ -105,4 +105,4 @@ class PlanTests(SimpleTestCase):
     def test_full_score_needs_no_plan(self):
         plan = action_plan.build(self.rubric, [record(cid, 1.0) for cid in self.ids])
         self.assertEqual((plan['score'], plan['target'], plan['actions']), (100.0, None, []))
-        self.assertEqual(plan['tier']['current'], 'Leading')
+        self.assertEqual(plan['tier']['current'], 'Diamond')

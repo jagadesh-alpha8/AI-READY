@@ -448,9 +448,9 @@ class NextStepsFlowTests(APITestCase):
         self.assertTrue(follow_up_effect(0).startswith('Answers with a document can add to the score.'))
         for n in (0, 1, 5):
             self.assertTrue(follow_up_effect(n).endswith('"Not yet in place" never lowers it.'))
-        # Run 890f2b7e: 19.66 prints 20 (Developing) and sits on the line with Emerging.
-        self.assertEqual(near_boundary(19.66, False), {'lower': 'Emerging', 'upper': 'Developing', 'boundary': 20})
-        self.assertEqual(near_boundary(41.5, False)['upper'], 'Established')
+        # Run 890f2b7e: 19.66 prints 20 (Silver) and sits on the line with Bronze.
+        self.assertEqual(near_boundary(19.66, False), {'lower': 'Bronze', 'upper': 'Silver', 'boundary': 20})
+        self.assertEqual(near_boundary(41.5, False)['upper'], 'Gold')
         self.assertIsNone(near_boundary(42.0, False))
         self.assertIsNone(near_boundary(30.0, False))
         self.assertIsNone(near_boundary(19.66, True))   # the final result settles it: no sentence

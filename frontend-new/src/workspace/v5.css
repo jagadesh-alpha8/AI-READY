@@ -392,3 +392,15 @@
 /* Global-1 / Overview-9: the scoring box's short form at body size. */
 .v6-score-short { font-size: 14px; line-height: 1.55; color: var(--tx2); margin: 10px 0 14px; }
 .v6-effect { grid-column: 1 / -1; font-size: 14px; line-height: 1.55; color: var(--tx2); margin: 0; max-width: 900px; }
+
+.v6-scale .cell .plain { font-size: 12px; color: var(--mu2); }
+/* The medal block (15 Dec 2026): the medal on the left across two rows, centred; stars in the first row, the
+   level's name in the second; the same in the score and in each of the five levels. */
+.medal-badge { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 10px; align-items: center; }
+.medal-badge .medal-stars { display: flex; gap: 2px; line-height: 0; margin: 0; }
+.medal-badge .n { font-size: 15px; font-weight: 600; line-height: 1.2; margin-top: 4px; color: var(--ink6); }
+.v6-rating .tier { margin-top: 14px; }
+.v6-rating .tier small { display: block; font-size: 13px; font-weight: 400; color: var(--mu2); margin-top: 6px; }
+.v6-scale .cell .medal-badge { margin-bottom: 6px; }
+.v6-scale .cell .medal-badge .n { color: var(--mu2); }
+.v6-scale .cell.on .medal-badge .n { color: var(--g); }

@@ -87,7 +87,7 @@ class ReadingFixesTests(SimpleTestCase):
 
     def test_a_number_and_its_level_never_disagree(self):
         from .capability.presentation import level
-        self.assertEqual((level(39.6)['name'], level(39.4)['name']), ('Established', 'Developing'))
+        self.assertEqual((level(39.6)['name'], level(39.4)['name']), ('Gold', 'Silver'))
         self.assertEqual((level(26.14)['points_to_next'], level(39.4)['points_to_next']), (14, 1))
 
     def test_a_done_when_line_stands_alone_and_keeps_rubric_order(self):

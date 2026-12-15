@@ -147,3 +147,37 @@ def ingage_logo():
         path = Path(__file__).resolve().parent.parent / 'capability' / 'assets' / 'ingage-logo.png'
         return 'data:image/png;base64,' + base64.b64encode(path.read_bytes()).decode()
     return data()
+
+
+#: The medal (15 Dec 2026, option B): a two-tone disc, the darker rim and the lighter face, with a five-point star in
+#: the rim's colour, or a cut diamond for Diamond. Drawn in a 50-unit box centred on 0.
+_MEDAL_STAR = '0,-9 2.23,-3.07 8.56,-2.78 3.61,1.17 5.29,7.28 0,3.8 -5.29,7.28 -3.61,1.17 -8.56,-2.78 -2.23,-3.07'
+_MEDAL_DIAMOND = '0,-9 8,-2.5 0,9 -8,-2.5'
+
+
+def medal_svg(m, name, size, unit):
+    """The medal as SVG, size in the given unit (mm in the reports); the same drawing as the screens' Medal."""
+    diamond = m['mark'] == 'diamond'
+    shape = (f'<polygon points="{_MEDAL_DIAMOND}" fill="{m["colour"]}" transform="scale(1.35)"/>'
+             f'<line x1="-10.8" y1="-3.4" x2="10.8" y2="-3.4" stroke="{m["face"]}" stroke-width="1.2"/>' if diamond
+             else f'<polygon points="{_MEDAL_STAR}" fill="{m["colour"]}" transform="scale(1.25)"/>')
+    return (f'<svg class="medal" width="{size}{unit}" height="{size}{unit}" viewBox="-25 -25 50 50" role="img" '
+            f'aria-label="{name} medal" style="vertical-align:middle;flex:none"><circle r="24" fill="{m["colour"]}"/>'
+            f'<circle r="18.5" fill="{m["face"]}"/>{shape}</svg>')
+
+
+@register.filter
+def medal(name, size=5):
+    """The medal for a level name (Bronze to Diamond), size in mm. An SVG, so it prints the same in either PDF
+    renderer; empty for an unknown name."""
+    from django.utils.safestring import mark_safe
+    from apps.scoring.capability.glossary import medals
+    m = medals().get(name)
+    return mark_safe(medal_svg(m, name, size, 'mm')) if m else ''
+
+
+@register.filter
+def plain(name):
+    """A medal level's earlier name, kept in small text (Silver: Developing)."""
+    from apps.scoring.capability.glossary import medals
+    return (medals().get(name) or {}).get('plain', '')

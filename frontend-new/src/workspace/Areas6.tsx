@@ -13,6 +13,7 @@ import { Icon } from './Icon';
 import { BarV5, Practice, round } from './V5';
 import { inOrder, PillarBodyV6, PillarHeadV6 } from './V6';
 import { StatusKey } from './StatusKey';
+import { plainName } from './Medal';
 import { countLine, countsInWords, levelOf } from '../utils/practices';
 import { LEVELS, status } from '../utils/glossary';
 
@@ -119,7 +120,7 @@ export function AreasV6({ v, area, topic, followUps, onArea, onTopic }: {
             <span className="r">
               <BarV5 score={a.score} />
               <b>{round(a.score)}</b>
-              <span className="lvl">{a.level}</span><i aria-hidden="true">{isOpen(a.code) ? '−' : '+'}</i>
+              <span className="lvl">{plainName(a.level) || a.level}</span><i aria-hidden="true">{isOpen(a.code) ? '−' : '+'}</i>
             </span>
           </button>
           )}
