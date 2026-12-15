@@ -8,6 +8,7 @@ import { Link } from 'react-router-dom';
 import { pathOf, resultsLink } from '../navigation';
 import type { ScreenCard, ScreenStep, ScreenView } from '../types/capability';
 import { label } from '../utils/glossary';
+import { MedalBadge, plainName } from './Medal';
 import { asName } from '../utils/lines';
 import { countLine, plainSource } from '../utils/practices';
 import { boundaryText, SCORE_SHORT } from '../utils/wording';
@@ -85,7 +86,7 @@ export function ScaleV6({ v }: { v: ScreenView }) {
     <section className="v6-rating" aria-label="The rating">
       <div className="num">
         <div className="big">{v.confirmed_whole}<small>out of 100</small></div>
-        <div className="tier">{v.level.name}</div>
+        <div className="tier"><MedalBadge name={v.level.name} /><small>{plainName(v.level.name)}</small></div>
         {boundary && <p className="more v6-boundary">{boundary}</p>}
         {/* One sentence on what the answers can do, the server's (Global-3): never "up to 5", never 4.78. */}
         {!v.follow_up_effect && <p className="more">{v.stage1 ? 'Stage 1 result, from the documents alone.' : 'Final result, after the follow-up questions.'}</p>}
@@ -97,7 +98,7 @@ export function ScaleV6({ v }: { v: ScreenView }) {
         <div className="cells">
           {v.levels.map((l, i) => (
             <div key={l.name} className={`cell${i === v.level_index ? ' on' : ''}`}>
-              <div className="n">{l.name}</div><div className="r">{l.from} to {l.to ?? 100}</div><p>{l.meaning}</p>
+              <MedalBadge name={l.name} /><div className="plain">{plainName(l.name)}</div><div className="r">{l.from} to {l.to ?? 100}</div><p>{l.meaning}</p>
             </div>
           ))}
         </div>
@@ -123,7 +124,8 @@ export function FindingsV6({ v }: { v: ScreenView }) {
   );
 }
 
-/** The nine pillars, numbered, on one 0-100 scale with the tiers as columns. A screen has no exhibit numbers (those are
+/** The nine pillars, numbered, on one 0-100 scale with the tiers as columns, under the earlier level names, not the
+ * medals (15 Dec 2026). A screen has no exhibit numbers (those are
  * the PDF's), and no per-pillar follow-up figures: what follow-up can add is said once, beside the overall score
  * (3 Dec 2026, Harsha: "why does it say +3 for each pillar?"). */
 export function PillarChartV6({ v, link = true }: { v: ScreenView; link?: boolean }) {
@@ -134,13 +136,13 @@ export function PillarChartV6({ v, link = true }: { v: ScreenView; link?: boolea
         {link && <Link className="text-btn" to={pathOf('areas')}>Open the areas</Link>}</div>
       <div className="v6-chart">
         <div className="crow head"><span className="no" /><span className="nm">Area</span>
-          <span className="bars">{v.levels.map((l) => <span key={l.name}>{l.name}</span>)}</span><span className="sc">Score</span><span className="tr">Rating tier</span></div>
+          <span className="bars">{v.levels.map((l) => <span key={l.name}>{plainName(l.name) || l.name}</span>)}</span><span className="sc">Score</span><span className="tr">Rating tier</span></div>
         {inOrder(v.cards).map((a) => (
           <Link key={a.code} className="crow" to={resultsLink(a.code)}>
             <span className="no">{a.number}</span><span className="nm">{a.name}</span>
             <span className="bars"><BarV6 score={a.score} /></span>
             <span className="sc">{round(a.score)}</span>
-            <span className="tr">{a.level}</span>
+            <span className="tr">{plainName(a.level) || a.level}</span>
           </Link>
         ))}
       </div>
@@ -226,7 +228,7 @@ export function PillarHeadV6({ a }: { a: ScreenCard; stage1?: boolean }) {
       <b className="gut">{a.number}</b>
       <div className="pt"><strong>{a.name}</strong><span className="df">{a.definition}</span><PracticeStrip a={a} /></div>
       <div className="pr"><div className="sc">{round(a.score)}<small>out of 100</small></div>
-        <div className="tn"><TierMarks index={a.level_index} /><span>{a.level}</span></div></div>
+        <div className="tn"><TierMarks index={a.level_index} /><span>{plainName(a.level) || a.level}</span></div></div>
     </div>
   );
 }

@@ -19,8 +19,12 @@ export const PILLAR_DEFINITIONS: Record<string, string> = Object.fromEntries(dat
 /** The key indicators' names (topics until 30 Nov 2026). */
 export const DIMENSIONS: Record<string, string> = Object.fromEntries(data.dimensions.map((d) => [d.code, d.name]));
 export const DIMENSION_DEFINITIONS: Record<string, string> = Object.fromEntries(data.dimensions.map((d) => [d.code, d.definition]));
-/** The rating tiers, lowest first. */
-export const TIERS: { name: string; from: number; stars: number; meaning: string }[] = data.tiers;
+/** The rating tiers, lowest first: the medals Bronze to Diamond (15 Dec 2026), each with its earlier name ("plain",
+ * shown in small text), its colour and its mark (a star, or a diamond for Diamond). */
+export interface Tier { name: string; plain: string; colour: string; face: string; mark: string; from: number; stars: number; meaning: string }
+export const TIERS: Tier[] = data.tiers;
+/** {medal name: tier}, for a level name that arrives from the server. */
+export const MEDALS: Record<string, Tier> = Object.fromEntries(TIERS.map((t) => [t.name, t]));
 
 export const status = (key: StatusKey): string => data.status[key];
 

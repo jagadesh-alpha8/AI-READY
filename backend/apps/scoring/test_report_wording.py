@@ -63,7 +63,7 @@ class ReportWordingTests(APITestCase):
                           'did not find can add more. The score goes down only where a document the University sends '
                           'shows less than was credited. "Not yet in place" never lowers it.', page)
             self.assertIsNone(re.search(r'\b(you|your|we|our)\b', page, re.I), (name, re.search(r'.{40}\b(you|your|we|our)\b.{40}', page, re.I)))
-            self.assertIn('On the line between Emerging and Developing. The final result, after the follow-up '
+            self.assertIn('On the line between Bronze and Silver. The final result, after the follow-up '
                           'questions, settles it.', page)
             self.assertIn('The rating tiers are provisional', page)
         detailed = self.render(v)['detailed']

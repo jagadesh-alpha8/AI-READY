@@ -21,7 +21,7 @@ def _whole(value):
 
 def _level(levels, key):
     tier = (levels or {}).get(key) or {}
-    return tier.get('current') or 'Emerging'
+    return tier.get('current') or 'Bronze'
 
 
 def score_lines(scores):

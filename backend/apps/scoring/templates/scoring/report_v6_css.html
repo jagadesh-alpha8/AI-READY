@@ -55,6 +55,15 @@ b,strong{font-weight:600}
 .rating .big{font-family:'Source Serif 4';font-weight:600;font-size:41pt;line-height:.9;color:#0C4320;letter-spacing:-.02em}
 .rating .big small{font:400 8.6pt 'DM Sans';color:#2B3830;letter-spacing:0;margin-left:1.2mm}
 .rating .tier{font-size:10.2pt;font-weight:600;color:#18241D;margin-top:2.6mm}
+/* medal levels (15 Dec 2026): the medal on the left across two rows, centred; its stars in the first row and the
+   level's name in the second; the same block in the score and in each of the five levels, in both reports */
+.mbadge{display:flex;align-items:center;gap:2.4mm}
+.mbadge .stars{display:flex;gap:.3mm;line-height:0}
+.mbadge .n{font-size:10pt;font-weight:600;line-height:1.15;margin-top:1mm;color:#18241D}
+.scale .cell .mbadge{margin-bottom:1.4mm}
+.scale .cell .mbadge .n{font-size:8.6pt;color:#5B665F}
+.scale .cell.on .mbadge .n{color:#0C4320}
+.rating .tier small,.t small.plain{display:block;font-size:7.6pt;font-weight:400;color:#5B665F;margin-top:1.4mm}
 .rating .more{font-size:7.6pt;line-height:1.42;color:#5B665F;margin-top:1.6mm}
 .scale{flex:1}
 .scale .axis{position:relative;height:3.2mm;background:#EDF0EC}

@@ -131,12 +131,16 @@ def half_pairs(areas):
 
 def tier_spread_title(areas):
     """Exhibit 1's action title: how the nine pillars fall across the rating tiers, highest tier first
-    ("Of the nine pillars, three are rated Developing and six Emerging")."""
+    ("Of the nine areas, three are rated Developing and six Emerging"). The areas table keeps the earlier level names,
+    not the medals (15 Dec 2026: "in overview page table dont say medal, leave as it is")."""
+    from .glossary import medals
+    plain = {name: m['plain'] or name for name, m in medals().items()}
     counts = {}
     for area in areas:
-        counts.setdefault(area['level']['name'], 0)
-        counts[area['level']['name']] += 1
-    order = [t['name'] for t in reversed(levels_table()) if t['name'] in counts]
+        name = plain.get(area['level']['name'], area['level']['name'])
+        counts[name] = counts.get(name, 0) + 1
+    order = [plain.get(t['name'], t['name']) for t in reversed(levels_table())]
+    order = [n for n in order if n in counts]
     if len(order) == 1:
         return f"All {NUMBER_WORDS[len(areas)].lower()} areas are rated {order[0]}"
     parts = [f"{NUMBER_WORDS[counts[n]].lower()} {'is' if counts[n] == 1 else 'are'} rated {n}" if i == 0

@@ -49,7 +49,7 @@ Write:
 score written as "{score} out of 100", and the shape of the result: where it is strongest and what most holds it \
 back. The strength it names is the one the first key finding states, in the same terms; a word in an area's name \
 ("measurement", "research") is not a strength unless that area's card names something of that kind in place. \
-(Sample College: "The College is rated Developing, at 31 out of 100: its teaching of AI is ahead of the \
+(Sample College: "The College is rated Silver, at 31 out of 100: its teaching of AI is ahead of the \
 governance that should direct it.")
 - key_findings: three findings, each one sentence of at most 30 words, conclusion first, with a short concrete \
 subject. The first is the {word}'s main strength: what is in place in its strongest areas, named as their cards' \

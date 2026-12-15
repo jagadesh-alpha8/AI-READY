@@ -20,7 +20,7 @@ class ExecutiveSummaryTests(SimpleTestCase):
         self.given = executive.summary_input(self.target, self.written)
 
     def test_the_input_is_the_run_and_its_written_cards(self):
-        self.assertEqual(self.given['overall'], {'score': 26, 'tier': 'Developing', 'next_tier': 'Established',
+        self.assertEqual(self.given['overall'], {'score': 26, 'tier': 'Silver', 'next_tier': 'Gold',
                                                  'tier_meaning': self.given['overall']['tier_meaning']})
         self.assertEqual(len(self.given['pillars']), 9)
         c1 = next(p for p in self.given['pillars'] if p['code'] == 'AIQIF-C1')
@@ -38,7 +38,7 @@ class ExecutiveSummaryTests(SimpleTestCase):
         action = {'key': 'AIQIF-C1.2:AIQIF-C1.2.F1', 'area': 'Leadership and investment', 'view': {'title': 'T'}}
         view = presentation.executive_view(summary, [action], presentation.level(26.2), 41.7)
         self.assertEqual(view['steps'][0]['step'], {'title': 'T'})
-        self.assertEqual((view['next_tier'], view['next_from'], view['basics_whole']), ('Established', 40, 42))
+        self.assertEqual((view['next_tier'], view['next_from'], view['basics_whole']), ('Gold', 40, 42))
 
     def test_every_check_catches_its_claim(self):
         good = summary_from_input(self.given)
@@ -51,17 +51,17 @@ class ExecutiveSummaryTests(SimpleTestCase):
                   if len(p['label'].split()) >= 2][:2]
         names = [p['name'] for p in self.given['pillars']][:2]
         cases = {
-            'must begin': {'governing_sentence': 'Rated Developing, at 26 out of 100.'},
+            'must begin': {'governing_sentence': 'Rated Silver, at 26 out of 100.'},
             'name the rating tier': {'governing_sentence': 'The university scores 26 out of 100 overall.'},
-            'as "26 out of 100"': {'governing_sentence': 'The university is rated Developing overall.'},
-            'third person': {'governing_sentence': 'The university is rated Developing, at 26 out of 100, and '
+            'as "26 out of 100"': {'governing_sentence': 'The university is rated Silver overall.'},
+            'third person': {'governing_sentence': 'The university is rated Silver, at 26 out of 100, and '
                                                    'your work shows.'},
             'list the areas': {'key_findings': [dict(first, pillar_codes=[])] * 3},
             "areas' cards say": {'key_findings': [dict(first, text='Leadership and investment is excellent '
                                                                      'overall throughout.')] * 3},
             'lists 1 areas': {'key_findings': [dict(first, text=first['text'] + ' Across three areas.')] * 3},
             'no numbers': {'key_findings': [dict(first, text=first['text'] + ' 12 times.')] * 3},
-            'do not name a rating tier': {'priorities': [dict(prio, text=prio['text'] + ' That reaches Established.')]},
+            'do not name a rating tier': {'priorities': [dict(prio, text=prio['text'] + ' That reaches Gold.')]},
             'not in one of its areas': {'priorities': [dict(prio, condition_ids=[other],
                                                               pillar_codes=['AIQIF-C2'])]},
             'step_id must be': {'priorities': [dict(prio, step_id='AIQIF-C9.1:AIQIF-C9.1.F1')]},
@@ -83,9 +83,9 @@ class ExecutiveSummaryTests(SimpleTestCase):
 
     def test_no_next_tier_means_no_priorities(self):
         given = copy.deepcopy(self.given)
-        given['overall'].update(tier='Leading', next_tier=None, score=85)
+        given['overall'].update(tier='Diamond', next_tier=None, score=85)
         good = summary_from_input(given)
-        good['governing_sentence'] = 'The university is rated Leading, at 85 out of 100: AI is embedded throughout.'
+        good['governing_sentence'] = 'The university is rated Diamond, at 85 out of 100: AI is embedded throughout.'
         self.assertEqual(executive.check(given, good)[1], [])
         bad = dict(good, priorities=summary_from_input(self.given)['priorities'])
         self.assertTrue(any('leave them empty' in p for p in executive.check(given, bad)[1]))
