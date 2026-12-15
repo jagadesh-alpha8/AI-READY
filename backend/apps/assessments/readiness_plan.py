@@ -179,7 +179,7 @@ def _add_goal(plan, pillar_code, written, conditions):
     number, name = glossary.pillar_numbers().get(pillar_code), glossary.pillars().get(pillar_code, pillar_code)
     practice_ids = [c for t in written['tasks'] for c in t['practice_ids']]
     goal = Initiative.objects.create(
-        readiness_plan=plan, goal_key=pillar_code, title=f'Pillar {number}: {name}'[:300],
+        readiness_plan=plan, goal_key=pillar_code, title=f'Area {number}: {name}'[:300],
         aims=written.get('aims') or {}, practice_ids=practice_ids, phase=number, dated_by_pace=True)
     for n, t in enumerate(written['tasks']):
         _add_task(goal, t, conditions, n)

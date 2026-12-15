@@ -181,9 +181,9 @@ function Body({ sprint }: { sprint: Sprint }) {
               <div className="section-head plan-head">
                 <div>
                   <div className="v6-kicker">The full plan{looking ? ' · not your plan' : ''}</div>
-                  <h2 className="v6-h">The {shownInfo.word} plan: {plan.pillars.reduce((n, p) => n + p.tasks.length, 0)} tasks in {plan.pillars.filter((p) => p.tasks.length).length} pillars</h2>
+                  <h2 className="v6-h">The {shownInfo.word} plan: {plan.pillars.reduce((n, p) => n + p.tasks.length, 0)} tasks in {plan.pillars.filter((p) => p.tasks.length).length} areas</h2>
                   <p className="muted">{plan.phases.length ? `Months 1 to ${Math.max(...plan.phases.map((p) => p.to))}. ` : ''}
-                    {chosen ? 'Open a pillar to see where it stands and what to do.' : 'Shown so you can read it. Nothing is chosen yet.'}</p>
+                    {chosen ? 'Open an area to see where it stands and what to do.' : 'Shown so you can read it. Nothing is chosen yet.'}</p>
                 </div>
                 {chosen && !looking && <Link className="btn primary" to={pathOf('goals')}>Track these tasks in Goals and tasks</Link>}
               </div>
@@ -289,18 +289,18 @@ function WhereToStart({ v, plan, word, durations, goTask }: {
   return (
     <section className="plan-block where-start" aria-label="Where to start">
       <div className="v6-kicker">Where to start</div>
-      <h2 className="v6-h">{count === 9 ? 'Nine first steps' : `${count} first steps`}, one in each pillar.{priorities.length ? ` ${['', 'One', 'Two', 'Three'][priorities.length] || priorities.length} of them ${priorities.length === 1 ? 'is a priority' : 'are priorities'}.` : ''}</h2>
-      <p className="muted">The {priorities.length === 1 ? 'priority is the largest gap' : 'priorities are the largest gaps'} in what has been set up: written rules, a named office, a first version. Each first step is also the first task of its pillar in the full plan below.</p>
+      <h2 className="v6-h">{count === 9 ? 'Nine first steps' : `${count} first steps`}, one in each area.{priorities.length ? ` ${['', 'One', 'Two', 'Three'][priorities.length] || priorities.length} of them ${priorities.length === 1 ? 'is a priority' : 'are priorities'}.` : ''}</h2>
+      <p className="muted">The {priorities.length === 1 ? 'priority is the largest gap' : 'priorities are the largest gaps'} in what has been set up: written rules, a named office, a first version. Each first step is also the first task of its area in the full plan below.</p>
       <div className="first-list">
         {priorities.map((p, i) => (
           <div key={p.area_code} className="first-row prio">
             <b className="n">{i + 1}</b>
             <div className="what">{p.title ? <><p className="t">{p.title}</p><p>{p.text}</p></> : <p className="t">{p.text}</p>}
-              <small>Pillar {v.cards.find((c) => c.code === p.area_code)?.number ?? ''} · {p.area}</small></div>
+              <small>Area {v.cards.find((c) => c.code === p.area_code)?.number ?? ''} · {p.area}</small></div>
             <div className="step-panel"><div className="v6-kicker g">First step</div><p>{stop(p.step!.title)}</p>{line(p.area_code, p.step!.lead, p.step!.time_scale)}</div>
           </div>
         ))}
-        {others.length > 0 && <div className="first-divider v6-kicker">First step in the other {others.length === 6 ? 'six' : others.length} pillars</div>}
+        {others.length > 0 && <div className="first-divider v6-kicker">First step in the other {others.length === 6 ? 'six' : others.length} areas</div>}
         {others.map((c) => (
           <div key={c.code} className="first-row">
             <b className="n small">{c.number}</b>
@@ -311,7 +311,7 @@ function WhereToStart({ v, plan, word, durations, goTask }: {
       </div>
       {next && reaching && e?.next_from != null && (
         <p className="muted where-bridge">Reaching the next rating tier, {next} ({e.next_from} out of 100), takes more than these
-          {count === 9 ? ' nine' : ''} steps: {reaching.practices} requirements across the pillars need to be in place. That is the {scaleOf(reaching.months, reaching.label).word} plan.</p>
+          {count === 9 ? ' nine' : ''} steps: {reaching.practices} requirements across the areas need to be in place. That is the {scaleOf(reaching.months, reaching.label).word} plan.</p>
       )}
     </section>
   );
@@ -330,7 +330,7 @@ function WritingStatus({ data, onRetry }: { data: TransformationPlanResponse; on
   if (data.status === 'writing' || data.status === 'waiting') {
     return (
       <Notice tone="info">
-        Writing your plan for every pillar. This takes a few minutes, and happens once: every time scale then reads the
+        Writing your plan for every area. This takes a few minutes, and happens once: every time scale then reads the
         same plan. You can leave this page and come back. Until then, each requirement is shown in its plain form.
       </Notice>
     );
@@ -363,7 +363,7 @@ export function afterItems(after: string[] | undefined, pillar: PlanPillarView, 
   return (after || []).map((text) => {
     for (const p of [pillar, ...all.filter((x) => x.code !== pillar.code)]) {
       const i = p.tasks.findIndex((t) => norm(t.action) === norm(text));
-      if (i >= 0) return { text: p.code === pillar.code ? `task ${i + 1}` : `task ${i + 1} in pillar ${p.number}`, to: goTask(`${p.number}-${i + 1}`) };
+      if (i >= 0) return { text: p.code === pillar.code ? `task ${i + 1}` : `task ${i + 1} in area ${p.number}`, to: goTask(`${p.number}-${i + 1}`) };
     }
     return { text: text.replace(/\.$/, '') };
   }).map((x, i) => (i === 0 ? { ...x, text: x.text[0].toUpperCase() + x.text.slice(1) } : x));
@@ -423,7 +423,7 @@ function PillarPlan({ pillar, levels, word, inPlan, all, focus, goTask }: {
             </section>
           ))}
           {pillar.tasks.length > 0 && pillar.beyond > 0 && (
-            <p className="muted plan-beyond">{pillar.beyond} more requirement{pillar.beyond === 1 ? '' : 's'} in this pillar come{pillar.beyond === 1 ? 's' : ''} in {later}.</p>
+            <p className="muted plan-beyond">{pillar.beyond} more requirement{pillar.beyond === 1 ? '' : 's'} in this area come{pillar.beyond === 1 ? 's' : ''} in {later}.</p>
           )}
         </div>
       )}

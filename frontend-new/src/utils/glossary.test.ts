@@ -11,8 +11,8 @@ test('the glossary names nine pillars, 36 dimensions and five tiers from 0', () 
 });
 
 test('labels fill their placeholders and leave unknown ones visible', () => {
-  assert.ok(label('points_to_next', { points: 3, tier: 'Prepared' }).includes('Prepared'));
-  assert.ok(!label('points_to_next', { points: 3, tier: 'Prepared' }).includes('{tier}'));
+  assert.ok(label('points_to_next', { points: 3, tier: 'Established' }).includes('Established'));
+  assert.ok(!label('points_to_next', { points: 3, tier: 'Established' }).includes('{tier}'));
   assert.ok(label('points_to_next').includes('{tier}'));
   assert.ok(status('partly').length > 0);
 });

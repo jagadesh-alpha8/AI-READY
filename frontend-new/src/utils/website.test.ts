@@ -19,7 +19,7 @@ test('every page belongs to one section of the merged website design', () => {
 
 test('a college sees no staff tabs, no hidden tabs, and Results has no Summary', () => {
   for (const s of SECTIONS) for (const t of visibleTabs(s, false)) assert.ok(!t.staff && !t.hidden, `${s.key}: ${t.page}`);
-  assert.deepEqual(visibleTabs(sectionOf('areas'), false).map((t) => t.label), ['Pillars', 'Reports']);
+  assert.deepEqual(visibleTabs(sectionOf('areas'), false).map((t) => t.label), ['Areas', 'Reports']);
   assert.deepEqual(visibleTabs(sectionOf('questionnaire'), false).map((t) => t.label), ['Follow-up questions', 'Your answers', 'Send a document we missed']);
   // Q6 (4 Dec 2026): Requests, Facts to check and Conflicts and gaps are staff-only until they are rebuilt.
   assert.deepEqual(visibleTabs(sectionOf('uploads'), false).map((t) => t.label), ['Documents']);

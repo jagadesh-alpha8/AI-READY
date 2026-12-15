@@ -138,11 +138,11 @@ def build_docx(report):
                colour=RED if label == 'OPEN DATA GAPS' and value != '0' else INK)
     strong = len(data.get('strengths') or [])
     facts = (metrics.get('confirmed_facts') or 0) + (metrics.get('corrected_facts') or 0)
-    _note(doc, f"{strong} of {len(data.get('pillar_scorecards') or [])} pillars strong   |   {facts} confirmed facts   |   "
+    _note(doc, f"{strong} of {len(data.get('pillar_scorecards') or [])} areas strong   |   {facts} confirmed facts   |   "
                f"{metrics.get('documents_processed', 0)} documents processed")
 
     # Pillars
-    _heading(doc, 'Pillar scores', 'Score out of 100 per AI readiness pillar')
+    _heading(doc, 'Area scores', 'Score out of 100 per AI readiness area')
     pillars = data.get('pillar_scorecards') or []
     if pillars:
         rows = []
@@ -152,9 +152,9 @@ def build_docx(report):
             bar = '█' * int(round(score / 10)) + '░' * (10 - int(round(score / 10)))
             rows.append([(p.get('label') or p.get('pillar'), INK, False), (bar, colour, False),
                          (f'{score:.0f}', INK, True), (label, colour, True)])
-        _table(doc, ['PILLAR', 'SCORE', '', 'STATUS'], rows)
+        _table(doc, ['AREA', 'SCORE', '', 'STATUS'], rows)
     else:
-        _note(doc, 'No pillar scores yet.')
+        _note(doc, 'No area scores yet.')
 
     # Gaps
     _heading(doc, 'Priority data gaps', 'Documents or data still needed')
@@ -164,7 +164,7 @@ def build_docx(report):
         rows = [[(PRIORITY.get(g.get('priority'), (str(g.get('priority', '')).upper(), MUTED))[0],
                   PRIORITY.get(g.get('priority'), ('', MUTED))[1], True), (g.get('title'), INK, False)]
                 + ([(g.get('pillar_label') or '-', MUTED, False)] if with_pillar else []) for g in gaps]
-        _table(doc, ['PRIORITY', 'GAP'] + (['PILLAR'] if with_pillar else []), rows)
+        _table(doc, ['PRIORITY', 'GAP'] + (['AREA'] if with_pillar else []), rows)
     else:
         _note(doc, 'No open data gaps.')
 

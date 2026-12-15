@@ -150,7 +150,7 @@ export function AreasV6({ v, area, topic, followUps, onArea, onTopic }: {
                 </div>
               ) : (
                 <>
-                  <h3 className="v6-sub">The four indicators in this pillar</h3>
+                  <h3 className="v6-sub">The four indicators in this area</h3>
                   <ul className="v6-topics">
                     {ts.map((t) => (
                       <li key={t.code}>
@@ -213,12 +213,12 @@ function TopicDrawer({ a, t, n, total, stage1, followUps, onClose, onPrev, onNex
         {/* Two thin bars stay fixed and everything else scrolls (Widths-5, spec 5.3): the top bar shows the pillar, then
             the indicator once its name has scrolled out of sight. */}
         <div className="drawer-top v6-dbar">
-          <span className={`v6-dbar-t${scrolled ? ' on' : ''}`}>{scrolled ? `${t.number ? `${t.number} ` : ''}${t.name}` : `Pillar ${a.number ?? ''} · ${a.name}`}</span>
+          <span className={`v6-dbar-t${scrolled ? ' on' : ''}`}>{scrolled ? `${t.number ? `${t.number} ` : ''}${t.name}` : `Area ${a.number ?? ''} · ${a.name}`}</span>
           <button type="button" className="text-btn v6-close" onClick={onClose} aria-label="Close">Close</button>
         </div>
         <div className="drawer-body" onScroll={(e) => setScrolled((e.currentTarget.scrollTop || 0) > (heading.current?.offsetTop || 0) + (heading.current?.offsetHeight || 0) - 8)}>
           <div className="v6-dhead">
-            <small className="muted">Pillar {a.number ?? ''} · {a.name}</small>
+            <small className="muted">Area {a.number ?? ''} · {a.name}</small>
             <h2 id={`dr-${t.code}`} ref={heading} tabIndex={-1}>{t.number ? `${t.number} ` : ''}{t.name}</h2>
             {t.definition && <p className="muted">{t.definition}</p>}
             {/* The indicator's score, once (Q7, 4 Dec 2026); the reports print it too. */}

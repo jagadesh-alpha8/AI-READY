@@ -176,7 +176,7 @@ export function WorkspaceShell({ page, children }: { page: PageKey; children: Re
               <div className="page-heading">
                 <div>
                   <h1>{tab?.title || section.title}{tab?.beta && <Beta />}</h1>
-                  <p>{tab?.text || section.text}</p>
+                  {(tab?.text || section.text) && <p>{tab?.text || section.text}</p>}
                 </div>
               </div>
               {staff && resultPage && shown.chosen && (

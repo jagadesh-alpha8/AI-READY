@@ -43,7 +43,7 @@ export function Settings() {
       </div>
       <h2 className="section-title">Scoring rubric (read-only)</h2>
       {rubric.loading ? <Loading /> : rubric.error ? <ErrorState error={rubric.error} onRetry={() => void rubric.refetch()} /> : (
-        <Table columns={['Pillar', 'Weight', 'Criteria', 'Active']}>
+        <Table columns={['Area', 'Weight', 'Criteria', 'Active']}>
           {rubric.data!.map((p) => (
             <tr key={p.key}><td><strong>{p.name}</strong><small className="cell-sub">{p.description}</small></td><td>{num(p.weight, 2)}</td><td>{p.criteria.length}</td><td>{p.is_active ? 'Yes' : 'No'}</td></tr>
           ))}

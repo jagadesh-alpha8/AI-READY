@@ -427,7 +427,7 @@ class StandingTests(SimpleTestCase):
 
 
 class TruncationTests(SimpleTestCase):
-    """Run 4 on live, 2 Dec: one pillar's reply ran past the output allowance and the whole command stopped. A
+    """Run 4 on live, 2 Dec: one area's reply ran past the output allowance and the whole command stopped. A
     truncated reply now splits the request (phases, then halves; steps in halves) and nothing else is lost."""
 
     def given(self, per_phase=2):

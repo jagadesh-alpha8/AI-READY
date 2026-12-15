@@ -7,7 +7,7 @@ from .capability import cold_read
 class ColdReadTests(SimpleTestCase):
     def setUp(self):
         self.explanations = {
-            'executive': {'governing_sentence': 'The College is rated Getting there, at 20 out of 100.',
+            'executive': {'governing_sentence': 'The College is rated Developing, at 20 out of 100.',
                           'key_findings': [{'text': 'No one is named as responsible for student data.'}],
                           'priorities': [{'title': 'Written rules for using AI', 'text': 'There is no written guidance.'}]},
             'areas': {'AIQIF-C2': {'headline': 'The College has a plagiarism policy.', 'verdict': '',
@@ -25,7 +25,7 @@ class ColdReadTests(SimpleTestCase):
     def test_everything_a_reader_meets_and_nothing_on_plain_wording(self):
         items = cold_read.written_text(self.explanations, self.steps, self.plan)
         texts = [i['text'] for i in items]
-        self.assertEqual(texts[0], 'The College is rated Getting there, at 20 out of 100.')
+        self.assertEqual(texts[0], 'The College is rated Developing, at 20 out of 100.')
         self.assertIn('Written rules for using AI. There is no written guidance.', texts)
         self.assertIn('This builds on the Plagiarism Policy.', texts)
         self.assertIn('By the end: a written AI use policy', texts)

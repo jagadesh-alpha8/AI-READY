@@ -35,7 +35,7 @@ type Editing = { kind: 'goal'; goal: ReadinessGoal } | { kind: 'task'; task: Rea
  */
 /** "AI Leadership and Investment", not "Pillar 1: AI Leadership and Investment" beside its numeral (spec 4). */
 const upper = (x: string) => (x ? x[0].toUpperCase() + x.slice(1) : x);
-const pillarTitle = (title: string) => title.replace(/^Pillar \d+\s*[:·-]\s*/, '');
+const pillarTitle = (title: string) => title.replace(/^(Pillar|Area) \d+\s*[:·-]\s*/, '');
 const laterWords = (word: string) => (word === 'short-term' ? 'the medium-term and long-term plans' : word === 'medium-term' ? 'the long-term plan' : 'a longer time scale');
 
 /** A pillar's dated tasks by phase, in plan order (finished tasks keep their place and number). */
@@ -84,7 +84,7 @@ function GoalsBody({ sprint }: { sprint: Sprint }) {
               ? 'The published result could not be read. InGage staff have been shown this message too.'
               : data.staff
                 ? 'The plan is made from the published result. Publish a result under Assessment, Run and publish.'
-                : 'Your goals are made from your published result: one for each pillar, with tasks you can assign and track.'}
+                : 'Your goals are made from your published result: one for each area, with tasks you can assign and track.'}
         </Empty>
         {data.staff && <BenchmarkGoals sprint={sprint} />}
       </>
@@ -139,16 +139,16 @@ function GoalsBody({ sprint }: { sprint: Sprint }) {
         <div><small>Tasks done</small><strong>{s.tasks_done} of {s.tasks}</strong></div>
         {next && <div><small>Overdue</small><strong>{s.tasks_overdue}</strong></div>}
         {next && <div><small>Next due</small><strong>{date(next.due)}</strong>
-          <span>{`${next.count} task${next.count === 1 ? '' : 's'}${next.pillars > 1 ? `, in ${next.pillars} pillars` : ''}`}</span></div>}
+          <span>{`${next.count} task${next.count === 1 ? '' : 's'}${next.pillars > 1 ? `, in ${next.pillars} areas` : ''}`}</span></div>}
       </div>
 
       {data.goals.length === 0 ? (
         <Empty title="Every requirement is in place" action={<PageLink to="plan">See your plan</PageLink>}>
-          Your published result shows every requirement in every pillar.
+          Your published result shows every requirement in every area.
         </Empty>
       ) : (
         <div className="goals-list">
-          <div className="goals-head" aria-hidden="true"><span>Pillar</span><span>Lead</span><span>{anyDated ? 'Next due' : ''}</span></div>
+          <div className="goals-head" aria-hidden="true"><span>Area</span><span>Lead</span><span>{anyDated ? 'Next due' : ''}</span></div>
           {data.goals.map((g) => {
             const dated = g.tasks.filter((t) => !t.later);
             const later = g.tasks.filter((t) => t.later);
@@ -163,15 +163,15 @@ function GoalsBody({ sprint }: { sprint: Sprint }) {
                   <b className="plan-pillar-number">{g.number}</b>
                   <span className="gr-name"><strong>{pillarTitle(g.title)}</strong>
                     <small>{dated.length ? `${done} of ${dated.length} task${dated.length === 1 ? '' : 's'} done`
-                      : `No tasks in your ${scale.word} plan.${later.length ? ` This pillar's ${later.length} task${later.length === 1 ? '' : 's'} come${later.length === 1 ? 's' : ''} later.` : ''}`}</small></span>
+                      : `No tasks in your ${scale.word} plan.${later.length ? ` This area's ${later.length} task${later.length === 1 ? '' : 's'} come${later.length === 1 ? 's' : ''} later.` : ''}`}</small></span>
                   <span className="gr-lead">{g.owner || <em>No one named yet</em>}</span>
                   <span className={`gr-due${g.overdue ? ' text-danger' : ''}`}>{nextDue ? date(nextDue) : anyDated ? '—' : ''}</span>
                 </button>
                 {isOpen && (
                   <div className="goal-body">
-                    {total > 0 && <p className="muted">At the last assessment, {inPlace} of this pillar's {total} requirements {inPlace === 1 ? 'was' : 'were'} in place.</p>}
+                    {total > 0 && <p className="muted">At the last assessment, {inPlace} of this area's {total} requirements {inPlace === 1 ? 'was' : 'were'} in place.</p>}
                     {data.editable && (
-                      <button className="text-btn" onClick={() => setEditing({ kind: 'goal', goal: g })}>Name who leads this pillar</button>
+                      <button className="text-btn" onClick={() => setEditing({ kind: 'goal', goal: g })}>Name who leads this area</button>
                     )}
                     {phasesOf(dated).map((ph) => (
                       <section key={ph.key} className="plan-phase">
@@ -249,14 +249,14 @@ function GoalsBody({ sprint }: { sprint: Sprint }) {
       {editing?.kind === 'goal' && (
         <ActionDialog
           title={editing.goal.title}
-          description="Name the person who is responsible for this pillar's work."
+          description="Name the person who is responsible for this area's work."
           fields={[{ name: 'owner', label: 'Responsible', initial: editing.goal.owner },
             { name: 'target_date', label: 'Due date', type: 'date', initial: editing.goal.target_date || '' }]}
           confirmLabel="Save"
           onSubmit={async (v) => {
             await updateInitiative(editing.goal.id, { owner: v.owner, target_date: v.target_date || null });
             await plan.refetch();
-            setMsg({ tone: 'success', text: 'Pillar updated.' });
+            setMsg({ tone: 'success', text: 'Area updated.' });
           }}
           onClose={() => setEditing(null)}
         />

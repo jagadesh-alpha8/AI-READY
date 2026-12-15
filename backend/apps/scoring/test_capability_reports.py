@@ -173,7 +173,7 @@ class CapabilityReportTests(APITestCase):
             body = html.content.decode()
             self.assertIn(heading, body)
             self.assertIn('AI Capability of Faculty and Staff', body)
-            self.assertIn('Starting out', body)
+            self.assertIn('Emerging', body)
             self.assertNotIn('<script>', body)
             self.assertIn('&lt;script&gt;profile_attack()&lt;/script&gt;', body)
             for jargon in ('AIQIF', 'Silver', 'Diamond', 'held_points', 'next level', 'your ', 'You '):
@@ -183,7 +183,7 @@ class CapabilityReportTests(APITestCase):
             self.assertGreaterEqual(len(pymupdf.open(stream=pdf.content, filetype='pdf')), 2)
             view = json.loads(self.client.get(url, {'audience': audience, 'file': 'json'}).content)['presentation']
             self.assertEqual(len(view['areas']), 9)
-            self.assertEqual(view['level']['name'], 'Starting out')
+            self.assertEqual(view['level']['name'], 'Emerging')
             self.assertEqual(sum(a['requirements'] for a in view['areas']), view['requirements'])
         with patch('apps.scoring.capability.report_views.html_to_pdf', return_value=None):   # no WeasyPrint
             pdf = self.client.get(url, {'audience': 'summary', 'file': 'pdf'})

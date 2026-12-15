@@ -138,7 +138,7 @@ class ProductFlowTests(APITestCase):
                               if credited else ''),
                     'text': 'This is in place.' if full else 'This is partly in place.' if credited else
                     'The documents reviewed do not show this.',
-                    'looked': 'The documents listed for this pillar were reviewed.' if gap else '',
+                    'looked': 'The documents listed for this area were reviewed.' if gap else '',
                     'next_step': 'Add a record that shows what is missing.' if gap else ''})
         return {'area': {'found': 'The foundations are in place.', 'text': 'A solid start has been made.',
                          'looked': '', 'next_step': ''},
@@ -187,7 +187,7 @@ class ProductFlowTests(APITestCase):
                               'how': f'Start {what} in one department, record what was done, and review it each term.',
                               'builds_on': '', 'owner': {'name': 'the office responsible for quality assurance',
                                                          'kind': 'suggested_role', 'passage_id': ''}})
-        return {'aims': [{'phase': ph['phase'], 'text': f"The pillar's {ph['phase']} work is written down and owned."}
+        return {'aims': [{'phase': ph['phase'], 'text': f"The area's {ph['phase']} work is written down and owned."}
                          for ph in payload['phases']], 'tasks': tasks}
 
     def reply_transformation_steps(self, payload):
@@ -822,8 +822,8 @@ class ProductFlowTests(APITestCase):
         self.assertEqual(self.client.get(f'{self.base}/{final.pk}').data['assessment']['result']['score'],
                          self.client.get(f'{self.base}/{provisional.pk}').data['assessment']['result']['score'])
         final_body = self.client.get(f'{self.base}/{final.pk}/report', {'audience': 'evidence', 'file': 'html'}).content.decode()
-        self.assertIn('Level: Starting out (★☆☆☆☆);', final_body)    # the score band, not the uncalibrated table
-        self.assertIn('Starting out 0, Getting there 20, Prepared 40, Advanced 60, Leading 80', final_body)
+        self.assertIn('Level: Emerging (★☆☆☆☆);', final_body)    # the score band, not the uncalibrated table
+        self.assertIn('Emerging 0, Developing 20, Established 40, Advanced 60, Leading 80', final_body)
         self.assertNotIn('Current eligibility', final_body)
         self.assertNotIn('tier pathways', final_body)
         self.assertNotIn('0.0–100.0', final_body)                     # each key indicator's part-credit score

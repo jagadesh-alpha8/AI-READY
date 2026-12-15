@@ -132,7 +132,7 @@ function OverviewBody({ sprint }: { sprint: Sprint }) {
 
 function interpretation(cri: number, weak: string[]): string {
   const band = cri >= 75 ? 'strong' : cri >= 50 ? 'developing' : 'early-stage';
-  const constraint = weak.length ? ` The weakest pillars are ${weak.slice(0, 2).join(' and ')}.` : '';
+  const constraint = weak.length ? ` The weakest areas are ${weak.slice(0, 2).join(' and ')}.` : '';
   return `The live CRI of ${cri.toFixed(0)} shows ${band} readiness.${constraint}`;
 }
 

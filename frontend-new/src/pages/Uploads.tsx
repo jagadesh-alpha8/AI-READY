@@ -112,7 +112,7 @@ function UploadsBody({ sprint }: { sprint: Sprint }) {
               <strong>Your documents have been read for the {journey.final ? 'final' : 'Stage 1'} result.</strong>
               <p className="muted">{journey.final
                 ? 'Documents for the next assessment can be sent when it starts.'
-                : <>To send something we missed, use <PageLink to="missed">Assessment › Send a document we missed</PageLink>. It is read against the pillars you choose and counts towards your final result.</>}</p>
+                : <>To send something we missed, use <PageLink to="missed">Assessment › Send a document we missed</PageLink>. It is read against the areas you choose and counts towards your final result.</>}</p>
             </div>
           ) : can('documents.contribute') ? (
             <div className={`upload-zone ${drag ? 'drag' : ''}`} onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)} onDrop={onDrop}>

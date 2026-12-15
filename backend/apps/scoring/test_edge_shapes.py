@@ -269,7 +269,7 @@ class EdgeShapeTests(APITestCase):
                     'transformation_steps': {p for p, e in plan['pillars'].items() if e['tasks']}}
         for name, pillars in expected.items():
             self.assertEqual(len(self.pillars_asked.get(name, set()) - {None}), len(pillars),
-                             f'{name}: a pillar with open practices was never asked')
+                             f'{name}: an area with open practices was never asked')
         for code, pillar in plan['pillars'].items():
             if pillar['tasks'] and written:
                 self.assertTrue(all(t.get('steps') for t in pillar['tasks']), (code, (plan['errors'].get(code) or [])[:6]))
@@ -297,7 +297,7 @@ class EdgeShapeTests(APITestCase):
         self.assertEqual(jobs['plan'].result['tasks'], 0)
 
     def test_one_practice_open_in_each_pillar(self):
-        """Each pillar's plan, next step and repair asked for a single practice; the rest of every dimension passed."""
+        """Each area's plan, next step and repair asked for a single practice; the rest of every dimension passed."""
         def behaviour(name, payload, n):
             if name != 'capability_parts':
                 return None
@@ -336,7 +336,7 @@ class EdgeShapeTests(APITestCase):
         self.assertTrue(repairs, 'no dimension was asked for its summary alone')
 
     def test_every_other_practice_left_out_of_large_requests(self):
-        """Run 4 (1 and 3 Dec 2026): Haiku left out most of a big pillar's rows twice. Smaller requests must catch
+        """Run 4 (1 and 3 Dec 2026): Haiku left out most of a big area's rows twice. Smaller requests must catch
         them up."""
         def behaviour(name, payload, n):
             if name == 'score_explanations' and len(payload['indicators']) > 1:
@@ -348,7 +348,7 @@ class EdgeShapeTests(APITestCase):
         self.check_chain(run, jobs)
 
     def test_replies_cut_off_whenever_a_request_asks_for_much(self):
-        """Run 4 on #151 (2 Dec 2026): a pillar's tasks ran past the output allowance and the command stopped. Here
+        """Run 4 on #151 (2 Dec 2026): an area's tasks ran past the output allowance and the command stopped. Here
         every stage's replies are cut off above a few entries, and nothing else may be lost: the requests split, and
         every pillar keeps its own share of the calls."""
         limits = {'score_explanations': 6, 'transformation_plan': 4, 'transformation_steps': 3}
@@ -361,7 +361,7 @@ class EdgeShapeTests(APITestCase):
         # Every request that went out after the cut-offs fitted; the plan reached every pillar with practices.
         plan = CapabilityTransformationPlan.objects.get(job=jobs['plan']).payload
         written = {code for code, p in plan['pillars'].items() if any(t.get('written') for t in p['tasks'])}
-        self.assertEqual(written, set(plan['pillars']), 'a pillar the plan never reached')
+        self.assertEqual(written, set(plan['pillars']), 'a area the plan never reached')
         self.assertIsInstance(ready['reasons'], list)
 
     def test_a_model_that_never_answers_in_the_right_shape(self):

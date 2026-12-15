@@ -27,7 +27,7 @@ export function AuthLayout({ children }: { children: ReactNode }) {
           <img className="auth-logo" src={ingageLogo} alt="InGage" />
           <span className="eyebrow">AI readiness assessment</span>
           <h1 id="auth-heading">How ready is your institution for AI?</h1>
-          <p className="auth-lead">InGage reads your institution's documents, rates its AI readiness in nine pillars, and
+          <p className="auth-lead">InGage reads your institution's documents, rates its AI readiness in nine areas, and
             sets out a plan to reach the next rating tier.</p>
 
           <ol className="auth-steps" aria-label="The journey">
@@ -41,7 +41,7 @@ export function AuthLayout({ children }: { children: ReactNode }) {
           </ol>
 
           <div className="auth-pillars">
-            <span className="eyebrow">The nine pillars</span>
+            <span className="eyebrow">The nine areas</span>
             <ul>{PILLARS.map((p) => <li key={p}>{p}</li>)}</ul>
           </div>
           <p className="auth-foot">AI-READY by InGage.</p>

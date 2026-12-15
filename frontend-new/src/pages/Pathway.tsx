@@ -46,7 +46,7 @@ function PathwayBody({ sprint }: { sprint: Sprint }) {
                     <h2>{t.name}</h2>
                     <Pill tone={capabilityTone(t.eligibility)} label={tierLabel(t.eligibility)} />
                     <ul>
-                      <li>Threshold {t.threshold ?? '—'} · pillar floor {t.pillar_floor ?? '—'}</li>
+                      <li>Threshold {t.threshold ?? '—'} · area floor {t.pillar_floor ?? '—'}</li>
                       <li>{Object.keys(t.gates).length} indicator gates</li>
                       {p && <li>{p.already_demonstrated ? 'Already demonstrated' : `${p.requirement_ids.length} requirements remaining`}</li>}
                       {p && !p.already_demonstrated && <li>Projected minimum {num(p.projected_minimum, 1)} if met</li>}
