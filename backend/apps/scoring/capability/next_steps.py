@@ -312,7 +312,7 @@ and page it comes from, and a role:
 or record nearby). Some were credited for another requirement ("credited_elsewhere": true), some not at all. It may be \
 something to build on; it is never evidence that this requirement exists.
 - "ai_work": AI work the assessment confirmed the institution already does (a programme, workshop, project, \
-partnership), from any pillar. A step about "an AI initiative" or "an AI activity" can attach to one of these.
+partnership), from any area. A step about "an AI initiative" or "an AI activity" can attach to one of these.
 Each passage has "close": true when it is a real starting point (credited here, AI work the institution does, or \
 something of the same kind as this requirement). A passage with "close": false only shares words with the requirement: \
 never build a step on it alone.

@@ -5,15 +5,8 @@
       "name": "frontend",
       "runtimeExecutable": "npm",
       "runtimeArgs": ["run", "dev"],
-      "cwd": "frontend",
-      "port": 3000
-    },
-    {
-      "name": "frontend-alt",
-      "runtimeExecutable": "npx",
-      "runtimeArgs": ["vite", "--port", "3100"],
-      "cwd": "frontend",
-      "port": 3100
+      "cwd": "frontend-new",
+      "port": 5173
     },
     {
       "name": "backend",

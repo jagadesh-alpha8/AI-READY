@@ -91,7 +91,7 @@ function Body({ sprint }: { sprint: Sprint }) {
           {b.comments && <Panel title="Decision comments"><p>{b.comments}</p></Panel>}
           {!!d?.high_priority_gaps?.length && (
             <Panel title="High-priority gaps still open" sub="Approving now records the baseline with these open">
-              <Table columns={['Gap', 'Pillar', 'Priority', 'Impact']}>
+              <Table columns={['Gap', 'Area', 'Priority', 'Impact']}>
                 {d.high_priority_gaps.map((g) => (
                   <tr key={g.id}><td>{g.title}</td><td>{g.pillar_label}</td><td><Pill status={g.priority} /></td><td>−{g.score_impact}</td></tr>
                 ))}

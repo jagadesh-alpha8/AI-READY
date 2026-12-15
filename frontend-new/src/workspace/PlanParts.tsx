@@ -82,15 +82,15 @@ export function DimensionStandings({ dimensions, counts, inPlan, planWord }: {
   const which = inPlan?.length ? (inPlan.length === 3 ? 'all three' : inPlan.length === 2 ? 'the first two levels' : 'the first level') : '';
   return (
     <div className="plan-standing">
-      <h4>Where this pillar stands</h4>
-      <p className="muted plan-standing-note">Each of this pillar's {dimensions.length === 4 ? 'four ' : ''}indicators is assessed at three
+      <h4>Where this area stands</h4>
+      <p className="muted plan-standing-note">Each of this area's {dimensions.length === 4 ? 'four ' : ''}indicators is assessed at three
         levels, with two requirements at each. A mark shows each requirement's result.
         {which && planWord ? ` The ${planWord} plan works on ${which}.` : ' The plan starts with the earliest level not yet in place.'}</p>
       {/* On a phone the levels are said once, above the stacked indicators (5.2). */}
       <div className="standing-key">
         {LEVELS.map((l) => <p key={l.key}><b>{l.name}:</b> {l.gloss}.{on.has(l.key) ? ' In this plan.' : ''}</p>)}
       </div>
-      <div className="standing-grid" role="table" aria-label="Where this pillar stands">
+      <div className="standing-grid" role="table" aria-label="Where this area stands">
         <div className="sg-row sg-head" role="row">
           <span role="columnheader"><span className="sr-only">Indicator</span></span>
           {LEVELS.map((l) => (

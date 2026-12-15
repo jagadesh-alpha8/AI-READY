@@ -128,12 +128,12 @@ export function FindingsV6({ v }: { v: ScreenView }) {
  * (3 Dec 2026, Harsha: "why does it say +3 for each pillar?"). */
 export function PillarChartV6({ v, link = true }: { v: ScreenView; link?: boolean }) {
   return (
-    <section className="v6-exhibit" aria-label="The nine pillars">
-      <div className="v6-kicker">The nine pillars</div>
-      <div className="v6-ex-h"><span className="t">{v.tier_spread || 'The nine pillars'}</span>
-        {link && <Link className="text-btn" to={pathOf('areas')}>Open the pillars</Link>}</div>
+    <section className="v6-exhibit" aria-label="The nine areas">
+      <div className="v6-kicker">The nine areas</div>
+      <div className="v6-ex-h"><span className="t">{v.tier_spread || 'The nine areas'}</span>
+        {link && <Link className="text-btn" to={pathOf('areas')}>Open the areas</Link>}</div>
       <div className="v6-chart">
-        <div className="crow head"><span className="no" /><span className="nm">Pillar</span>
+        <div className="crow head"><span className="no" /><span className="nm">Area</span>
           <span className="bars">{v.levels.map((l) => <span key={l.name}>{l.name}</span>)}</span><span className="sc">Score</span><span className="tr">Rating tier</span></div>
         {inOrder(v.cards).map((a) => (
           <Link key={a.code} className="crow" to={resultsLink(a.code)}>
@@ -192,7 +192,7 @@ export function PathV6({ v, full = false }: { v: ScreenView; full?: boolean }) {
           <div key={i} className="prow">
             <b className="n">{i + 1}</b>
             <div className="p">{p.title ? <><p>{p.title}</p><p className="gap">{p.text}</p></> : <p>{p.text}</p>}{/* Each priority opens its pillar (Overview-6). */}
-              <small><Link to={resultsLink(p.area_code)}>Pillar {p.number || numberOf(v, p.area_code)} · {p.area}</Link></small></div>
+              <small><Link to={resultsLink(p.area_code)}>Area {p.number || numberOf(v, p.area_code)} · {p.area}</Link></small></div>
             <div className="s">{p.step && <>
               <div className="v6-kicker g">First step</div>
               <p><strong>{stop(cap(p.step.title))}</strong></p>
@@ -242,7 +242,7 @@ export function PillarBodyV6({ a }: { a: ScreenCard }) {
           {c.strengths.length ? <ul>{c.strengths.map((x, i) => <li key={i}>{x.text}{x.source && <cite> {plainSource(x.source)}</cite>}</li>)}</ul>
             : <p className="muted">Nothing yet in the documents submitted.</p>}</div>
         <div><div className="v6-kicker">{label('gaps')}</div>
-          {c.gaps.length ? <ul>{c.gaps.map((g, i) => <li key={i}>{g}</li>)}</ul> : <p className="muted">Every requirement in this pillar is in place.</p>}</div>
+          {c.gaps.length ? <ul>{c.gaps.map((g, i) => <li key={i}>{g}</li>)}</ul> : <p className="muted">Every requirement in this area is in place.</p>}</div>
       </div>
       {a.step && <div className="v6-rec"><div className="v6-kicker g">{label('recommended_step')}</div><StepRows s={a.step} /></div>}
     </div>

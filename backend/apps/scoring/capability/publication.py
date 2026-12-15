@@ -188,7 +188,7 @@ def _readiness(execution, view):
                                             if (entry or {}).get('from_evidence'))
         if exp['areas_from_evidence']:
             n = len(exp['areas_from_evidence'])
-            warnings.append(f"{n} pillar card{'s were' if n != 1 else ' was'} built from the results rather than "
+            warnings.append(f"{n} area card{'s were' if n != 1 else ' was'} built from the results rather than "
                             'written.')
         exp['others_on_plain_wording'] = sum(1 for part in ('indicators', 'requirements')
                                              for entry in (written.get(part) or {}).values()

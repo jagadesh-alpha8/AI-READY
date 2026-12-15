@@ -173,7 +173,7 @@ function AssessmentBody({ sprint }: { sprint: Sprint }) {
             <li><strong>Your documents are the evidence.</strong> A requirement counts when a document shows it; every finding names the document and page it rests on.</li>
             <li><strong>Part of the credit is held.</strong> At Stage 1 a quarter of the credit for each requirement in place is held until a follow-up answer, with a document, shows how widely and how regularly it is done.</li>
             <li><strong>Nothing missing lowers your score.</strong> A requirement we did not find may still exist: send the document and it can be counted.</li>
-            <li><strong>Five levels, one star for every 20 points</strong>, from Starting out to Leading.</li>
+            <li><strong>Five levels, one star for every 20 points</strong>, from Emerging to Leading.</li>
           </ol>
         </aside>
       </div>

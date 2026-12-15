@@ -26,7 +26,7 @@ REPORT, QUESTION, SCREEN = 'report', 'question', 'screen'
 def _framework():
     pillars = '; '.join(f"{p['number']}. {p['name']}" for p in glossary.data()['pillars'])
     tiers = ', '.join(t['name'] for t in glossary.data()['tiers'])
-    return (f'The nine pillars, in order: {pillars}. Each pillar has four indicators, and each indicator six '
+    return (f'The nine areas, in order: {pillars}. Each area has four indicators, and each indicator six '
             f'requirements. The rating tiers, lowest first: {tiers}.')
 
 
@@ -60,7 +60,7 @@ assessed; never copy it: say what it means in everyday terms. Not "a sampled-use
 a policy exception" but "a record of a check on how AI was actually being used, showing what was decided when \
 someone used it outside the policy". Each requirement's "standard" is its reader-facing sentence (the report prints \
 it as the requirement's expected standard); its "label" is a table heading, never to be put inside a sentence. When \
-you need a word for the framework's parts, they are pillars, indicators and requirements; never "practices" or \
+you need a word for the framework's parts, they are areas, indicators and requirements; never "pillars", "practices" or \
 "dimensions".
 - It names a thing, never the place it was filed: no section, criterion or metric numbers from the documents \
 ("2.4.4", "Criterion 3"), and never a document's heading as the name of a thing ("the list of documents uploaded \
@@ -114,7 +114,7 @@ of the institution you are writing about."""
 
 REGISTERS = {
     REPORT: """Examples of the form (Sample College):
-- A pillar's conclusion: "The College's digital infrastructure is established, but responsibility for its data and \
+- An area's conclusion: "The College's digital infrastructure is established, but responsibility for its data and \
 security is not documented."
 - A strength: "An established annual curriculum review, conducted by the Academic Council."
 - A gap: "The documents do not show who is responsible for student data." (Not: "A designated custodian with \
@@ -148,6 +148,8 @@ OWNER = re.compile(r'\b(?:owner|owners|ownership|owns|owned)\b', re.I)
 ABSENCE = re.compile(r"\b(?:lacks?|lacking|does not have|doesn't have|has no|have no|fails? to)\b", re.I)
 #: The assessors' word for a result (3 Dec 2026: readers see in place / partly in place / not found).
 EVIDENCED = re.compile(r'\bevidenced\b', re.I)
+#: The framework's old word for an area (15 Dec 2026, Vijay: "The pillars need to renamed as Areas").
+PILLAR = re.compile(r'\bpillars?\b', re.I)
 #: A section, criterion or metric number from a document ("2.4.4", "Criteria 2", "Metric 3.1.2"): the place a thing
 #: was filed, never its name (3 Dec 2026, Harsha: "builds on criterion 2.4.4, who is going to understand that").
 #: A version number ("version 4.1.2", "v4.1.2") is a name, not a filing place; a date ("02.04.2025") never matches.
@@ -173,6 +175,8 @@ def vocabulary_problems(where, text, register=REPORT, allowed=''):
     if register in (REPORT, SCREEN) and EVIDENCED.search(text) and not EVIDENCED.search(own):
         problems.append(f'{where}: says "evidenced", the assessors\' word; say "in place", "partly in place", or what '
                         'the documents do not show.')
+    if PILLAR.search(text) and not PILLAR.search(own):
+        problems.append(f'{where}: says "pillar"; the framework\'s parts are areas ("this area", "the nine areas").')
     # Never allowed from the institution's own words: its documents are where the numbers come from.
     for code in sorted({m.group(0) for m in SECTION_NUMBER.finditer(text)}):
         problems.append(f'{where}: cites "{code}", a section or criterion number; name the thing itself.')

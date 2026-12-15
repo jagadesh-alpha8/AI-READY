@@ -50,7 +50,7 @@ export function tasksLine(goal: Pick<ReadinessGoal, 'tasks' | 'dimensions'>, inP
   const inPlace = dims.reduce((n, d) => n + d.evidenced, 0);
   // No "0 of 0 tasks done" for a pillar with nothing in the chosen time scale; "1 … was in place" (Plan-16).
   const tasks = inPace ? `${done} of ${inPace} task${inPace === 1 ? '' : 's'} done` : 'Nothing in your time scale';
-  return total ? `${tasks} · at the last assessment, ${inPlace} of this pillar's ${total} requirements ${inPlace === 1 ? 'was' : 'were'} in place` : tasks;
+  return total ? `${tasks} · at the last assessment, ${inPlace} of this area's ${total} requirements ${inPlace === 1 ? 'was' : 'were'} in place` : tasks;
 }
 
 /** Tasks first that are not complete, in the plan's order; finished tasks last. */

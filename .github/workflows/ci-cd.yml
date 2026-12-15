@@ -80,8 +80,8 @@ jobs:
           DEBUG: "True"
           ALLOWED_HOSTS: localhost,127.0.0.1
 
-  # The live frontend is frontend-new (the Maturity Roadmap UI). The earlier frontend/ folder stays in the repo
-  # for reference and rollback, but is no longer tested, built or deployed.
+  # The live frontend is frontend-new (the Maturity Roadmap UI). The earlier frontend/ folder was removed on
+  # 15 Dec 2026; it is still in git history if ever needed.
   frontend-build:
     runs-on: ubuntu-latest
     defaults:

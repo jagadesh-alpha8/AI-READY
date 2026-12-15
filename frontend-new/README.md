@@ -3,7 +3,7 @@
 A separate React + TypeScript frontend for the existing Django/DRF backend, following the AIFRC
 "Maturity Roadmap" (Option 4) handoff: one journey from onboarding through audit sprint, readiness,
 transformation and outputs. It reuses the backend's APIs and JWT authentication and has no mock data.
-`frontend/` and `backend/` are untouched.
+`backend/` is untouched. (The earlier `frontend/` folder was removed on 15 Dec 2026.)
 
 ## Run
 

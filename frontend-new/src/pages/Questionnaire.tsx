@@ -905,7 +905,7 @@ function AdditionalEvidence({ sprint, run, runId, closed }: { sprint: Sprint; ru
   const result = run.assessment?.result;
   const named = (code: string) => {
     const n = PILLAR_NUMBERS[code];
-    if (n) return `Pillar ${n} · ${pillarName(code)}`;
+    if (n) return `Area ${n} · ${pillarName(code)}`;
     const i = (result?.indicators || []).find((x) => x.code === code);
     return i ? areaTitle(i.code, i.name) : code;
   };
@@ -923,7 +923,7 @@ function AdditionalEvidence({ sprint, run, runId, closed }: { sprint: Sprint; ru
     const reqs = requirements.split(/[\s,]+/).map((x) => x.trim()).filter(Boolean);
     const all = [...picked, ...reqs];
     if (!files.length) { setMsg({ tone: 'error', text: 'Attach at least one document.' }); return; }
-    if (!all.length) { setMsg({ tone: 'error', text: 'Choose at least one pillar or indicator the document relates to.' }); return; }
+    if (!all.length) { setMsg({ tone: 'error', text: 'Choose at least one area or indicator the document relates to.' }); return; }
     setBusy(true);
     try {
       const document_ids = await uploadAll(sprint.id, files);
@@ -946,9 +946,9 @@ function AdditionalEvidence({ sprint, run, runId, closed }: { sprint: Sprint; ru
       )}
       {can('sprint.manage') && !closed && (
         // One name for the form, plain words, and what happens after sending (Assessment-5, -6, -7; 4 Dec 2026).
-        <Panel title="Your document" sub="Attach the document, say in a line what it shows, and choose the pillars it relates to.">
+        <Panel title="Your document" sub="Attach the document, say in a line what it shows, and choose the areas it relates to.">
           <ul className="missed-next">
-            <li>We read it against the pillars or indicators you choose.</li>
+            <li>We read it against the areas or indicators you choose.</li>
             <li>Anything it shows counts towards your final result, which is prepared when you finish the follow-up questions.</li>
             <li>The final result says, for each document you send, what it added, or plainly that it added nothing new.</li>
           </ul>
@@ -958,14 +958,14 @@ function AdditionalEvidence({ sprint, run, runId, closed }: { sprint: Sprint; ru
               <textarea rows={2} maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} placeholder="What the document shows, and where to look in it" />
             </label>
             <fieldset className="pillar-pick">
-              <legend>Choose the pillars it relates to (at least one)</legend>
+              <legend>Choose the areas it relates to (at least one)</legend>
               {(result?.pillars || []).map((area) => {
                 const indicators = (result?.indicators || []).filter((i) => i.pillar === area.code);
                 return (
                   <div key={area.code} className="pick-row">
                     <label>
                       <input type="checkbox" checked={picked.includes(area.code)} onChange={() => toggle(area.code)} />
-                      <b>{PILLAR_NUMBERS[area.code] ?? ''}</b> {DEMO_MODE ? pillarName(area.code) : area.code} <span className="muted">(whole pillar)</span>
+                      <b>{PILLAR_NUMBERS[area.code] ?? ''}</b> {DEMO_MODE ? pillarName(area.code) : area.code} <span className="muted">(whole area)</span>
                     </label>
                     {indicators.length > 0 && (
                       <details>

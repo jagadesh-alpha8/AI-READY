@@ -80,8 +80,8 @@ test('a pillar line counts tasks out of its tasks, and practices out of the whol
   const t = (status: string, later = false) => ({ status, later }) as never;
   const dim = (evidenced: number) => ({ practices: 6, evidenced }) as never;
   const goal = { tasks: [t('complete'), t('planned'), t('complete', true)], dimensions: [dim(1), dim(1), dim(2), dim(1)] };
-  assert.equal(tasksLine(goal as never, 2), "1 of 2 tasks done · at the last assessment, 5 of this pillar's 24 requirements were in place");
+  assert.equal(tasksLine(goal as never, 2), "1 of 2 tasks done · at the last assessment, 5 of this area's 24 requirements were in place");
   assert.equal(tasksLine({ tasks: [], dimensions: [] } as never, 1), '0 of 1 task done');
   assert.equal(tasksLine({ tasks: [], dimensions: [] } as never, 0), 'Nothing in your time scale');
-  assert.equal(tasksLine({ tasks: [], dimensions: [{ practices: 24, evidenced: 1 }] } as never, 0), "Nothing in your time scale · at the last assessment, 1 of this pillar's 24 requirements was in place");
+  assert.equal(tasksLine({ tasks: [], dimensions: [{ practices: 24, evidenced: 1 }] } as never, 0), "Nothing in your time scale · at the last assessment, 1 of this area's 24 requirements was in place");
 });

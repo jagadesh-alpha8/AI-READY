@@ -234,16 +234,16 @@ def _tiles(pdf, data):
     facts = (metrics.get('confirmed_facts') or 0) + (metrics.get('corrected_facts') or 0)
     pdf.set_font('Helvetica', '', 8.5)
     pdf.set_text_color(*MUTED)
-    pdf.cell(0, 5, _t(f'{strong} of {total} pillars strong   |   {facts} confirmed facts   |   '
+    pdf.cell(0, 5, _t(f'{strong} of {total} areas strong   |   {facts} confirmed facts   |   '
                       f"{len(data.get('recommendations') or [])} recommendations"),
              new_x='LMARGIN', new_y='NEXT')
 
 
 def _pillar_chart(pdf, data):
     pillars = data.get('pillar_scorecards') or []
-    pdf.section('Pillar scores', 'Score out of 100 per AI readiness pillar')
+    pdf.section('Area scores', 'Score out of 100 per AI readiness area')
     if not pillars:
-        _empty(pdf, 'No pillar scores yet.')
+        _empty(pdf, 'No area scores yet.')
         return
     label_w, score_w, status_w = 82, 12, 22
     bar_w = pdf.width - label_w - score_w - status_w - 4
@@ -406,7 +406,7 @@ def build_pdf(report):
 
     gaps = data.get('missing_data_appendix') or []
     if any(g.get('pillar_label') for g in gaps):
-        _table(pdf, 'Priority data gaps', 'Documents or data still needed', ['PRIORITY', 'GAP', 'PILLAR'],
+        _table(pdf, 'Priority data gaps', 'Documents or data still needed', ['PRIORITY', 'GAP', 'AREA'],
                [24, pdf.width - 24 - 62, 62],
                [(g.get('priority'), [g.get('title'), g.get('pillar_label') or '-']) for g in gaps])
     else:  # gaps not tied to a pillar (missing documents): no empty column

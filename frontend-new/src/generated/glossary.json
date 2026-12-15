@@ -241,28 +241,28 @@
  ],
  "tiers": [
   {
-   "name": "Starting out",
+   "name": "Emerging",
    "from": 0,
    "stars": 1,
-   "meaning": "A few of the AI requirements are in place. Most pillars have yet to start."
+   "meaning": "A few of the AI requirements are in place. Most areas have yet to start."
   },
   {
-   "name": "Getting there",
+   "name": "Developing",
    "from": 20,
    "stars": 2,
-   "meaning": "In some pillars the basics are set up: written rules, a named office, a first version. AI is not yet part of everyday teaching and operations."
+   "meaning": "In some areas the basics are set up: written rules, a named office, a first version. AI is not yet part of everyday teaching and operations."
   },
   {
-   "name": "Prepared",
+   "name": "Established",
    "from": 40,
    "stars": 3,
-   "meaning": "The basics are set up in most pillars, and AI is already in use in several of them."
+   "meaning": "The basics are set up in most areas, and AI is already in use in several of them."
   },
   {
    "name": "Advanced",
    "from": 60,
    "stars": 4,
-   "meaning": "AI is in regular use across most pillars, and results are being reviewed."
+   "meaning": "AI is in regular use across most areas, and results are being reviewed."
   },
   {
    "name": "Leading",
@@ -290,14 +290,14 @@
   "gaps": "Gaps",
   "key_findings": "Key findings",
   "next_tier_line": "The next rating tier is {tier}, which begins at {start} out of 100. What stands between the {word} and it:",
-  "foundations_line": "Reaching it takes more than the priorities: putting the basics in place in every pillar (the requirements that show each thing has been set up, such as written rules, a named office or a first version) would bring the {word} to about {score} out of 100. That is the work of the short-term plan.",
+  "foundations_line": "Reaching it takes more than the priorities: putting the basics in place in every area (the requirements that show each thing has been set up, such as written rules, a named office or a first version) would bring the {word} to about {score} out of 100. That is the work of the short-term plan.",
   "recommended_step": "First step",
   "approach": "Approach and limitations",
   "priorities_title": "{count} first on the way to the next rating tier",
-  "other_steps": "First step in the other pillars",
+  "other_steps": "First step in the other areas",
   "next_stage": "Next stage of this assessment",
   "how_reached": "How this was reached",
-  "priorities_lede": "The next rating tier, {tier}, begins at {start} out of 100. Each priority is something basic not yet set up in its pillar, with its first step beside it."
+  "priorities_lede": "The next rating tier, {tier}, begins at {start} out of 100. Each priority is something basic not yet set up in its area, with its first step beside it."
  },
  "status_meanings": {
   "shown": "A document shows all of it.",

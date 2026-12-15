@@ -4,7 +4,7 @@
 <div class="sec keep approach" id="approach"><div class="kicker">{% term "approach" %}</div>
 <div class="three"><div><h4>How the assessment works</h4><ol>
 <li>{{ v.institution }} submitted {{ v.documents|thousands }} document{{ v.documents|pluralize }} ({{ v.pages|thousands }} page{{ v.pages|pluralize }}).</li>
-<li>Every page was read against {{ v.requirements }} requirements in nine pillars of AI readiness, four indicators to a pillar.</li>
+<li>Every page was read against {{ v.requirements }} requirements in nine areas of AI readiness, four indicators to an area.</li>
 <li>A requirement is in place when a passage in the documents shows all of it, and partly in place when a passage shows part of it. It is not found when the documents do not show it: it may exist without having been written down or sent. The detailed report gives the document and page behind each finding.</li>
 <li>How the scores are worked out is set out below.</li></ol></div>
 <div><h4>Limitations</h4><ul>
@@ -16,7 +16,7 @@
 {% else %}<p>This result combines the documents first submitted with the follow-up answers the {{ v.word_title }} supported with documents. An answer could raise a score, and it could also lower one.</p>{% endif %}
 <p style="margin-top:1.4mm">Results carry the version of the assessment standard that produced them{% if v.standard_version %} (version {{ v.standard_version }}){% endif %}. Results from different versions may differ.</p></div></div></div>
 <div class="sec keep score" id="score"><div class="two"><div><h4>How the score works</h4><ul class="box">{% for line in v.score_box %}<li>{{ line }}</li>{% endfor %}</ul></div>
-<div><h4>Each pillar’s share of the overall score</h4><table class="t shares"><tr><th>Pillar</th><th>Share of the overall score</th></tr>
+<div><h4>Each area’s share of the overall score</h4><table class="t shares"><tr><th>Area</th><th>Share of the overall score</th></tr>
 {% for row in v.pillar_shares %}<tr><td>{{ row.pillars }}</td><td>{{ row.share }}{% if row.each %} each{% endif %}</td></tr>{% endfor %}</table>
 {% if v.half_pairs %}<p class="pairs">The four pairs of half-weight indicators: {{ v.half_pairs }}.</p>{% endif %}</div></div></div>
 {% if detailed %}<div class="sec keep"><div class="kicker">The five rating tiers</div><table class="t" style="margin-top:2mm">{% for l in v.levels %}<tr><td style="width:30mm"><b>{{ l.name }}</b></td><td style="width:22mm">{{ l.from }} to {% if l.to is not None %}{{ l.to }}{% else %}100{% endif %}</td><td>{{ l.meaning }}</td></tr>{% endfor %}</table></div>{% endif %}

@@ -35,12 +35,12 @@ export const SECTIONS: Section[] = [
     tabs: [{ page: 'questionnaire', label: 'Follow-up questions' },
       { page: 'answers', label: 'Your answers', title: 'Your answers', text: 'Every follow-up question you have answered, and what came of each answer.' },
       { page: 'missed', label: 'Send a document we missed', title: 'Send a document we missed',
-        text: 'A document you think the assessment missed. It is read against the pillars you choose, and any others it bears on.' },
+        text: 'A document you think the assessment missed. It is read against the areas you choose, and any others it bears on.' },
       { page: 'assessment', label: 'Run and publish', staff: true, title: 'Run and publish', text: 'Run the assessment, and choose which result the college sees.' },
       { page: 'baseline', label: 'Baseline approval', staff: true }] },
-  { key: 'results', icon: 'chart', label: 'Results', eyebrow: 'Your result', title: 'The nine pillars',
-    text: 'Numbered 1 to 9. Open a pillar for its findings and four indicators, and an indicator for its six requirements.',
-    tabs: [{ page: 'areas', label: 'Pillars' },
+  { key: 'results', icon: 'chart', label: 'Results', eyebrow: 'Your result', title: 'The nine areas',
+    text: '',   // No intro line under the heading (15 Dec 2026).
+    tabs: [{ page: 'areas', label: 'Areas' },
       { page: 'reports', label: 'Reports', title: 'Your reports', text: 'The leadership report and the detailed report, as PDF files.' },
       // The old Summary repeated the Overview (merged design, 27 Nov); its address still works.
       { page: 'cri', label: 'Summary', hidden: true }] },

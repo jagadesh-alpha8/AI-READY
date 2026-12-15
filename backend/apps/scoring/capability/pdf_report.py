@@ -104,7 +104,7 @@ def render_pdf(report, indicators, actions):
             pdf.paragraph(f"{tier['name']}: achievement requirements are not calibrated; no badge awarded.")
             continue
         pdf.paragraph(f"{tier['name']}: {tier['eligibility'].replace('_', ' ')} | "
-                      f"Threshold {tier['threshold']} | Pillar floor {float(Fraction(str(tier['pillar_floor']))):.2f}")
+                      f"Threshold {tier['threshold']} | Area floor {float(Fraction(str(tier['pillar_floor']))):.2f}")
     diagnostics = report['diagnostics']
     pdf.section('Understanding this result')
     pdf.paragraph(diagnostics['explanation'])

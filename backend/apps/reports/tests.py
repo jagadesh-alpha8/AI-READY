@@ -160,7 +160,7 @@ class BuildReportDataTests(ReportsTestBase):
         data = build_report_data(self.sprint)
         report = Report.objects.create(sprint=self.sprint, version=1, report_data=data)
         text = _docx_text(render_docx_bytes(report))
-        for expected in ('AI READINESS DISCOVERY REPORT', 'LIVE CRI', 'Pillar scores', 'BLOCKING', 'Blocking gap',
+        for expected in ('AI READINESS DISCOVERY REPORT', 'LIVE CRI', 'Area scores', 'BLOCKING', 'Blocking gap',
                          'Resolve: Blocking gap', 'Action timeline', data['pillar_scorecards'][0]['label']):
             self.assertIn(expected, text)
 
@@ -437,11 +437,11 @@ class VisualPdfTests(TestCase):
         from .rendering import render_pdf_bytes
         text = self._text(render_pdf_bytes(self._report()))
         for t in ('AI READINESS DISCOVERY REPORT', 'SRM - Chennai', 'BASELINE: PROVISIONAL', "Live CRI is 13.0",
-                  'LIVE CRI', '13.0', 'EVIDENCE CONFIDENCE', '13%', 'Pillar scores', 'Strong', 'Not started',
+                  'LIVE CRI', '13.0', 'EVIDENCE CONFIDENCE', '13%', 'Area scores', 'Strong', 'Not started',
                   'Priority data gaps', 'BLOCKING', 'Recommendations', '+8.4', 'Action timeline', '30-60 days',
                   'How InGage can help', 'Page 1 of'):
             self.assertIn(t, text)
-        self.assertNotIn('PILLAR', text.split('Priority data gaps')[1].split('Recommendations')[0])  # no empty column
+        self.assertNotIn('AREA', text.split('Priority data gaps')[1].split('Recommendations')[0])  # no empty column
 
     def test_an_empty_report_still_renders(self):
         from .rendering import render_pdf_bytes
@@ -449,5 +449,5 @@ class VisualPdfTests(TestCase):
                              ninety_day_action_plan=[], how_ingage_can_help=[], baseline=None, cri_source={},
                              evidence_coverage=None, coverage_adjusted_cri=None)
         text = self._text(render_pdf_bytes(empty))
-        for t in ('No pillar scores yet.', 'No actions scheduled yet.', 'BASELINE: NOT SUBMITTED'):
+        for t in ('No area scores yet.', 'No actions scheduled yet.', 'BASELINE: NOT SUBMITTED'):
             self.assertIn(t, text)

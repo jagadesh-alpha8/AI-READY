@@ -40,38 +40,38 @@ NUMBER_WORDS = ('one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 
 TASK = """Your task: the executive summary on page 1 of the report: the conclusion of the whole assessment.
 
 You receive the overall result (the score out of 100, the rating tier and what it means, and the next rating tier), \
-each pillar's finished card (its score and tier, its headline, verdict, strengths and gaps), the foundational \
-requirements not yet evidenced in each pillar (with how much of the overall score they account for), and the \
+each area's finished card (its score and tier, its headline, verdict, strengths and gaps), the foundational \
+requirements not yet evidenced in each area (with how much of the overall score they account for), and the \
 recommended next steps already written for this institution.
 
 Write:
 - governing_sentence: the verdict, in one sentence of at most 40 words, beginning "The {word}": its rating tier and \
 score written as "{score} out of 100", and the shape of the result: where it is strongest and what most holds it \
-back. The strength it names is the one the first key finding states, in the same terms; a word in a pillar's name \
-("measurement", "research") is not a strength unless that pillar's card names something of that kind in place. \
-(Sample College: "The College is rated Getting there, at 31 out of 100: its teaching of AI is ahead of the \
+back. The strength it names is the one the first key finding states, in the same terms; a word in an area's name \
+("measurement", "research") is not a strength unless that area's card names something of that kind in place. \
+(Sample College: "The College is rated Developing, at 31 out of 100: its teaching of AI is ahead of the \
 governance that should direct it.")
 - key_findings: three findings, each one sentence of at most 30 words, conclusion first, with a short concrete \
-subject. The first is the {word}'s main strength: what is in place in its strongest pillars, named as their cards' \
+subject. The first is the {word}'s main strength: what is in place in its strongest areas, named as their cards' \
 strengths name it ("The College teaches AI in two degree programmes and runs an annual academic audit."), so the \
 reader sees what earned the score. The other two are the most important gaps, most important first ("No one is named \
 as responsible for personal data, computing security or the records an assessment relies on."). Look across the \
-pillars: where the same condition recurs in several pillars (for example an activity in place whose responsible office \
-is not documented), say so as one finding. List every pillar it rests on in pillar_codes; the report prints their \
-numbers beside the finding, so do not list the pillars' names in the sentence.
+areas: where the same condition recurs in several areas (for example an activity in place whose responsible office \
+is not documented), say so as one finding. List every area it rests on in pillar_codes; the report prints their \
+numbers beside the finding, so do not list the areas' names in the sentence.
 - priorities: what stands between the {word} and the next rating tier: up to three priorities, most important first, \
-each a gap in the foundations, in the pillars where most of the distance sits. For each:
+each a gap in the foundations, in the areas where most of the distance sits. For each:
   - title: a plain noun phrase of at most eight words naming the gap ("Written rules for using AI", "Named \
 responsibility for data and security"). No verb, no requirement label.
   - text: one sentence of at most 25 words saying, in everyday words, what is missing ("There is no written \
 guidance on AI use, no limit on unsafe use, and no list of the AI tools in use."). Never paste the requirements' labels \
 into it: they are table headings, not words for a sentence.
-  - condition_ids: the foundational requirements it is about; pillar_codes: their pillars.
-  - step_id: the written step that starts it (one of its pillars' steps), or empty when none fits.
+  - condition_ids: the foundational requirements it is about; pillar_codes: their areas.
+  - step_id: the written step that starts it (one of its areas' steps), or empty when none fits.
 Never say or imply that the priorities alone reach the next tier, and do not name a rating tier in a priority. Leave \
 priorities empty when there is no next tier.
 
-Use no numbers except the score in the governing sentence; you may say how many pillars a finding spans in words."""
+Use no numbers except the score in the governing sentence; you may say how many areas a finding spans in words."""
 
 
 def prompt(word='institution', score=0):
@@ -201,29 +201,29 @@ def check(given, output):
         text, codes = clean(item.get('text')), [c for c in item.get('pillar_codes') or [] if c in pillars]
         where = f'key finding {n}'
         if not codes:
-            problems.append(f'{where}: list the pillars it rests on in pillar_codes.')
+            problems.append(f'{where}: list the areas it rests on in pillar_codes.')
             continue
         named = [pillars[c]['name'] for c in pillars if pillars[c]['name'].lower() in _norm(text)]
         if len(named) >= 2:
-            problems.append(f'{where}: lists pillars by name ({", ".join(named)}); the report prints their numbers '
+            problems.append(f'{where}: lists areas by name ({", ".join(named)}); the report prints their numbers '
                             'beside the finding, so say what the finding is about instead.')
         source = ' '.join(' '.join([pillars[c]['headline'], pillars[c]['verdict'], *pillars[c]['strengths'],
                                     *[g['text'] for g in pillars[c]['gaps']]]) for c in codes)
         if not _grounded(text, source):
-            problems.append(f'{where}: must say what its pillars\' cards say, in their words.')
+            problems.append(f'{where}: must say what its areas\' cards say, in their words.')
         if _words(text) > MAX_ITEM_WORDS:
             problems.append(f'{where}: at most {MAX_ITEM_WORDS} words.')
         if NUMBER.search(text):
             problems.append(f'{where}: no numbers.')
-        for spelled in re.findall(rf'\b({"|".join(NUMBER_WORDS)}) pillars?\b', _norm(text)):
+        for spelled in re.findall(rf'\b({"|".join(NUMBER_WORDS)}) areas?\b', _norm(text)):
             if NUMBER_WORDS.index(spelled) + 1 != len(codes):
-                problems.append(f'{where}: says "{spelled} pillars", but lists {len(codes)} pillars.')
+                problems.append(f'{where}: says "{spelled} areas", but lists {len(codes)} areas.')
         if n == 1 and any(pillars[c]['strengths'] for c in pillars):
             # Overview-3 (walkthrough audit, 4 Dec 2026): three gaps under a headline that praised "measurement work"
             # left the reader unable to see what earned the score.
             if not any(pillars[c]['strengths'] for c in codes) or GAP_FORM.search(text):
                 problems.append(f'{where}: the first finding is the main strength: what is in place in the strongest '
-                                'pillars, as their cards\' strengths name it, listing those pillars.')
+                                'areas, as their cards\' strengths name it, listing those areas.')
         problems += vocabulary_problems(where, text)
         findings.append({'text': text, 'pillar_codes': codes})
 
@@ -242,10 +242,10 @@ def check(given, output):
         codes = [c for c in item.get('pillar_codes') or [] if c in pillars]
         ids = [c for c in item.get('condition_ids') or [] if c in foundations]
         if not codes or not ids:
-            problems.append(f'{where}: list its pillars and the foundational requirements it is about.')
+            problems.append(f'{where}: list its areas and the foundational requirements it is about.')
             continue
         if any(foundations[c][0] not in codes for c in ids):
-            problems.append(f'{where}: a requirement it lists is not in one of its pillars.')
+            problems.append(f'{where}: a requirement it lists is not in one of its areas.')
         source = ' '.join(f"{foundations[c][1]['label']} {foundations[c][1]['standard']}" for c in ids)
         if not _grounded(f'{title} {text}', source):
             problems.append(f'{where}: say what is missing in the words of its requirements\' standards.')
@@ -264,7 +264,7 @@ def check(given, output):
             problems.append(f'{where}: no numbers.')
         step_id = item.get('step_id') or ''
         if step_id and (step_id not in steps or steps[step_id]['pillar'] not in codes):
-            problems.append(f'{where}: step_id must be a written step in one of its pillars, or empty.')
+            problems.append(f'{where}: step_id must be a written step in one of its areas, or empty.')
             step_id = ''
         problems += vocabulary_problems(where, f'{title}. {text}')
         priorities.append({'title': title, 'text': text, 'pillar_codes': codes, 'condition_ids': ids,

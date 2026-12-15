@@ -65,7 +65,7 @@ function ProfileBody({ sprint }: { sprint: Sprint }) {
       {staff && applicability.data && applicability.data.benchmarks.length > 0 && (
         <>
           <h2 className="section-title">Applicability with reasons</h2>
-          <Table columns={['Benchmark', 'Pillar', 'Result', 'Reason']}>
+          <Table columns={['Benchmark', 'Area', 'Result', 'Reason']}>
             {applicability.data.benchmarks.map((b) => (
               <tr key={b.benchmark_code}><td><strong>{b.benchmark_code}</strong> {b.title}</td><td>{b.pillar_code}</td><td><Pill status={b.result} /></td><td>{b.reason}</td></tr>
             ))}

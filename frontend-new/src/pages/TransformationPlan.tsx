@@ -97,7 +97,7 @@ function PlanBody({ sprint }: { sprint: Sprint }) {
           )}
       </Panel>
 
-      <Panel title="Audit recommendations" sub="From open high-priority gaps, low-confidence facts and weak pillars"
+      <Panel title="Audit recommendations" sub="From open high-priority gaps, low-confidence facts and weak areas"
         actions={can('recommendations.generate') && (
           <button className="secondary-button" disabled={!!busy} onClick={() => void run('recs', async () => { await generateRecommendations(sprint.id); await recs.refetch(); }, 'Recommendations refreshed.')}>
             {busy === 'recs' ? 'Generating…' : 'Generate recommendations'}
