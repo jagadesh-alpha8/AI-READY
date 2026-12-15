@@ -58,7 +58,7 @@ function StudioSummary() {
   return (
     <div className="stat-grid">
       <Stat label="Source library" value={summary.data?.documents ?? '—'} note={summary.data ? `${summary.data.versions} versions · ${summary.data.flagged_versions} flagged` : ''} />
-      <Stat label="Benchmarks" value={pillars.data ? totals.benchmarks : '—'} note={`${pillars.data?.length ?? 0} pillars`} />
+      <Stat label="Benchmarks" value={pillars.data ? totals.benchmarks : '—'} note={`${pillars.data?.length ?? 0} areas`} />
       <Stat label="Mandatory" value={pillars.data ? totals.mandatory : '—'} note="Regulatory requirements" />
       <Stat label="InGage proposed" value={pillars.data ? totals.proposed : '—'} note="AI-readiness benchmarks" />
     </div>
@@ -74,7 +74,7 @@ function Catalogue() {
   return (
     <>
       <div className="filter-bar">
-        <label className="field inline"><span>Pillar</span>
+        <label className="field inline"><span>Area</span>
           <select value={pillar} onChange={(e) => setPillar(e.target.value)}>
             <option value="">All</option>
             {(pillars.data || []).map((p) => <option key={p.code} value={p.code}>{p.code} · {p.name}</option>)}
@@ -83,7 +83,7 @@ function Catalogue() {
         <label className="field inline"><span>Search</span><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Code or title" /></label>
       </div>
       {list.loading ? <Loading /> : list.error ? <ErrorState error={list.error} onRetry={() => void list.refetch()} /> : !list.data?.length ? <Empty title="No benchmarks" /> : (
-        <Table columns={['Benchmark', 'Pillar', 'Kind', 'Requirements', 'Levels', 'Status', '']}>
+        <Table columns={['Benchmark', 'Area', 'Kind', 'Requirements', 'Levels', 'Status', '']}>
           {list.data.map((b) => (
             <tr key={b.benchmark_code} aria-selected={b.benchmark_code === code}>
               <td><strong>{b.benchmark_code}</strong><small className="cell-sub clamp-2">{b.title}</small></td>

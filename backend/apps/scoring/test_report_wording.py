@@ -1,5 +1,5 @@
 """The reports' scoring wording (walkthrough audit, 4 Dec 2026; claude/ai-ready-how-the-score-works-4-dec.md): the score
-box word for word, each pillar's share of the overall score, "counts half" on the eight half-weight indicators, the one
+box word for word, each area's share of the overall score, "counts half" on the eight half-weight indicators, the one
 follow-up sentence, the boundary sentence, and the "provisional" line at Stage 1 only."""
 import datetime
 import json
@@ -63,7 +63,7 @@ class ReportWordingTests(APITestCase):
                           'did not find can add more. The score goes down only where a document the University sends '
                           'shows less than was credited. "Not yet in place" never lowers it.', page)
             self.assertIsNone(re.search(r'\b(you|your|we|our)\b', page, re.I), (name, re.search(r'.{40}\b(you|your|we|our)\b.{40}', page, re.I)))
-            self.assertIn('On the line between Starting out and Getting there. The final result, after the follow-up '
+            self.assertIn('On the line between Emerging and Developing. The final result, after the follow-up '
                           'questions, settles it.', page)
             self.assertIn('The rating tiers are provisional', page)
         detailed = self.render(v)['detailed']
@@ -121,7 +121,7 @@ class ReportWordingTests(APITestCase):
         v = self.stage1(self.view())
         ctx = {'v': v, 'exported': datetime.datetime(2026, 12, 4), 'draft': False, 'nothing_yet': NOTHING_YET}
         detailed = page('scoring/report_detailed.html', ctx)
-        self.assertIn('<thead><tr><th></th><th>Pillar</th><th>First step</th>', detailed)
+        self.assertIn('<thead><tr><th></th><th>Area</th><th>First step</th>', detailed)
         self.assertNotIn('<section class="pb">{% for', page('scoring/report_leadership.html', ctx))
         pdf = html_to_pdf(page('scoring/report_leadership.html', ctx))
         if pdf is None:   # no WeasyPrint here

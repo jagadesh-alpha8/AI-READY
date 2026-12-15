@@ -21,15 +21,15 @@ STAGE_ORDER = {'F': 0, 'A': 1, 'O': 2}
 #: (Help, Overview, Results) and both reports print, so they cannot drift (Global-1, Global-2, Detailed-2). Each
 #: report's "Approach and limitations" prints it in full.
 SCORE_BOX = [
-    'Each pillar has four indicators, and each indicator has six requirements: two for Foundations (it is set up), two '
+    'Each area has four indicators, and each indicator has six requirements: two for Foundations (it is set up), two '
     'for In practice (it is being used) and two for Results (its results are reviewed).',
     'A requirement in place earns full credit. A requirement partly in place earns part of the credit, depending on how '
     'much of it the documents show. A requirement not found earns nothing.',
     'An indicator\u2019s score is the credit its six requirements earn, out of 100. Each requirement is worth about 17 '
     'points of its indicator.',
-    'A pillar\u2019s score combines its four indicators, and the overall score combines all 36. Most indicators count in '
+    'An area\u2019s score combines its four indicators, and the overall score combines all 36. Most indicators count in '
     'full. Eight come in four pairs that cover overlapping ground, and each of those counts half, so nothing is counted '
-    'twice. Pillars 3, 5, 6 and 8 hold such indicators, so they count for a little less in the overall score than the '
+    'twice. Areas 3, 5, 6 and 8 hold such indicators, so they count for a little less in the overall score than the '
     'other five.',
     'At Stage 1, a quarter of the credit for each requirement in place is held until a follow-up answer, with a '
     'document, shows how widely and how regularly it is done. A requirement that is nearly in place has a smaller part '
@@ -37,7 +37,7 @@ SCORE_BOX = [
     'Scores are rounded to whole numbers, and the rating tier follows the rounded score.',
 ]
 #: The box's two-sentence form, where space is short (report page 2's note, the detailed report's page 1).
-SCORE_SHORT = ('A pillar\u2019s score is the credit its requirements earn, out of 100: full credit for each requirement in '
+SCORE_SHORT = ('An area\u2019s score is the credit its requirements earn, out of 100: full credit for each requirement in '
                'place, part credit for each partly in place.')
 SCORE_SHORT_STAGE1 = ('At Stage 1 a quarter of the credit for each requirement in place is held until the follow-up '
                       'answers confirm it.')
@@ -131,17 +131,17 @@ def half_pairs(areas):
 
 def tier_spread_title(areas):
     """Exhibit 1's action title: how the nine pillars fall across the rating tiers, highest tier first
-    ("Of the nine pillars, three are rated Getting there and six Starting out")."""
+    ("Of the nine pillars, three are rated Developing and six Emerging")."""
     counts = {}
     for area in areas:
         counts.setdefault(area['level']['name'], 0)
         counts[area['level']['name']] += 1
     order = [t['name'] for t in reversed(levels_table()) if t['name'] in counts]
     if len(order) == 1:
-        return f"All {NUMBER_WORDS[len(areas)].lower()} pillars are rated {order[0]}"
+        return f"All {NUMBER_WORDS[len(areas)].lower()} areas are rated {order[0]}"
     parts = [f"{NUMBER_WORDS[counts[n]].lower()} {'is' if counts[n] == 1 else 'are'} rated {n}" if i == 0
              else f"{NUMBER_WORDS[counts[n]].lower()} {n}" for i, n in enumerate(order)]
-    return f"Of the {NUMBER_WORDS[len(areas)].lower()} pillars, " + ', '.join(parts[:-1]) + ' and ' + parts[-1]
+    return f"Of the {NUMBER_WORDS[len(areas)].lower()} areas, " + ', '.join(parts[:-1]) + ' and ' + parts[-1]
 
 
 def dimensions_note(areas):
@@ -701,7 +701,7 @@ def card_view(area, step, word):
 
 
 def level(score):
-    """The level of a score as printed: from the whole number the reader sees (39.6 prints "40", so Prepared), so a
+    """The level of a score as printed: from the whole number the reader sees (39.6 prints "40", so Established), so a
     number and its level never disagree; the points to the next level are counted from it too."""
     printed = whole(score)
     band = tier_for(printed)
@@ -824,7 +824,7 @@ def executive_view(summary, actions, overall, basics):
         nums = sorted({numbers[c] for c in codes or [] if c in numbers})
         if not nums:
             return ''
-        return ('Pillar ' if len(nums) == 1 else 'Pillars ') + (', '.join(map(str, nums[:-1])) + ' and '
+        return ('Area ' if len(nums) == 1 else 'Areas ') + (', '.join(map(str, nums[:-1])) + ' and '
                                                                  if len(nums) > 1 else '') + str(nums[-1])
     return {'governing': summary['governing_sentence'], 'findings': [f['text'] for f in summary['key_findings']],
             'finding_refs': [{'text': f['text'], 'pillars': refs(f.get('pillar_codes'))}

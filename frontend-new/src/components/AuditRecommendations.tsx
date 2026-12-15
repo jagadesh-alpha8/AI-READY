@@ -29,7 +29,7 @@ export function AuditRecommendationTable({ recs }: { recs: Resource<Recommendati
     <>
       {msg && <Notice tone={msg.tone} onClose={() => setMsg(null)}>{msg.text}</Notice>}
       {!list.length ? <Empty title="No recommendations yet" /> : (
-        <Table columns={['Recommendation', 'Pillar', 'Priority', 'Timeline', 'Expected lift', 'Status', ...(staff ? [''] : [])]}>
+        <Table columns={['Recommendation', 'Area', 'Priority', 'Timeline', 'Expected lift', 'Status', ...(staff ? [''] : [])]}>
           {list.map((r) => (
             <tr key={r.id}>
               <td><strong>{r.title}</strong><small className="cell-sub clamp-2">{r.description || r.trigger_gap}</small></td>

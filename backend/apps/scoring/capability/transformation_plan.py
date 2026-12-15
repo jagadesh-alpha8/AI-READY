@@ -89,9 +89,9 @@ def first_time_scale(practice_ids):
     return None
 # What each time scale does, for a reader who has never seen the framework (4 Dec 2026, Siddharth: "the foundations
 # in every pillar" read as jargon). Sentences, without the full stop the screen adds.
-SCOPE = {'Immediate': 'Set things up in every pillar: written rules, named responsibilities and first versions of the work',
-         'Progressive': 'Set things up in every pillar, then put them to regular use',
-         'Gradual': 'Set things up in every pillar, put them to regular use, then check the results they bring'}
+SCOPE = {'Immediate': 'Set things up in every area: written rules, named responsibilities and first versions of the work',
+         'Progressive': 'Set things up in every area, then put them to regular use',
+         'Gradual': 'Set things up in every area, put them to regular use, then check the results they bring'}
 MAX_PER_TASK = 3          # practices one task may complete
 KINDS = ('check_first', 'extend', 'start')
 # Request sizes (2 Dec 2026, run 4 on live: one pillar's reply ran past the 16,000-token allowance, which includes the
@@ -275,27 +275,27 @@ def projection_view(result, records, stages):
 
 # ------------------------------------------------------------------ the writer (one request per pillar)
 
-TASK = """Your task: the institution's transformation plan for ONE pillar, built only from the requirements and \
+TASK = """Your task: the institution's transformation plan for ONE area, built only from the requirements and \
 passages you are given.
 
 You receive which result the plan is built from ("result": a Stage 1 result, before the follow-up questions, or the \
-final result); the pillar; its requirements not yet fully in place, grouped by phase ("foundations": the basics; \
+final result); the area; its requirements not yet fully in place, grouped by phase ("foundations": the basics; \
 "practice": putting them to work; "results": measuring what they achieve), each with an id (R1, R2, ...), its label \
 and standard (what it asks, in the words the reader sees), when it counts as done, whether it is partly \
 in place and, if so, what is "still_missing" (the assessors' working language: never copy it); passages from the institution's own documents; and, \
-where one is already written, the recommended next step for this pillar, whose requirements are already covered by it.
+where one is already written, the recommended next step for this area, whose requirements are already covered by it.
 
 Each passage has an id (P1, P2, ...), the document and page it comes from, and a role:
-- "credited": the assessment found this passage evidences part of a requirement of this pillar.
-- "seen": read for this pillar; it may or may not bear on a requirement.
-- "related": from elsewhere in the documents, close to this pillar (a policy, office, system, programme or record). It \
+- "credited": the assessment found this passage evidences part of a requirement of this area.
+- "seen": read for this area; it may or may not bear on a requirement.
+- "related": from elsewhere in the documents, close to this area (a policy, office, system, programme or record). It \
 may be something to build on; it is never evidence that a requirement exists.
-- "ai_work": AI work the assessment confirmed the institution already does, from any pillar.
+- "ai_work": AI work the assessment confirmed the institution already does, from any area.
 "close": true marks a real starting point; a passage with "close": false only shares words with the requirements.
 
 Write:
 - aims: for each phase given, one phrase of at most 30 words that the report prints after "By the end:": what the \
-institution will have in this pillar once that phase is done, in its own terms, starting with the thing itself ("a \
+institution will have in this area once that phase is done, in its own terms, starting with the thing itself ("a \
 named office responsible for its digital and AI priority, and a named support contact for each digital service"). \
 It covers every task of that phase, the first included, and no other work. Not "The institution will ...", and not \
 a list of the requirements.
@@ -422,7 +422,7 @@ def pillar_packet(pillar, target, to_write):
             'generic_owner': GENERIC_OWNERS.get(pillar['code'], 'the office responsible for this area'),
             'result': ('final result' if target.get('final') else
                        'Stage 1 result, before the follow-up questions'),
-            'pillar': f"Pillar {pillar['number']}: {pillar['name']}",
+            'pillar': f"Area {pillar['number']}: {pillar['name']}",
             'phases': phases, 'passages': passages,
             'recommended_next_step': ({'action': step.get('action'), 'builds_on': step.get('builds_on')}
                                       if step else None)}, {v: k for k, v in short.items()}
@@ -645,10 +645,10 @@ def similar(a, b):
     return len(wa & wb) / len(wa | wb) >= SIMILAR
 
 
-STEPS_TASK = """Your task: a suggested implementation for each task of ONE pillar of the institution's transformation \
+STEPS_TASK = """Your task: a suggested implementation for each task of ONE area of the institution's transformation \
 plan: the steps an administrator could follow to carry the task out, so they know exactly where to start.
 
-You receive the pillar; its tasks, each with an id (T1, T2, ...), what to do ("action"), the approach in brief \
+You receive the area; its tasks, each with an id (T1, T2, ...), what to do ("action"), the approach in brief \
 ("approach"), what it builds on, who leads it, and the requirements it completes, each with its standard and when it \
 counts as done; passages from the institution's own documents (roles as in the plan: credited, seen, related, \
 ai_work; "close" marks a real starting point); and, on a later request, the steps already written for other tasks.
@@ -690,7 +690,7 @@ passages, else "the body that approves the institution's budget"); and keep the 
 amount, salary or supplier the passages do not give, and never spending where existing means would do.
 - No numbers of people, days, sessions, amounts or percentages unless a passage gives them. No legal or regulatory \
 claims. Never a person.
-- The tasks are given in the order they are done. A step may build on what an EARLIER task of this pillar produces, \
+- The tasks are given in the order they are done. A step may build on what an EARLIER task of this area produces, \
 naming it by what it is ("the inventory of AI tools", "the approved AI use policy"), never by its id or number, and \
 never on a later task.
 - Each task's steps are its own: building on an earlier task is welcome, repeating its steps is not, here or in the \

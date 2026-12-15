@@ -1,6 +1,6 @@
 const fs = require('fs');
 const assert = require('assert/strict');
-const resolver = require('node:module').createRequire(require('node:path').resolve(__dirname, '../frontend/package.json'));
+const resolver = require('node:module').createRequire(require('node:path').resolve(__dirname, '../frontend-new/package.json'));
 const { chromium } = process.env.CODEX_PRIMARY_RUNTIME_NODE_MODULES ? require(process.env.CODEX_PRIMARY_RUNTIME_NODE_MODULES + '/playwright') : resolver('playwright');
 const base = process.env.CAPABILITY_UI_URL || 'http://127.0.0.1:3015';
 if (!['localhost', '127.0.0.1'].includes(new URL(base).hostname)) throw Error('Only local synthetic UI testing is supported.');

@@ -12,22 +12,22 @@
 </div>
 <div class="small" style="flex:1;border-left:.5pt solid #C5CCC6;padding-left:6mm">This report gives every requirement assessed: what was found, the document and page behind it, and what to do next. The leadership report summarises it.</div></div>
 <div class="rnotes">{% include "scoring/report_rating_notes.html" with small=True %}</div>
-<div class="sec"><div class="ex-h"><span class="no">Exhibit 1</span><span class="t">Rating by indicator: nine pillars, four indicators in each</span></div>
+<div class="sec"><div class="ex-h"><span class="no">Exhibit 1</span><span class="t">Rating by indicator: nine areas, four indicators in each</span></div>
 <div class="map">{% for a in v.pillars %}<div class="mrow"><div class="pl"><div class="no">{{ a.number }}</div><div><div class="nm">{{ a.name }}</div><div class="sc">{{ a.score|whole }} out of 100  ·  {{ a.level.name }}</div></div></div>
 {% for t in a.subareas %}<div class="dm{% if t.half %} half{% endif %}"><div class="top"><div class="nm"><b>{{ t.number }}</b> {{ t.name }}</div><div class="v{% if not t.score|whole %} z{% endif %}">{{ t.score|whole }}</div>{% if t.half %}<div class="half">counts half</div>{% endif %}</div><div class="bar"><i style="width:{{ t.score|pct }}%"></i></div></div>{% endfor %}</div>{% endfor %}</div>
 <div class="src">Each indicator has six requirements and is scored out of 100. {{ v.score_short }}{% if v.stage1 %} {{ v.score_short_stage1 }}{% endif %} The indicators marked “counts half” come in pairs that cover overlapping ground; each counts half, so nothing is counted twice. How the score works is on <a class="pref" href="#score"></a>.{% if v.dims_note %} {{ v.dims_note }}{% endif %}</div></div>
-<div class="basis"><div class="kicker">{% term "how_to_read" %}</div><p>This assessment is based on {{ v.documents|thousands }} document{{ v.documents|pluralize }} submitted by {{ v.institution }}, reviewed against {{ v.requirements }} requirements in nine pillars of AI readiness. Scores reflect documented evidence only: a requirement in operation but not documented is not credited. Approach and limitations are on <a class="pref" href="#approach"></a>.</p></div>
+<div class="basis"><div class="kicker">{% term "how_to_read" %}</div><p>This assessment is based on {{ v.documents|thousands }} document{{ v.documents|pluralize }} submitted by {{ v.institution }}, reviewed against {{ v.requirements }} requirements in nine areas of AI readiness. Scores reflect documented evidence only: a requirement in operation but not documented is not credited. Approach and limitations are on <a class="pref" href="#approach"></a>.</p></div>
 </section>
 
-<section class="pb"><div class="kicker">First steps</div><h1 class="title s">One first step in each pillar{% if v.executive and v.executive.steps %}; {{ v.priority_count_word }} of them are the {{ v.word_title }}’s priorities{% endif %}</h1>
-<div class="sec" style="margin-top:5mm"><div class="ex-h"><span class="no">Exhibit 2</span><span class="t">The first step in each pillar</span></div>
-<table class="t ex2"><thead><tr><th></th><th>Pillar</th><th>First step</th><th>Builds on</th><th>Suggested lead</th><th>Done when</th></tr></thead>
+<section class="pb"><div class="kicker">First steps</div><h1 class="title s">One first step in each area{% if v.executive and v.executive.steps %}; {{ v.priority_count_word }} of them are the {{ v.word_title }}’s priorities{% endif %}</h1>
+<div class="sec" style="margin-top:5mm"><div class="ex-h"><span class="no">Exhibit 2</span><span class="t">The first step in each area</span></div>
+<table class="t ex2"><thead><tr><th></th><th>Area</th><th>First step</th><th>Builds on</th><th>Suggested lead</th><th>Done when</th></tr></thead>
 {% for a in v.pillars %}{% if a.step %}<tr><td class="no" style="width:7mm">{{ a.number }}</td><td style="width:31mm"><b>{{ a.name }}</b>{% for p in v.executive.priorities %}{% if p.area_code == a.code and p.step %}<span class="tag">Priority {{ forloop.counter }}</span>{% endif %}{% endfor %}</td>
 <td style="width:44mm"><b>{{ a.step.title|capfirst }}</b>{% if a.step.time_scale %}<span class="ts">{{ a.step.time_scale.name }}, {{ a.step.time_scale.length }}</span>{% endif %}</td><td style="width:33mm">{% if a.step.builds_on and not a.step.start %}{{ a.step.builds_on|capfirst }}{% else %}{{ nothing_yet }}{% endif %}</td>
 <td style="width:29mm">{{ a.step.lead|default:"—"|capfirst }}</td><td>{% if a.step.written %}{{ a.step.done_when_text|capfirst }}{% else %}When what the step names is in place{% endif %}</td></tr>{% endif %}{% endfor %}</table>
 <div class="src">A step changes the score when a new assessment reads the document that shows it is complete.</div></div></section>
 
-{% for a in v.pillars %}<section class="pb">{% if forloop.first %}<div class="kicker" style="margin:0 0 3.5mm">Pillar by pillar</div>{% endif %}
+{% for a in v.pillars %}<section class="pb">{% if forloop.first %}<div class="kicker" style="margin:0 0 3.5mm">Area by area</div>{% endif %}
 {% include "scoring/report_v6_pillar.html" with first=True detailed=True %}
 <div class="legend"><span><i class="mk e"></i>{% status "shown" %}</span><span><i class="mk p"></i>{% status "partly" %}</span><span><i class="mk n"></i>{% status "missing" %}</span>{% if v.stage1 and v.held_whole %}<span>At Stage 1, a quarter of the credit for each requirement in place is held until a follow-up answer, with a document, shows how widely and how regularly it is done.</span>{% endif %}</div>
 {% for t in a.subareas %}<div class="dim"><div class="dh keep"><div class="nm"><span>{{ t.number }}</span>{{ t.name }}{% if t.definition %}<span class="df" style="font-family:'DM Sans';color:#5B665F">{{ t.definition }}</span>{% endif %}</div>

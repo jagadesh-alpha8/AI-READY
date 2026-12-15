@@ -14,25 +14,25 @@ import { FOLLOW_UP_ABOUT, HALF_PAIRS, PILLAR_SHARES, SCORE_BOX, SCORE_BOX_TITLE 
 const STEPS: [string, string][] = [
   ['Set up', 'InGage sets up the institution and the people taking part.'],
   ['Documents', 'The institution sends its documents: the self-study report, annual quality reports, policies, minutes, syllabi and the like.'],
-  ['Stage 1 result', 'InGage reads every page and looks for each requirement in the documents. The result shows what was found, pillar by pillar, with a rating, two reports and a plan, from the documents alone.'],
+  ['Stage 1 result', 'InGage reads every page and looks for each requirement in the documents. The result shows what was found, area by area, with a rating, two reports and a plan, from the documents alone.'],
   ['Follow-up questions', `${FOLLOW_UP_ABOUT} An answer counts only when a document supports it.`],
   ['Final result', 'The same rating, reports and plan, confirmed by your answers.'],
 ];
 
 /** Every tab a college can open, in a line each (Help-1, 4 Dec 2026). */
 const TABS: [string, string][] = [
-  ['Overview', 'The rating, the key findings, the nine pillars and the three priorities, on one page.'],
+  ['Overview', 'The rating, the key findings, the nine areas and the three priorities, on one page.'],
   ['Institution', "Your institution's profile, and the people from your institution who can sign in."],
   ['Documents', 'The documents you sent, with a search across them.'],
   ['Assessment', 'The follow-up questions, your answers, and a way to send a document we missed.'],
-  ['Results', 'Each pillar and its four indicators, each requirement with what was found and on which page, and the two reports as PDF files.'],
-  ['Plan', 'Your plan for every pillar on the time scale you choose, the same tasks to assign and track in Goals and tasks, and a check of a plan of your own.'],
+  ['Results', 'Each area and its four indicators, each requirement with what was found and on which page, and the two reports as PDF files.'],
+  ['Plan', 'Your plan for every area on the time scale you choose, the same tasks to assign and track in Goals and tasks, and a check of a plan of your own.'],
 ];
 
 const LINKS: [string, string, PageKey][] = [
   ['Your documents', 'Send documents and see what was read from them.', 'uploads'],
   ['Follow-up questions', 'Answer the questions, with a document for each answer.', 'questionnaire'],
-  ['Your plan', 'Choose a time scale and see the work, pillar by pillar.', 'plan'],
+  ['Your plan', 'Choose a time scale and see the work, area by area.', 'plan'],
   ['People', 'Who in your institution can see and do what.', 'team'],
 ];
 
@@ -50,8 +50,8 @@ export function Help() {
 
         <section className="surface surface-pad">
           <h2>What is assessed</h2>
-          <p>Nine <strong>pillars</strong> of AI readiness, such as leadership, responsible use, teaching and data. Each
-            pillar has four <strong>indicators</strong>, and each indicator six <strong>requirements</strong>: 216 in
+          <p>Nine <strong>areas</strong> of AI readiness, such as leadership, responsible use, teaching and data. Each
+            area has four <strong>indicators</strong>, and each indicator six <strong>requirements</strong>: 216 in
             all. A requirement is one thing an AI-ready institution does and can show on paper, for example "A person or
             office is responsible for personal or sensitive data the institution holds."</p>
           <p>A requirement counts only where a document shows it. Something the institution does but has not written down,
@@ -81,7 +81,7 @@ export function Help() {
           <h2 id="score">{SCORE_BOX_TITLE}</h2>
           <ul className="help-score">{SCORE_BOX.map((line) => <li key={line}>{line}</li>)}</ul>
           <table className="help-shares">
-            <thead><tr><th scope="col">Pillar</th><th scope="col">Share of the overall score</th></tr></thead>
+            <thead><tr><th scope="col">Area</th><th scope="col">Share of the overall score</th></tr></thead>
             <tbody>{PILLAR_SHARES.map(([p, share]) => <tr key={p}><td>{p}</td><td>{share}</td></tr>)}</tbody>
           </table>
           <p className="muted">{HALF_PAIRS}</p>
@@ -96,7 +96,7 @@ export function Help() {
 
         <section className="surface surface-pad">
           <h2>The plan, and how its work comes to count</h2>
-          <p>The plan sets out the work in every pillar, on three time scales. The institution chooses one; the choice
+          <p>The plan sets out the work in every area, on three time scales. The institution chooses one; the choice
             decides which tasks Goals and tasks tracks, and stays fixed until the next assessment.</p>
           <p>Completing a task does not change the score. Each step names a record to keep: when the next assessment
             reads those records, the requirements they show count.</p>

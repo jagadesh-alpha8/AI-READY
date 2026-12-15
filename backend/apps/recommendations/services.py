@@ -43,7 +43,7 @@ TIMELINE_BY_PRIORITY = {
 SUPPORT_OFFERING_BY_SOURCE = {
     'gap': 'Consultant-led remediation workshop',
     'evidence': 'Evidence collection & documentation support',
-    'weakness': 'Pillar improvement consulting engagement',
+    'weakness': 'Area improvement consulting engagement',
 }
 
 #: Who owns a whole AI-QIF pillar (a pillar-weakness recommendation has no gap or fact to take an owner from).
@@ -100,7 +100,7 @@ def _generate_gap_recommendations(sprint, actor):
                 f'{gap.description or gap.title} '
                 f'Why: this is an unresolved {gap.get_priority_display().lower()}-priority gap in '
                 f'{gap.get_pillar_display() if gap.pillar else "the sprint"}, currently reducing that '
-                f"pillar's score by {penalty:g} points until resolved."
+                f"area's score by {penalty:g} points until resolved."
             ),
             trigger_gap=f'{gap.get_gap_type_display()}: {gap.title}',
             source_gap=gap,
@@ -143,7 +143,7 @@ def _generate_evidence_recommendations(sprint, actor):
                 f"The confirmed value for '{fact.field_name}' has only "
                 f'{fact.confidence_score:.0%} confidence. '
                 f'Why: facts below {LOW_CONFIDENCE_THRESHOLD:.0%} confidence keep this '
-                f"pillar's overall evidence confidence low even though the fact is confirmed -- "
+                f"area's overall evidence confidence low even though the fact is confirmed -- "
                 f'stronger supporting documentation would raise both.'
             ),
             trigger_gap=f'Low Confidence: {fact.field_name} ({fact.confidence_score:.0%} confidence)',
@@ -185,7 +185,7 @@ def _pillar_description(pillar, pillar_score, missing, gaps, lift):
                      'show it in practice (policy, records, outcomes) and confirm the facts read from them.')
     if gaps:
         parts.append('Open gaps to close: ' + '; '.join(f'"{t}"' for t in gaps) + '.')
-    parts.append(f'Why: the pillar is below the strong threshold of {PILLAR_STATUS_STRONG_THRESHOLD:g}, capping the '
+    parts.append(f'Why: the area is below the strong threshold of {PILLAR_STATUS_STRONG_THRESHOLD:g}, capping the '
                  f'overall CRI; doing this could raise it by up to {lift:g} points.')
     return ' '.join(parts)
 
@@ -226,7 +226,7 @@ def _generate_pillar_weakness_recommendations(sprint, actor):
                    else f'Strengthen {pillar.name}')[:255],
             description=_pillar_description(pillar, pillar_score, missing, gaps, lift),
             owner_role=PILLAR_OWNER_ROLE.get(pillar.key, ''),
-            trigger_gap=f'Pillar Weakness: {pillar.name} ({pillar_score.get_status_display()})',
+            trigger_gap=f'Area Weakness: {pillar.name} ({pillar_score.get_status_display()})',
             pillar=pillar.key,
             priority=priority,
             timeline=TIMELINE_BY_PRIORITY[priority],

@@ -20,7 +20,7 @@ function Body({ sprint }: { sprint: Sprint }) {
   return (
     <>
       <PageHeading page="actions" />
-      <p className="muted">Audit recommendations (from gaps, facts and pillars) are managed in <PageLink to="plan">Transformation plan</PageLink>.</p>
+      <p className="muted">Audit recommendations (from gaps, facts and areas) are managed in <PageLink to="plan">Transformation plan</PageLink>.</p>
       <CapabilityAdvice sprint={sprint} />
     </>
   );

@@ -76,13 +76,13 @@ function AssessmentBody({ sprint }: { sprint: Sprint }) {
       <RunHistory sprint={sprint} />
       <h2 className="section-title">Audit CRI (rubric over verified facts)</h2>
       <div className="stat-grid">
-        <Stat label="Pillars" value={rubric.data ? active.length : '—'} note={`${criteria} criteria in the rubric`} />
+        <Stat label="Areas" value={rubric.data ? active.length : '—'} note={`${criteria} criteria in the rubric`} />
         <Stat label="Indicators" value={cov.applicable_count ?? '—'} note={cov.excluded_count ? `${cov.excluded_count} not applicable` : 'Applicable AI-QIF indicators'} />
         <Stat label="Evidence coverage" value={cov.ratio != null ? `${num(cov.ratio * 100)}%` : '—'} note={cov.covered_count != null ? `${cov.covered_count} of ${cov.applicable_count} covered` : 'Not yet calculated'} />
         <Stat label="Verified evidence" value={verified} note={`${o.facts.extracted} still unreviewed`} />
       </div>
       <div className="content-grid">
-        <Panel title="Readiness by pillar" sub={s ? `Calculation ${s.calculation_version} · ${dateTime(s.calculated_at)}` : 'Not yet assessed'}>
+        <Panel title="Readiness by area" sub={s ? `Calculation ${s.calculation_version} · ${dateTime(s.calculated_at)}` : 'Not yet assessed'}>
           {!s ? <Empty title="No assessment yet">Approve evidence in Evidence review, then run the assessment.</Empty> : (
             <div className="bar-list">{s.pillar_scores.map((p) => <Bar key={p.pillar} label={p.label} value={p.raw_score} />)}</div>
           )}

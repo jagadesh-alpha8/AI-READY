@@ -156,7 +156,7 @@ class TransformationPlanFlowTests(APITestCase):
         self.assertEqual(self.queued, [])
         self.assertEqual(len(self.schemas), calls)
         self.assertEqual(SecondLayerJob.objects.filter(operation='plan').count(), 1)
-        # The steps were written first, and each pillar's first task is its recommended next step, word for word.
+        # The steps were written first, and each area's first task is its recommended next step, word for word.
         self.assertEqual(SecondLayerJob.objects.filter(operation='next_steps').count(), 1)
         from apps.scoring.capability.next_steps import stored as stored_steps
         _, steps = stored_steps(run.pk, CapabilityTransformationPlan.objects.get().event_id)
@@ -221,7 +221,7 @@ class TransformationPlanFlowTests(APITestCase):
         pillars = [code for code, p in written['pillars'].items() if p['tasks']]
         self.assertEqual([g['goal_key'] for g in data['goals']], pillars)
         for goal in data['goals']:
-            self.assertTrue(goal['title'].startswith(f"Pillar {goal['number']}: "))
+            self.assertTrue(goal['title'].startswith(f"Area {goal['number']}: "))
             source = written['pillars'][goal['goal_key']]
             self.assertEqual([t['title'] for t in goal['tasks']], [t['action'][:300] for t in source['tasks']])
             self.assertEqual(goal['owner'], '')
@@ -333,7 +333,7 @@ class TransformationPlanFlowTests(APITestCase):
         self.assertTrue(all(t['status'] == 'complete' for t in goal['tasks']))
         self.assertEqual(goal['practices_shown'], 0)   # tasks done change nothing: only an assessment does
 
-        # A new assessment credits the pillar's practices and is published: the same plan now shows them.
+        # A new assessment credits the area's practices and is published: the same plan now shows them.
         self.credited |= {p['id'].rsplit('.', 1)[0] for p in goal['practices']}
         newer = self.assess(key='reassessment')
         self.publish(newer)
@@ -483,7 +483,7 @@ class TransformationPlanFlowTests(APITestCase):
         self.assertTrue(given)
         self.assertEqual(len(self.schemas), calls)
         for pillar in given:
-            self.assertTrue(pillar['pillar'].startswith('Pillar '))
+            self.assertTrue(pillar['pillar'].startswith('Area '))
             self.assertTrue(pillar['phases'])
             ids = [r['id'] for ph in pillar['phases'] for r in ph['practices']]
             self.assertEqual(ids, [f'R{n}' for n in range(1, len(ids) + 1)])

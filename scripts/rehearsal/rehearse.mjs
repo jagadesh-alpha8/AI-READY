@@ -138,11 +138,11 @@ await step('Overview and Results show the Stage 1 level, in words and stars, wit
   await expectText(/Stage 1 · from your documents/i);
   stageOne = await scoreOnPage();
   if (!Number.isFinite(stageOne)) throw new Error('no Stage 1 score on the overview');
-  await expectText(/Starting out|Getting there|Prepared|Advanced|Leading/);
+  await expectText(/Emerging|Developing|Established|Advanced|Leading/);
   await expectNoText(OLD_WORDS, 'an old tier name or a code:');
   await shot('overview-stage-1');
   await open('/cri');
-  await expectText(/Starting out|Getting there|Prepared|Advanced|Leading/);
+  await expectText(/Emerging|Developing|Established|Advanced|Leading/);
   await expectNoText(OLD_WORDS, 'an old tier name or a code on Results:');
   await open('/areas');
   await expectText('What to show next');

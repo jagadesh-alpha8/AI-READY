@@ -125,7 +125,7 @@ export function CapabilityStanding({ result, run }: { result: Result; run: Run }
                 <Pill tone={capabilityTone(t.eligibility)} label={tierLabel(t.eligibility)} />
                 <ul>
                   <li>Overall threshold {t.threshold ?? '—'}</li>
-                  <li>Pillar floor {t.pillar_floor ?? '—'}</li>
+                  <li>Area floor {t.pillar_floor ?? '—'}</li>
                   <li>{Object.keys(t.gates).length} indicator gates</li>
                 </ul>
               </article>

@@ -30,7 +30,7 @@ export const STATUS_MEANINGS: Record<'shown' | 'partly' | 'missing', string> = d
 /** The three levels of a dimension, each with a short gloss ("Foundations: it is set up"). */
 export const LEVELS: { key: 'F' | 'A' | 'O'; name: string; gloss: string }[] = data.levels as never;
 
-/** A shared label with its {placeholders} filled: label('path_to_next', { tier: 'Prepared' }). */
+/** A shared label with its {placeholders} filled: label('path_to_next', { tier: 'Established' }). */
 export function label(key: LabelKey, values: Record<string, string | number> = {}): string {
   return data.labels[key].replace(/\{(\w+)\}/g, (m, k: string) => (k in values ? String(values[k]) : m));
 }

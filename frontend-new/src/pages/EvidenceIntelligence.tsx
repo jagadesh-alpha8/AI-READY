@@ -45,7 +45,7 @@ function EvidenceBody({ sprint }: { sprint: Sprint }) {
             {Object.keys(f?.status || {}).map((s) => <option key={s} value={s}>{humanize(s)} ({f!.status[s]})</option>)}
           </select>
         </label>
-        <label className="field inline"><span>Pillar</span>
+        <label className="field inline"><span>Area</span>
           <select value={pillar} onChange={(e) => { setPage(1); setPillar(e.target.value); }}>
             <option value="">All</option>
             {Object.keys(f?.pillar || {}).map((p) => <option key={p} value={p}>{humanize(p)} ({f!.pillar[p]})</option>)}

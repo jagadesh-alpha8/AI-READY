@@ -20,7 +20,7 @@ class ExecutiveSummaryTests(SimpleTestCase):
         self.given = executive.summary_input(self.target, self.written)
 
     def test_the_input_is_the_run_and_its_written_cards(self):
-        self.assertEqual(self.given['overall'], {'score': 26, 'tier': 'Getting there', 'next_tier': 'Prepared',
+        self.assertEqual(self.given['overall'], {'score': 26, 'tier': 'Developing', 'next_tier': 'Established',
                                                  'tier_meaning': self.given['overall']['tier_meaning']})
         self.assertEqual(len(self.given['pillars']), 9)
         c1 = next(p for p in self.given['pillars'] if p['code'] == 'AIQIF-C1')
@@ -38,7 +38,7 @@ class ExecutiveSummaryTests(SimpleTestCase):
         action = {'key': 'AIQIF-C1.2:AIQIF-C1.2.F1', 'area': 'Leadership and investment', 'view': {'title': 'T'}}
         view = presentation.executive_view(summary, [action], presentation.level(26.2), 41.7)
         self.assertEqual(view['steps'][0]['step'], {'title': 'T'})
-        self.assertEqual((view['next_tier'], view['next_from'], view['basics_whole']), ('Prepared', 40, 42))
+        self.assertEqual((view['next_tier'], view['next_from'], view['basics_whole']), ('Established', 40, 42))
 
     def test_every_check_catches_its_claim(self):
         good = summary_from_input(self.given)
@@ -51,29 +51,29 @@ class ExecutiveSummaryTests(SimpleTestCase):
                   if len(p['label'].split()) >= 2][:2]
         names = [p['name'] for p in self.given['pillars']][:2]
         cases = {
-            'must begin': {'governing_sentence': 'Rated Getting there, at 26 out of 100.'},
+            'must begin': {'governing_sentence': 'Rated Developing, at 26 out of 100.'},
             'name the rating tier': {'governing_sentence': 'The university scores 26 out of 100 overall.'},
-            'as "26 out of 100"': {'governing_sentence': 'The university is rated Getting there overall.'},
-            'third person': {'governing_sentence': 'The university is rated Getting there, at 26 out of 100, and '
+            'as "26 out of 100"': {'governing_sentence': 'The university is rated Developing overall.'},
+            'third person': {'governing_sentence': 'The university is rated Developing, at 26 out of 100, and '
                                                    'your work shows.'},
-            'list the pillars': {'key_findings': [dict(first, pillar_codes=[])] * 3},
-            "pillars' cards say": {'key_findings': [dict(first, text='Leadership and investment is excellent '
+            'list the areas': {'key_findings': [dict(first, pillar_codes=[])] * 3},
+            "areas' cards say": {'key_findings': [dict(first, text='Leadership and investment is excellent '
                                                                      'overall throughout.')] * 3},
-            'lists 1 pillars': {'key_findings': [dict(first, text=first['text'] + ' Across three pillars.')] * 3},
+            'lists 1 areas': {'key_findings': [dict(first, text=first['text'] + ' Across three areas.')] * 3},
             'no numbers': {'key_findings': [dict(first, text=first['text'] + ' 12 times.')] * 3},
-            'do not name a rating tier': {'priorities': [dict(prio, text=prio['text'] + ' That reaches Prepared.')]},
-            'not in one of its pillars': {'priorities': [dict(prio, condition_ids=[other],
+            'do not name a rating tier': {'priorities': [dict(prio, text=prio['text'] + ' That reaches Established.')]},
+            'not in one of its areas': {'priorities': [dict(prio, condition_ids=[other],
                                                               pillar_codes=['AIQIF-C2'])]},
             'step_id must be': {'priorities': [dict(prio, step_id='AIQIF-C9.1:AIQIF-C9.1.F1')]},
             'give 3': {'key_findings': [first]},
             # 3 Dec 2026: a priority is a plain title and a sentence, never pasted labels; findings list pillars apart.
             'title: a plain noun phrase': {'priorities': [dict(prio, title='')]},
             'pastes requirement labels': {'priorities': [dict(prio, text=f"Address {labels[0]} and {labels[1]}.")]},
-            'lists pillars by name': {'key_findings': [dict(first, text=first['text'] + f' {names[0]} and {names[1]}.')] * 3},
+            'lists areas by name': {'key_findings': [dict(first, text=first['text'] + f' {names[0]} and {names[1]}.')] * 3},
             'evidenced': {'priorities': [dict(prio, text=prio['text'] + ' It is not evidenced.')]},
             # Overview-3 (4 Dec 2026): the first finding is the main strength, never a gap.
             'the first finding is the main strength': {'key_findings': [
-                dict(first, text='No review of AI results is on record in this pillar.')] + good['key_findings'][1:]},
+                dict(first, text='No review of AI results is on record in this area.')] + good['key_findings'][1:]},
         }
         for words, change in cases.items():
             with self.subTest(words):

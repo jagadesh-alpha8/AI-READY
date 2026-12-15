@@ -61,6 +61,6 @@ def status(key):
 
 
 def label(key, **values):
-    """A shared label, with its {placeholders} filled: label('path_to_next', tier='Prepared')."""
+    """A shared label, with its {placeholders} filled: label('path_to_next', tier='Established')."""
     text = data()['labels'][key]
     return text.format(**values) if values else text

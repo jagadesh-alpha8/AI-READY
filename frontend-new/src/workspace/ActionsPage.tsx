@@ -79,7 +79,7 @@ function StepsV6({ v }: { v: ScreenView }) {
     <div className="v5">
       <NextLevelV5 v={v} />
       <section className="v6-page">
-        <div className="v6-kicker">{label('recommended_step')} in each pillar</div>
+        <div className="v6-kicker">{label('recommended_step')} in each area</div>
         <ol className="v6-steplist">
           {steps.map((s) => (
             <li key={s.area_code}><b>{s.number || ''}</b><div><small>{s.area}</small><StepRows s={s} /></div></li>

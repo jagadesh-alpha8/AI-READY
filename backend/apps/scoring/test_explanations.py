@@ -27,7 +27,7 @@ def writer(area, *, spoil=None):
                      'quote_ids': [requirement['quotations'][0]['id']] if credited else [],
                      'text': 'This is in place.' if full else 'This is partly in place.' if credited else
                      'The documents reviewed do not show this.',
-                     'looked': '' if full else 'The documents listed for this pillar were reviewed; none shows it.',
+                     'looked': '' if full else 'The documents listed for this area were reviewed; none shows it.',
                      'next_step': '' if full else 'Add a record that shows the missing part.'}
             if spoil:
                 spoil(entry, requirement)
@@ -43,8 +43,8 @@ def card(area):
     credited = [r for r in reqs if r['result'] in ('in place', 'partly in place') and r['quotations']]
     missing = [r for r in reqs if r['result'] != 'in place']
     word = area['institution_word']
-    return {'verdict': 'A start has been made in this pillar. Much of it is not yet in place.',
-            'headline': f'The {word} has made a start in this pillar.',
+    return {'verdict': 'A start has been made in this area. Much of it is not yet in place.',
+            'headline': f'The {word} has made a start in this area.',
             'strengths': [{'text': f'It has this on record: "{r["quotations"][0]["text"][:40].strip()}".',
                            'condition_id': r['condition_id'], 'quote_id': r['quotations'][0]['id']}
                           for r in credited[:2]],
@@ -57,8 +57,8 @@ def card_from_input(payload):
     practices = [p for d in payload['dimensions'] for p in d['practices']]
     credited = [p for p in practices if p['result'] in ('in place', 'partly in place') and p['quotations']]
     missing = [p for p in practices if p['result'] != 'in place']
-    return {'verdict': 'A start has been made in this pillar. Much of it is not yet in place.',
-            'headline': f"The {payload['institution_word']} has made a start in this pillar.",
+    return {'verdict': 'A start has been made in this area. Much of it is not yet in place.',
+            'headline': f"The {payload['institution_word']} has made a start in this area.",
             'strengths': [{'text': f'It has this on record: "{p["quotations"][0]["text"][:40].strip()}".',
                            'condition_id': p['condition_id'], 'quote_id': p['quotations'][0]['id']}
                           for p in credited[:2]],
@@ -70,7 +70,7 @@ def summary_from_input(payload):
     """A valid executive summary for the summary writer's input (explanations-0.8)."""
     word, overall = payload['institution_word'], payload['overall']
     written = [p for p in payload['pillars'] if p['headline']] or payload['pillars'][:1]
-    findings = [{'text': f"{p['name']}: a start has been made in this pillar" + ('.' if n == 0 else
+    findings = [{'text': f"{p['name']}: a start has been made in this area" + (', with some of it in place.' if n == 0 else
                                                                                   ', and much of it is not yet in place.'),
                  'pillar_codes': [p['code']]} for n, p in enumerate((written * 3)[:3])]
     priorities = []

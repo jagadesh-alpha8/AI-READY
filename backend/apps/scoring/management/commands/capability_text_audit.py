@@ -182,7 +182,7 @@ class Command(BaseCommand):
                      for n, f in enumerate(executive.get('key_findings') or [], 1)] + \
                     [(f'Priority {n}', p.get('text')) for n, p in enumerate(executive.get('priorities') or [], 1)]:
                 top.append(f'<div class="row"><b>{label}</b>: {esc(text)}'
-                           f'{note(label, flags(text, every_quote, allowed=institution + " Getting there Starting out Prepared Advanced Leading"))}</div>')
+                           f'{note(label, flags(text, every_quote, allowed=institution + " Developing Emerging Established Advanced Leading"))}</div>')
             for r in (written.get('verification') or {}).get('executive') or []:
                 if r['label'] in ('overstated', 'unsupported'):
                     top.append(f'<p><span class="f">{esc(r["label"])}</span> {esc(r["id"])}: {esc(r["problem"])}'

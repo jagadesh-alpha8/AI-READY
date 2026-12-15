@@ -22,15 +22,15 @@ import { reportFileName } from '../utils/reportName';
 /** The two reports for the institution (23 Nov): a short leadership report and the full detail. */
 const REPORTS = [
   { audience: 'summary' as const, icon: 'file', title: 'Leadership report',
-    text: 'The rating and the score, the nine pillars at a glance, the three priorities with a first step on each, then each pillar with its strengths, gaps and next step.', meta: 'For the governing body' },
+    text: 'The rating and the score, the nine areas at a glance, the three priorities with a first step on each, then each area with its strengths, gaps and next step.', meta: 'For the governing body' },
   { audience: 'detailed' as const, icon: 'assessment', title: 'Detailed report',
-    text: 'Every requirement in all nine pillars: what the documents show, the document and page it was found on, and what to do next.', meta: 'For the teams doing the work' },
+    text: 'Every requirement in all nine areas: what the documents show, the document and page it was found on, and what to do next.', meta: 'For the teams doing the work' },
 ];
 
 /** Handoff outputs (6.17) and which ones the backend produces today. */
 const OUTPUTS = [
   { title: 'Executive readiness report', text: 'Leadership view of standing, gaps and the action plan.', meta: 'PDF · DOCX', live: true },
-  { title: 'Detailed audit report', text: 'Pillar scorecards, missing data appendix, recommendations, 90-day plan and 12-month roadmap.', meta: 'Same generated report', live: true },
+  { title: 'Detailed audit report', text: 'Area scorecards, missing data appendix, recommendations, 90-day plan and 12-month roadmap.', meta: 'Same generated report', live: true },
   { title: 'Machine-readable export', text: 'The full report data, score source and evidence metrics as JSON.', meta: 'JSON', live: true },
   { title: 'Evidence register', text: 'Traceable catalogue of submitted, extracted, verified and missing evidence.', meta: 'CSV · from facts and gaps', live: true },
   { title: 'Transformation roadmap', text: 'Selected pace, stage goals, tasks, owners and timelines.', meta: 'Not yet a backend export', live: false },
@@ -89,7 +89,7 @@ function ReportsBody({ sprint }: { sprint: Sprint }) {
         if (!res.data.next || res.data.results.length === 0) break;
       }
       const csv = toCsv(
-        ['Evidence item', 'Value', 'Status', 'Verification', 'Pillar', 'AI-QIF indicators', 'Source document', 'Page', 'Source quote', 'Confidence', 'Reviewed at'],
+        ['Evidence item', 'Value', 'Status', 'Verification', 'Area', 'AI-QIF indicators', 'Source document', 'Page', 'Source quote', 'Confidence', 'Reviewed at'],
         [
           ...facts.map((f) => [f.field_name, valueText(f.value), f.status, f.verification?.status_label || '', f.pillar_label,
             f.aiqif_mappings.map((m) => m.indicator_code).join(' '), f.source_document_filename || '', f.source_page, tidyText(f.source_snippet),
@@ -210,10 +210,9 @@ function ReportCards({ sprintId, runId, staff, name }: {
   // Which button is waiting, and a failure to show (3 Dec 2026, Harsha: "clicking open or download does nothing").
   const [busy, setBusy] = useState('');
   const [failed, setFailed] = useState('');
-  const [done, setDone] = useState('');
   const run = async (key: string, fn: () => Promise<void>) => {
-    setBusy(key); setFailed(''); setDone('');
-    try { await fn(); if (key.startsWith('pdf:')) setDone(key); } catch { setFailed(key); } finally { setBusy(''); }
+    setBusy(key); setFailed('');
+    try { await fn(); } catch { setFailed(key); } finally { setBusy(''); }
   };
   return (
     <>
@@ -238,7 +237,6 @@ function ReportCards({ sprintId, runId, staff, name }: {
             {busy.endsWith(`:${r.audience}`) && <p className="muted" role="status" style={{ fontSize: 13 }}>The first time a report is opened it can take up to a minute to prepare.</p>}
             {failed.endsWith(`:${r.audience}`) && <p role="alert" style={{ fontSize: 13 }}>The report could not be prepared. Please try again; if it fails again, tell InGage.</p>}
             {/* Nothing confirmed a download (Results-18). */}
-            {done === `pdf:${r.audience}` && <p className="muted" role="status" style={{ fontSize: 13 }}>Downloaded: {name(r.audience)}</p>}
           </article>
         ))}
       </div>

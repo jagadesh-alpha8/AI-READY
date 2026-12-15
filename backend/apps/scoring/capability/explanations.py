@@ -55,9 +55,9 @@ MAX_VERDICT_CHARS = 320
 MAX_VERDICT_WORDS = 45   # what the prompts ask for; the check counts characters
 MAX_HEADLINE_CHARS = 160   # the pillar's conclusion, its title in the report (0.7; a short fact before)
 
-ROWS_TASK = """Your task: the findings for one pillar of the assessment.
+ROWS_TASK = """Your task: the findings for one area of the assessment.
 
-You receive one pillar: its indicators and their requirements. For each requirement you get its label and \
+You receive one area: its indicators and their requirements. For each requirement you get its label and \
 standard (its reader-facing wording), its result, the parts it asks for and how each was judged, quotations from the \
 institution's documents that the result rests on (each with an id and its document), the documents reviewed for it, \
 and what is still missing (assessor wording: understand it, do not copy it).
@@ -66,7 +66,7 @@ For each requirement write four fields:
 - found: only when something is in place (in full or in part): what the institution has, with the institution or \
 one of its offices as the subject ("The Internal Quality Assurance Cell (IQAC) runs an annual academic audit against \
 a set of indicators."). List the quotations it rests on in quote_ids, using only that requirement's own \
-quotation ids (every id in the pillar is different). The report prints the document and page beside \
+quotation ids (every id in the area is different). The report prints the document and page beside \
 it, so the document need not be named. You may quote a few words in double quotes, exactly as given, when they read \
 as a whole phrase; a quotation cut off by the document's layout ("The firewall is upgraded to") is said in your own \
 words. For a requirement in place in full, say what the documents show in the terms of its standard, so that a \
@@ -84,7 +84,7 @@ must exist when it is done ("Record each corrective action from the academic aud
 responsible only where what is missing is that nobody is named; do not end every recommendation with "the office \
 responsible". Empty when in place in full.
 
-For each indicator, and for the pillar as a whole, write the same four fields as a short summary of at most three \
+For each indicator, and for the area as a whole, write the same four fields as a short summary of at most three \
 sentences each, conclusion first.
 
 For each indicator also write a verdict, which the detailed report prints under the indicator's name: one or two \
@@ -98,19 +98,19 @@ Further rules:
 4. Name documents only as they appear in the input (documents_read, documents_searched, quotations).
 5. Keep to the scope the quotations show: if a quotation names one programme, department or group, say that one."""
 
-CARD_TASK = """Your task: the pillar's card, which the leadership report prints for this pillar.
+CARD_TASK = """Your task: the area's card, which the leadership report prints for this area.
 
-You receive the pillar's name and definition and its finished findings: each indicator's verdict, and for each \
+You receive the area's name and definition and its finished findings: each indicator's verdict, and for each \
 requirement its label, its result, what was found, and the quotations it rests on (each with an id). Write:
-- headline: the pillar's conclusion in one sentence of at most 22 words, beginning "The {word}": what the {word} has \
-in this pillar, and the most important thing not yet shown. It is the pillar's title in the report. (Sample College: \
+- headline: the area's conclusion in one sentence of at most 22 words, beginning "The {word}": what the {word} has \
+in this area, and the most important thing not yet shown. It is the area's title in the report. (Sample College: \
 "The College's digital infrastructure is established, but responsibility for its data and security is not \
 documented.")
 - verdict: one or two sentences, at most 45 words in all, that add to the headline without repeating it: what is in \
 place, named as the quotations name it, and what the documents do not show. No numbers.
-- strengths: two or three things the {word} has in this pillar, each one sentence that names the thing as its \
+- strengths: two or three things the {word} has in this area, each one sentence that names the thing as its \
 quotation names it and draws a measured judgment, citing exactly one quotation (condition_id and quote_id) from a \
-requirement in place in full or in part. Empty when nothing in the pillar is in place.
+requirement in place in full or in part. Empty when nothing in the area is in place.
 - gaps: two or three conditions the documents do not show, each one sentence with a short concrete subject, stated \
 once and without blame, listing the condition_ids of the requirements it is about (requirements not in place in full). \
 Never put a requirement's label in the sentence: say what is missing in everyday words a principal would use, about \
@@ -118,10 +118,10 @@ something they can picture ("There is no single list of the records behind the i
 office is named to keep them.", not "The documents do not show repeatable calculations."). Begin with the most basic. \
 Vary the form: do not open every gap with "No".
 
-Some weak pillars come with closest_things_on_the_card: the starting points the card lists in place of strengths. For \
-such a pillar the headline and verdict name those things as they are named there, and the verdict says once, plainly, \
+Some weak areas come with closest_things_on_the_card: the starting points the card lists in place of strengths. For \
+such an area the headline and verdict name those things as they are named there, and the verdict says once, plainly, \
 that they do not yet cover AI where that is so; the headline and the gaps do not say it again. Never present anything \
-else as what the pillar has. The strengths then stay empty."""
+else as what the area has. The strengths then stay empty."""
 
 
 def rows_prompt(word='institution'):
@@ -831,7 +831,7 @@ def _check_card(raw, area, given, scope):
         # leaving out the third adds nothing (run 4's Student AI Skills and Careers fell back on a third sentence).
         verdict = ' '.join(sentences[:2])
     if not headline.lower().startswith(f'the {word}'):
-        problems.append(f'area: headline must begin "The {word}": the pillar\'s conclusion about the {word}.')
+        problems.append(f'area: headline must begin "The {word}": the area\'s conclusion about the {word}.')
     problems += _verdict_length('area', verdict)
     if not headline or len(headline) > MAX_HEADLINE_CHARS:
         problems.append(f'area: headline is one short sentence (at most {MAX_HEADLINE_CHARS} characters).')
@@ -845,7 +845,7 @@ def _check_card(raw, area, given, scope):
             if _norm(phrase) not in scope['text']:
                 problems.append(f'area: {where} says "{phrase}", wider than its quotations show.')
         for name in names_not_in(value, scope.get('raw', ''), allowed=_framework_words() + ' ' + word):
-            problems.append(f'area: {where} names "{name}", which is in none of the pillar\'s quotations.')
+            problems.append(f'area: {where} names "{name}", which is in none of the area\'s quotations.')
     strengths = []
     for n, item in enumerate((raw.get('strengths') or [])[:MAX_CARD_ITEMS + 1], 1):
         text, cid, qid = clean((item or {}).get('text')), (item or {}).get('condition_id'), (item or {}).get('quote_id')
@@ -1031,18 +1031,18 @@ def evidence_card(payload):
     without = [_in_sentence(n) for n, has, _ in dims if not has]
     partial = any(p for _, _, p in dims)
     if not with_:
-        headline = f"The {word}'s documents do not yet show the requirements in this pillar."
+        headline = f"The {word}'s documents do not yet show the requirements in this area."
     elif not without:
-        headline = (f"The {word} has evidence in all {_count(len(dims))} indicators of this pillar"
+        headline = (f"The {word} has evidence in all {_count(len(dims))} indicators of this area"
                     + (', much of it partial.' if partial else '.'))
     else:
         rest = f"the other {_count(len(without))} indicator{'s' if len(without) != 1 else ''}"
-        headline = f"The {word} has evidence in {_list(with_)}, but not in {rest} of this pillar."
+        headline = f"The {word} has evidence in {_list(with_)}, but not in {rest} of this area."
         if len(headline) > MAX_HEADLINE_CHARS:
             headline = (f"The {word} has evidence in {_count(len(with_))} of the {_count(len(dims))} indicators of "
-                        f"this pillar, but not in {_list(without)}.")
+                        f"this area, but not in {_list(without)}.")
         if len(headline) > MAX_HEADLINE_CHARS:
-            headline = f"The {word} has evidence in {_count(len(with_))} of the {_count(len(dims))} indicators of this pillar."
+            headline = f"The {word} has evidence in {_count(len(with_))} of the {_count(len(dims))} indicators of this area."
     rows = [r for i in payload['indicators'] for r in i['requirements']]
     pick = lambda result: [_in_sentence(r['label']) for r in sorted((r for r in rows if r['result'] == result),
                                                                      key=_order)][:2]

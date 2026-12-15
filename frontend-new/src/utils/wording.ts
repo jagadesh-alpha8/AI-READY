@@ -13,17 +13,17 @@ export const FOLLOW_UP_ABOUT =
  */
 export const SCORE_BOX_TITLE = 'How the score works';
 export const SCORE_BOX: string[] = [
-  'Each pillar has four indicators, and each indicator has six requirements: two for Foundations (it is set up), two for In practice (it is being used) and two for Results (its results are reviewed).',
+  'Each area has four indicators, and each indicator has six requirements: two for Foundations (it is set up), two for In practice (it is being used) and two for Results (its results are reviewed).',
   'A requirement in place earns full credit. A requirement partly in place earns part of the credit, depending on how much of it the documents show. A requirement not found earns nothing.',
   "An indicator's score is the credit its six requirements earn, out of 100. Each requirement is worth about 17 points of its indicator.",
-  "A pillar's score combines its four indicators, and the overall score combines all 36. Most indicators count in full. Eight come in four pairs that cover overlapping ground, and each of those counts half, so nothing is counted twice. Pillars 3, 5, 6 and 8 hold such indicators, so they count for a little less in the overall score than the other five.",
+  "An area's score combines its four indicators, and the overall score combines all 36. Most indicators count in full. Eight come in four pairs that cover overlapping ground, and each of those counts half, so nothing is counted twice. Areas 3, 5, 6 and 8 hold such indicators, so they count for a little less in the overall score than the other five.",
   'At Stage 1, a quarter of the credit for each requirement in place is held until a follow-up answer, with a document, shows how widely and how regularly it is done. A requirement that is nearly in place has a smaller part held.',
   'Scores are rounded to whole numbers, and the rating tier follows the rounded score.',
 ];
 
 /** The two-sentence form, where space is short (the Overview's footnote, the Results page), with a link to Help. */
 export const SCORE_SHORT =
-  "A pillar's score is the credit its requirements earn, out of 100: full credit for each requirement in place, part credit for each partly in place. At Stage 1 a quarter of the credit for each requirement in place is held until the follow-up answers confirm it.";
+  "An area's score is the credit its requirements earn, out of 100: full credit for each requirement in place, part credit for each partly in place. At Stage 1 a quarter of the credit for each requirement in place is held until the follow-up answers confirm it.";
 
 /** Each pillar's share of the overall score, and the four pairs of half-weight indicators (the note, section 1). */
 export const PILLAR_SHARES: [string, string][] = [

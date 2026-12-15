@@ -34,7 +34,7 @@ KNOWN = {
 #: Capitalised words that name nothing in particular.
 COMMON = {'The', 'This', 'These', 'That', 'Those', 'It', 'Its', 'A', 'An', 'AI', 'In', 'On', 'Of', 'For', 'And',
           'But', 'No', 'Not', 'Each', 'Every', 'All', 'One', 'Two', 'Three', 'Some', 'Where', 'When', 'With', 'As',
-          'At', 'By', 'To', 'From', 'I', 'Pillar', 'Pillars', 'January', 'February', 'March', 'April', 'May', 'June',
+          'At', 'By', 'To', 'From', 'I', 'Pillar', 'Pillars', 'Area', 'Areas', 'January', 'February', 'March', 'April', 'May', 'June',
           'July', 'August', 'September', 'October', 'November', 'December', 'Indian', 'India', 'English'}
 
 STRONG = re.compile(r'\b(?:established|systematic(?:ally)?|consistent(?:ly)?|comprehensive|robust|routinely|'
