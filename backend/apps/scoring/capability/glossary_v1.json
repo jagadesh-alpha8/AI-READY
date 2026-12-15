@@ -241,31 +241,51 @@
  ],
  "tiers": [
   {
-   "name": "Emerging",
+   "name": "Bronze",
+   "plain": "Emerging",
+   "colour": "#8A5528",
+   "face": "#D9A06A",
+   "mark": "star",
    "from": 0,
    "stars": 1,
    "meaning": "A few of the AI requirements are in place. Most areas have yet to start."
   },
   {
-   "name": "Developing",
+   "name": "Silver",
+   "plain": "Developing",
+   "colour": "#6E7882",
+   "face": "#CBD2D9",
+   "mark": "star",
    "from": 20,
    "stars": 2,
    "meaning": "In some areas the basics are set up: written rules, a named office, a first version. AI is not yet part of everyday teaching and operations."
   },
   {
-   "name": "Established",
+   "name": "Gold",
+   "plain": "Established",
+   "colour": "#A07C12",
+   "face": "#EBCB5C",
+   "mark": "star",
    "from": 40,
    "stars": 3,
    "meaning": "The basics are set up in most areas, and AI is already in use in several of them."
   },
   {
-   "name": "Advanced",
+   "name": "Platinum",
+   "plain": "Advanced",
+   "colour": "#5E8796",
+   "face": "#BFD6DE",
+   "mark": "star",
    "from": 60,
    "stars": 4,
    "meaning": "AI is in regular use across most areas, and results are being reviewed."
   },
   {
-   "name": "Leading",
+   "name": "Diamond",
+   "plain": "Leading",
+   "colour": "#2F6FB5",
+   "face": "#A9CDF2",
+   "mark": "diamond",
    "from": 80,
    "stars": 5,
    "meaning": "AI is part of how the institution runs, with measured results and steady improvement."

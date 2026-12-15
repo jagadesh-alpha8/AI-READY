@@ -10,8 +10,8 @@ Assumptions (12 Nov 2026, recorded for Harsha in "AI-READY second layer: decisio
   provision credited or planned, an outcome only once it has some activity. Within that, the largest score gain for the
   least effort comes first; completing partial credit counts as less effort than establishing.
 - Readiness levels are provisional score bands with stars (CAPABILITY_PROVISIONAL_TIERS; since 23 Nov: one star per 20
-  points, Emerging / Developing / Established / Advanced / Leading, replacing Silver / Gold / Platinum / Diamond,
-  which read as commercial), not the rubric's uncalibrated badge policy, which stays untouched. Every score has a
+  points; 23 Nov to 15 Dec: Emerging / Developing / Established / Advanced / Leading; since 15 Dec the medals Bronze /
+  Silver / Gold / Platinum / Diamond, with those names kept as small text), not the rubric's uncalibrated badge policy, which stays untouched. Every score has a
   level, the lowest included.
 Projections use the engine's documented() arithmetic, the same as the headline score; they are projections, not
 promises, and completing an action changes no score until a reassessment finds the evidence.
@@ -32,7 +32,7 @@ LEVEL_MEANINGS = glossary.tier_meanings()
 
 
 def tiers():
-    """[(name, threshold)] from CAPABILITY_PROVISIONAL_TIERS ("Emerging:0,Developing:20,..."), ascending. The
+    """[(name, threshold)] from CAPABILITY_PROVISIONAL_TIERS ("Bronze:0,Silver:20,..."), ascending. The
     lowest band starts at 0, so every score has a level; the number of stars is the band's position (1 to 5)."""
     from django.conf import settings
     raw = getattr(settings, 'CAPABILITY_PROVISIONAL_TIERS', '') or ''

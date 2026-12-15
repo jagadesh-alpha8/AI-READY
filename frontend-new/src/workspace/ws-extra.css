@@ -537,3 +537,8 @@
 .ws .help-score { margin: 8px 0 14px; padding-left: 18px; display: grid; gap: 6px; font-size: 14px; line-height: 1.55; }
 .ws .help-shares { width: auto; margin: 0 0 8px; }
 .ws .help-shares td, .ws .help-shares th { padding: 6px 18px 6px 0; }
+
+/* Help, "The rating tiers" (15 Dec 2026): each medal beside its name, the earlier name and range in small text. */
+.help-terms.help-medals > div { grid-template-columns: 44px minmax(0, 1fr); align-items: center; }
+.help-terms.help-medals > div > div { display: block; border: 0; padding: 0; }
+.help-terms.help-medals dt small { font-weight: 400; color: #5f6b64; font-size: 13px; margin-left: 4px; }

@@ -4,6 +4,7 @@ import { pathOf } from '../navigation';
 import type { PageKey } from '../utils/access';
 import { LEVELS, status, STATUS_MEANINGS, TIERS } from '../utils/glossary';
 import { FOLLOW_UP_ABOUT, HALF_PAIRS, PILLAR_SHARES, SCORE_BOX, SCORE_BOX_TITLE } from '../utils/wording';
+import { Medal } from '../workspace/Medal';
 
 /**
  * Help (3 Dec 2026): how the assessment works, for someone who has never seen it (Harsha: "someone who doesn't
@@ -86,10 +87,11 @@ export function Help() {
           </table>
           <p className="muted">{HALF_PAIRS}</p>
           <h2 style={{ marginTop: 22 }}>The rating tiers</h2>
-          <p>The overall score places the institution in one of five rating tiers.</p>
-          <dl className="help-terms">
+          <p>The overall score places the institution in one of five medal levels.</p>
+          <dl className="help-terms help-medals">
             {TIERS.map((t, i) => (
-              <div key={t.name}><dt>{t.name} ({t.from} to {TIERS[i + 1] ? TIERS[i + 1].from - 1 : 100})</dt><dd>{t.meaning}</dd></div>
+              <div key={t.name}><Medal name={t.name} size={44} /><div><dt>{t.name} <small>{t.plain} · {t.from} to {TIERS[i + 1] ? TIERS[i + 1].from - 1 : 100}</small></dt>
+                <dd>{t.meaning}</dd></div></div>
             ))}
           </dl>
         </section>
