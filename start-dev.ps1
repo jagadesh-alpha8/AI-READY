@@ -113,5 +113,5 @@ if ($LASTEXITCODE -ne 0) { Write-Host '[warn]  Health check found a problem (see
 
 # 4. Reminders for what this script doesn't start ----------------------------------
 if (-not (Test-Port 8000)) { Write-Host '[todo]  Django is not running:   cd backend; python manage.py runserver' }
-if (-not ((Test-Port 3000) -or (Test-Port 5173))) { Write-Host '[todo]  Frontend is not running: cd frontend; npm run dev' }
+if (-not ((Test-Port 3000) -or (Test-Port 5173))) { Write-Host '[todo]  Frontend is not running: cd frontend-new; npm install; npm run dev' }
 Write-Host 'Ready. Extraction jobs will be picked up as soon as the worker window shows "ready".'
