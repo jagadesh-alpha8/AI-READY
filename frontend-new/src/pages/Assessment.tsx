@@ -83,7 +83,7 @@ function AssessmentBody({ sprint }: { sprint: Sprint }) {
       </div>
       <div className="content-grid">
         <Panel title="Readiness by area" sub={s ? `Calculation ${s.calculation_version} · ${dateTime(s.calculated_at)}` : 'Not yet assessed'}>
-          {!s ? <Empty title="No assessment yet">Approve evidence in Evidence review, then run the assessment.</Empty> : (
+          {!s ? <Empty title="No assessment yet">Confirm facts in Facts to check, then run the assessment.</Empty> : (
             <div className="bar-list">{s.pillar_scores.map((p) => <Bar key={p.pillar} label={p.label} value={p.raw_score} />)}</div>
           )}
         </Panel>

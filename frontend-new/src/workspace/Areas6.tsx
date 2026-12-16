@@ -81,7 +81,7 @@ export function AreasV6({ v, area, topic, followUps, onArea, onTopic }: {
   const matchCount = shown.reduce((m, x) => m + x.topics.reduce((k, t) => k + matches(t).length, 0), 0);
   return (
     <div className="v6-areas">
-      <p className="v6-overall"><strong>{v.confirmed_whole} out of 100 · {v.level.name}</strong>
+      <p className="v6-overall"><strong>{v.confirmed_whole} out of 100 · {v.level.name}{plainName(v.level.name) ? ` (${plainName(v.level.name)})` : ''}</strong>
         <span> · of {every.length} requirements, {countLine(n('shown'), n('partly'), n('missing'))}</span></p>
       {/* The scoring box's short form, with the full box in Help (Global-1). */}
       <p className="v6-score-short">{SCORE_SHORT} <Link to={`${pathOf('help')}#score`}>How the score works</Link></p>

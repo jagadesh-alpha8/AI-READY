@@ -40,7 +40,7 @@ export function RunHistory({ sprint }: { sprint: Sprint }) {
                 <tr key={j.id} aria-selected={j.id === runId}>
                   <td><b>{j.id.slice(0, 8)}</b>{j.id === runId && <small className="cell-sub">Shown below</small>}</td>
                   <td>
-                    <Pill tone={j.stage === 'final' ? 'good' : 'neutral'} label={j.stage === 'final' ? 'Final' : 'Provisional'} />
+                    <Pill tone={j.stage === 'final' ? 'good' : 'neutral'} label={j.stage === 'final' ? 'Final result' : 'Stage 1 result'} />
                     {j.stage === 'final' && j.provisional_run_id && <small className="cell-sub">from {j.provisional_run_id.slice(0, 8)}</small>}
                   </td>
                   <td>{dateTime(j.created_at)}</td>

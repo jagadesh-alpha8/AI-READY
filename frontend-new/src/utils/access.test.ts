@@ -92,3 +92,14 @@ test('actions follow the server: facts and gaps are staff only (Q6); a college k
     assert.equal(canDo(college.role, action), true, action);
   }
 });
+
+test('Requested from you is the IQAC Coordinator\'s own page, in the Documents menu (Section B)', () => {
+  assert.equal(pageGate(college, false, 'assigned'), 'show');
+  assert.equal(pageGate(consultant, false, 'assigned'), 'denied');
+  assert.equal(pageGate(superAdmin, false, 'assigned'), 'denied');
+  const documents = SECTIONS.find((s) => s.key === 'documents')!;
+  // A college sees it right after Documents; staff, whose menu filters by the same rule, do not.
+  assert.deepEqual(visibleTabs(documents, false).filter((t) => canSeePage(college.role, t.page)).map((t) => t.page),
+    ['uploads', 'assigned']);
+  assert.ok(!visibleTabs(documents, true).filter((t) => canSeePage(consultant.role, t.page)).some((t) => t.page === 'assigned'));
+});

@@ -91,6 +91,9 @@ export const PAGE_ROLES = {
   apistatus: STAFF, // Manage › System status, hidden in the demo build: which screens are live, partly sample or waiting for a backend decision
   assessmentsetup: STAFF, // plan templates, score rules, college profiles
   areas: 'all', // results: the nine readiness areas (workspace design)
+  /** Documents › Requested from you: the IQAC Coordinator's own evidence requests (flow audit, Section B). Staff work
+   * on the same requests under Requests. */
+  assigned: ['iqac_coordinator'],
 } as const satisfies Record<string, Roles>;
 
 export type PageKey = keyof typeof PAGE_ROLES;

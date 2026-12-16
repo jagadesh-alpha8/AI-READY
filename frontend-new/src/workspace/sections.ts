@@ -24,7 +24,10 @@ export const SECTIONS: Section[] = [
     text: 'The documents you sent, and a search across them.',
     // Q6 (4 Dec 2026): Requests, Facts to check and Conflicts and gaps are staff-only until they are rebuilt.
     // Processing sits right after Documents: documents are read before anything below can be checked.
-    tabs: [{ page: 'uploads', label: 'Documents' }, { page: 'processing', label: 'Processing', staff: true },
+    // Requested from you is the IQAC Coordinator's own (utils/access.ts): staff do not see it.
+    tabs: [{ page: 'uploads', label: 'Documents' }, { page: 'assigned', label: 'Requested from you', title: 'Evidence requested from you',
+      text: 'What InGage needs from you to check a figure, by when, and what you have sent.' },
+      { page: 'processing', label: 'Processing', staff: true },
       { page: 'requests', label: 'Requests', staff: true },
       { page: 'review', label: 'Facts to check', staff: true }, { page: 'gaps', label: 'Conflicts and gaps', staff: true },
       { page: 'verification', label: 'Verification', staff: true },
@@ -39,7 +42,8 @@ export const SECTIONS: Section[] = [
       { page: 'missed', label: 'Send a document we missed', title: 'Send a document we missed',
         text: 'A document you think the assessment missed. It is read against the areas you choose, and any others it bears on.' },
       { page: 'assessment', label: 'Run and publish', staff: true, title: 'Run and publish', text: 'Run the assessment, and choose which result the college sees.' },
-      { page: 'baseline', label: 'Baseline approval', staff: true }] },
+      // Baseline approval is not an AI-READY step (16 Dec 2026): the tab is hidden; its screen and address still work.
+      { page: 'baseline', label: 'Baseline approval', staff: true, hidden: true }] },
   { key: 'results', icon: 'chart', label: 'Results', eyebrow: 'Your result', title: 'The nine areas',
     text: '',   // No intro line under the heading (15 Dec 2026).
     tabs: [{ page: 'areas', label: 'Areas' },

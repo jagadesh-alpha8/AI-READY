@@ -5,13 +5,13 @@ import { useAuth } from '../context/AuthContext';
 import { useSprint } from '../context/SprintContext';
 import { useAccess } from '../hooks/useAccess';
 import { useResource } from '../hooks/useResource';
-import { getEvidenceRequestSummary } from '../services/evidenceRequests';
+import { getEvidenceRequestSummary, listEvidenceNotifications, readEvidenceNotification } from '../services/evidenceRequests';
 import { JOURNEY, useJourney } from './journey';
 import { resultLine } from './resultLine';
 import type { EvidenceRequestSummary } from '../types/api';
 import type { PageKey } from '../utils/access';
 import { roleLabel } from '../utils/access';
-import { initials } from '../utils/format';
+import { date, initials } from '../utils/format';
 import { pathOf } from '../navigation';
 import { Icon } from './Icon';
 import { SECTIONS, sectionOf, tabOf, visibleTabs } from './sections';
@@ -36,13 +36,14 @@ export function WorkspaceShell({ page, children }: { page: PageKey; children: Re
   const location = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
+  const [noticesOpen, setNoticesOpen] = useState(false);
   const section = sectionOf(page);
   const staff = STAFF_ROLES.has(user?.role || '');
   const tabs = visibleTabs(section, staff).filter((t) => canSee(t.page));
   const tab = tabOf(page);
   const journey = useJourney(sprint);
 
-  useEffect(() => { setMenuOpen(false); setAccountOpen(false); }, [location.pathname]);
+  useEffect(() => { setMenuOpen(false); setAccountOpen(false); setNoticesOpen(false); }, [location.pathname]);
   useEffect(() => {
     // One product name everywhere (Global-5, 4 Dec 2026); a tab named like its section is not repeated (Global-11).
     const tabPart = tab && tabs.length > 1 && tab.label !== section.label ? `${tab.label} · ` : '';
@@ -51,6 +52,14 @@ export function WorkspaceShell({ page, children }: { page: PageKey; children: Re
 
   const summary = useResource<EvidenceRequestSummary>(getEvidenceRequestSummary, `er-summary:${user?.id}`, canSee('requests'));
   const waiting = (summary.data?.assigned_to_me || 0) + (summary.data?.awaiting_my_review || 0);
+  // An IQAC Coordinator's notices: evidence requests assigned to them (Section B). Reloaded on each page change.
+  const notices = useResource(listEvidenceNotifications, `ev-notices:${user?.id}:${location.pathname}`, canSee('assigned'));
+  const openNotice = async (id: string, link: string, read: boolean) => {
+    setNoticesOpen(false);
+    if (!read) { try { await readEvidenceNotification(id); } catch { /* still open the request */ } }
+    void notices.refetch();
+    navigate(link);
+  };
   const institutionName = sprint?.institution_name || 'No institution yet';
   const manyInstitutions = new Set(sprints.map((s) => s.institution_id)).size > 1;
   // Staff see a note on the result pages when what they see is not what the college sees.
@@ -133,6 +142,27 @@ export function WorkspaceShell({ page, children }: { page: PageKey; children: Re
                   onClick={() => navigate(pathOf('requests'))}>
                   <Icon name="bell" />{waiting > 0 && <i className="ws-dot" />}
                 </button>
+              )}
+              {canSee('assigned') && (
+                <div className="ws-account">
+                  <button type="button" className="icon-btn" aria-haspopup="true" aria-expanded={noticesOpen}
+                    aria-label={`Notifications${notices.data?.unread ? `: ${notices.data.unread} new` : ''}`} title="Notifications"
+                    onClick={() => setNoticesOpen(!noticesOpen)}>
+                    <Icon name="bell" />{!!notices.data?.unread && <i className="ws-dot" />}
+                  </button>
+                  {noticesOpen && (
+                    <div className="ws-account-menu ws-notices" role="menu">
+                      {!notices.data?.results.length ? <p className="muted">No notifications.</p> : notices.data.results.map((n) => (
+                        <button key={n.id} type="button" role="menuitem" className={`ws-notice${n.read_at ? '' : ' unread'}`}
+                          onClick={() => void openNotice(n.id, n.link, !!n.read_at)}>
+                          <strong>Evidence requested: {n.fact_field_name}</strong>
+                          <span>{n.evidence_needed}</span>
+                          {n.due_date && <small>Due {date(n.due_date)}</small>}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
               )}
               {/* The round initial opens who is signed in and Sign out (Global-11), which on a short laptop screen is
                   also the one Sign out always in reach (Widths-1). */}

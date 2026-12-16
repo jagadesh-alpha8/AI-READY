@@ -22,7 +22,8 @@ test('a college sees no staff tabs, no hidden tabs, and Results has no Summary',
   assert.deepEqual(visibleTabs(sectionOf('areas'), false).map((t) => t.label), ['Areas', 'Reports']);
   assert.deepEqual(visibleTabs(sectionOf('questionnaire'), false).map((t) => t.label), ['Follow-up questions', 'Your answers', 'Send a document we missed']);
   // Q6 (4 Dec 2026): Requests, Facts to check and Conflicts and gaps are staff-only until they are rebuilt.
-  assert.deepEqual(visibleTabs(sectionOf('uploads'), false).map((t) => t.label), ['Documents']);
+  // Section B (16 Dec 2026): the college's own evidence requests sit right after Documents.
+  assert.deepEqual(visibleTabs(sectionOf('uploads'), false).map((t) => t.label), ['Documents', 'Requested from you']);
   for (const page of ['requests', 'review', 'gaps'] as PageKey[]) assert.ok(!(PAGE_ROLES[page] as readonly string[]).includes('iqac_coordinator'), page);
   // Goals and tasks is the college's own working plan since 2 Dec (apps/assessments/readiness_plan.py).
   assert.deepEqual(visibleTabs(sectionOf('actions'), false).map((t) => t.label), ['Your plan', 'Goals and tasks', 'Check your own plan']);

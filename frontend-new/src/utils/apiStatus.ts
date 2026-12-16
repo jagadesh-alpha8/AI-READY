@@ -48,6 +48,7 @@ export const PAGE_API_STATUS: Record<PageKey, { status: ApiStatus; pending: Pend
   profile: { status: 'partial', pending: p('R-01') },
   sprint: { status: 'live', pending: [] },
   requests: { status: 'live', pending: [] },
+  assigned: { status: 'live', pending: [] },
   uploads: { status: 'live', pending: [] },
   processing: { status: 'live', pending: [] },
   evidence: { status: 'live', pending: [] },

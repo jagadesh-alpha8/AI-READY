@@ -21,12 +21,17 @@ const STEP_PAGE: Record<string, PageKey> = {
   reports: 'reports',
 };
 
+/** Steps of the backend guide that are not part of AI-READY: left out of the list and the count (16 Dec 2026).
+ * Baseline approval still works at its own address; nothing in the records changes. */
+const NOT_AI_READY = new Set(['baseline_approval']);
+
 export function SetupGuide() {
   const { sprint } = useSprint();
   const scope = sprint ? { sprint_id: sprint.id, institution_id: sprint.institution_id } : {};
   const guide = useResource<GuideStatus>(() => getGuideStatus(scope), `guide:${sprint?.id || ''}`);
   const { busy, msg, setMsg, run } = useRunner();
   const g = guide.data;
+  const steps = (g?.steps || []).filter((s) => !NOT_AI_READY.has(s.id));
   const act = (key: string, fn: () => Promise<{ data: GuideStatus }>, ok: string) =>
     run(key, async () => { const res = await fn(); guide.setData(res.data); }, ok);
 
@@ -44,13 +49,14 @@ export function SetupGuide() {
       {guide.loading && !g ? <Loading /> : guide.error ? <ErrorState error={guide.error} onRetry={() => void guide.refetch()} /> : !g ? <Empty title="No guide" /> : (
         <>
           <p className="muted">
-            {g.institution_name || 'No institution yet'}{g.sprint_code && ` · ${g.sprint_code}`} · {g.completed_count} of {g.total_steps} done
-            {g.skipped_count > 0 && `, ${g.skipped_count} skipped`}. Skipping a step changes nothing in the records.
+            {g.institution_name || 'No institution yet'}{g.sprint_code && ` · ${g.sprint_code}`} · {steps.filter((s) => s.status === 'completed').length} of {steps.length} done
+            {steps.some((s) => s.status === 'skipped') && `, ${steps.filter((s) => s.status === 'skipped').length} skipped`}. Skipping a step changes nothing in the records.
+            {' '}Baseline approval is not a required AI-READY step.
           </p>
-          {g.steps.map((s) => {
+          {steps.map((s, i) => {
             const page = STEP_PAGE[s.id];
             return (
-              <Panel key={s.id} title={`${s.number}. ${s.title}`} sub={s.purpose}
+              <Panel key={s.id} title={`${i + 1}. ${s.title}`} sub={s.purpose}
                 actions={<Pill status={s.status === 'completed' ? 'active' : s.status === 'skipped' ? 'neutral' : s.id === g.current_step_id ? 'pending' : s.status} label={s.id === g.current_step_id ? 'Current step' : undefined} />}>
                 {s.block_reason && <p className="muted">{s.block_reason}</p>}
                 <KeyValues data={s.details} />

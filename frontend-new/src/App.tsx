@@ -15,6 +15,7 @@ import { Onboarding } from './pages/Onboarding';
 import { Profile } from './pages/Profile';
 import { SprintSetup } from './pages/SprintSetup';
 import { DataRequests } from './pages/DataRequests';
+import { AssignedRequests } from './pages/AssignedRequests';
 import { Uploads } from './pages/Uploads';
 import { EvidenceIntelligence } from './pages/EvidenceIntelligence';
 import { EvidenceReview } from './pages/EvidenceReview';
@@ -81,6 +82,7 @@ const PAGES: Record<PageKey, () => JSX.Element> = {
   questionnaire: Questionnaire,
   answers: AnswersPage,
   missed: SendMissed,
+  assigned: AssignedRequests,
   // Steps is the top of Your plan since 4 Dec 2026 (Q5): its address opens the plan.
   actions: DEMO_MODE ? StepsMoved : RecommendedActions,
   plancompare: PlanComparison,

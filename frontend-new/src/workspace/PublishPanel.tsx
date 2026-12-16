@@ -4,7 +4,7 @@ import { pathOf } from '../navigation';
 import { ActionDialog, Notice } from '../components/ui';
 import type { useCapability } from '../hooks/useCapability';
 import { useResource } from '../hooks/useResource';
-import { getReportReadiness, publishResult, startSecondLayerJob, type SecondLayerOperation } from '../services/capability';
+import { getReportReadiness, listRuns, publishResult, startSecondLayerJob, type SecondLayerOperation } from '../services/capability';
 import type { Job, ReportReadiness } from '../types/capability';
 import { newKey } from '../utils/capability';
 import { errorMessage } from '../utils/errors';
@@ -27,7 +27,36 @@ const JOB_TEXT: Record<string, { label: string; text: string }> = {
 export function PublishPanel({ sprintId, cap }: { sprintId: string; cap: Cap }) {
   const [pending, setPending] = useState<Pending | null>(null);
   const [msg, setMsg] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
-  const completed = (cap.runs.data?.results || []).filter((r) => r.status === 'completed').slice(0, 6);
+  // The compact view: the six newest completed results. "Show older runs" shows the rest of the first page, then
+  // reads the next pages of the same run list (GET .../capability-runs?page=N), one page at a time.
+  const firstPage = (cap.runs.data?.results || []).filter((r) => r.status === 'completed');
+  const [expanded, setExpanded] = useState(false);
+  const [older, setOlder] = useState<Job[]>([]);
+  const [nextPage, setNextPage] = useState<number | null>(null);
+  const [loadingOlder, setLoadingOlder] = useState(false);
+  const allLoaded = [...firstPage, ...older.filter((r) => r.status === 'completed' && !firstPage.some((f) => f.id === r.id))];
+  const completed = expanded ? allLoaded : firstPage.slice(0, 6);
+  const morePages = expanded ? nextPage !== null : !!cap.runs.data?.next;
+  const hasOlder = !expanded ? firstPage.length > 6 || !!cap.runs.data?.next : morePages;
+  const showOlder = async () => {
+    if (!expanded) {
+      setExpanded(true);
+      setNextPage(cap.runs.data?.next ? 2 : null);
+      if (firstPage.length > 6) return;   // the rest of the first page first
+    }
+    const page = expanded ? nextPage : cap.runs.data?.next ? 2 : null;
+    if (!page) return;
+    setLoadingOlder(true);
+    try {
+      const res = await listRuns(sprintId, page);
+      setOlder((o) => [...o, ...res.data.results]);
+      setNextPage(res.data.next ? page + 1 : null);
+    } catch (e) {
+      setMsg({ tone: 'error', text: errorMessage(e) });
+    } finally {
+      setLoadingOlder(false);
+    }
+  };
   const published = cap.published;
   const automatic = !!cap.runs.data?.auto_publish;
 
@@ -68,6 +97,12 @@ export function PublishPanel({ sprintId, cap }: { sprintId: string; cap: Cap }) 
               onPublish={() => setPending({ kind: 'publish', run })}
               onWrite={(operation) => setPending({ kind: 'write', run, operation })} />
           ))}
+        </div>
+      )}
+      {(hasOlder || expanded) && (
+        <div className="ws-row" style={{ marginTop: 12 }}>
+          {hasOlder && <button className="secondary-button" disabled={loadingOlder} onClick={() => void showOlder()}>{loadingOlder ? 'Loading…' : 'Show older runs'}</button>}
+          {expanded && <button className="link-button" onClick={() => { setExpanded(false); setOlder([]); setNextPage(null); }}>Show fewer</button>}
         </div>
       )}
       {pending && (

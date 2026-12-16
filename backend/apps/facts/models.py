@@ -608,6 +608,27 @@ class EvidenceRequestEvent(models.Model):
         ordering = ['created_at']
 
 
+class EvidenceAssignmentNotification(models.Model):
+    """In-app notice to the person an evidence request was assigned to (flow audit, Section B, 16 Dec 2026).
+
+    One per ASSIGNED event, written in the same transaction as the assignment, so it exists only once the request and
+    assignment are saved, and a retried call cannot make a second one. A notice whose request has since been
+    reassigned to someone else is no longer listed for its old recipient."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    recipient = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
+                                  related_name='evidence_notifications')
+    request = models.ForeignKey(EvidenceRequest, on_delete=models.CASCADE, related_name='notifications')
+    event = models.OneToOneField(EvidenceRequestEvent, on_delete=models.CASCADE, related_name='notification')
+    evidence_needed = models.TextField(blank=True)
+    due_date = models.DateField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    read_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        indexes = [models.Index(fields=['recipient', 'read_at'])]
+
+
 class ReviewBatch(models.Model):
     """One persisted initial question set per sprint. Answering never refills it.
 

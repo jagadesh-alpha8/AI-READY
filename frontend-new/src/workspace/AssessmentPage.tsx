@@ -10,6 +10,8 @@ import { cancelRun, getQuestions, startRun } from '../services/capability';
 import { newKey } from '../utils/capability';
 import { listSprintGapsPage } from '../services/gaps';
 import { getSprintOverview } from '../services/sprints';
+import { getReviewBatch } from '../services/facts';
+import { reviewTally } from '../utils/reviewBatch';
 import type { Sprint } from '../types/api';
 import { codeOf, errorMessage } from '../utils/errors';
 import { dateTime } from '../utils/format';
@@ -36,6 +38,8 @@ function AssessmentBody({ sprint }: { sprint: Sprint }) {
     const res = await listSprintGapsPage(sprint.id, { gap_type: 'conflict', status: 'open', page_size: 1 });
     return { data: res.data.count };
   }, `ws-conf:${sprint.id}`);
+  // Staff: Facts to settle, for the informational counts (the review batch is staff-only, Q6).
+  const batch = useResource(() => getReviewBatch(sprint.id), `ws-rb:${sprint.id}`, staff);
   const [confirming, setConfirming] = useState(false);
   // A fresh key each time the dialog opens: one run per confirmation, and a second run is never mistaken for the first.
   const [key, setKey] = useState(newKey);
@@ -65,9 +69,9 @@ function AssessmentBody({ sprint }: { sprint: Sprint }) {
   const steps: { title: string; text: string; state: StepState; link?: { to: string; label: string } }[] = [
     {
       title: 'Your documents', state: processed > 0 ? 'done' : 'current',
-      text: processed > 0 ? `${processed} document${processed === 1 ? '' : 's'} read${disagree ? `; ${disagree} fact${disagree === 1 ? '' : 's'} to settle` : ''}.`
+      text: processed > 0 ? `${processed} document${processed === 1 ? '' : 's'} read${disagree ? `; ${disagree} open conflict${disagree === 1 ? '' : 's'}` : ''}.`
         : 'Send the documents that show your AI practice.',
-      link: { to: pathOf(processed > 0 && disagree ? 'gaps' : 'uploads'), label: processed > 0 && disagree ? 'Settle facts' : 'Documents' },
+      link: { to: processed > 0 && disagree ? `${pathOf('gaps')}?type=conflict` : pathOf('uploads'), label: processed > 0 && disagree ? 'Open conflicts' : 'Documents' },
     },
     {
       title: 'Stage 1 result', state: hasResult ? 'done' : cap.running || preparing || processed > 0 ? 'current' : 'waiting',
@@ -178,6 +182,7 @@ function AssessmentBody({ sprint }: { sprint: Sprint }) {
         </aside>
       </div>
 
+      {staff && <ReviewCounts conflicts={disagree} tally={batch.data?.started ? reviewTally(batch.data) : null} />}
       {staff && <PublishPanel sprintId={sprint.id} cap={cap} />}
 
       {confirming && (
@@ -206,5 +211,33 @@ function AssessmentBody({ sprint }: { sprint: Sprint }) {
         />
       )}
     </>
+  );
+}
+
+/**
+ * Staff: two separate counts, for information only (they change no Run or Publish check, including the
+ * different-institution check): open conflicts in Conflicts and gaps, and unanswered Facts to settle. Deferred and
+ * Cannot establish are recorded decisions, not unanswered.
+ */
+function ReviewCounts({ conflicts, tally }: { conflicts: number; tally: { unanswered: number; deferred: number; cannotEstablish: number } | null }) {
+  return (
+    <section className="surface surface-pad review-counts" style={{ marginTop: 24 }}>
+      <h2>Before you run or publish</h2>
+      <p className="muted">For information: these counts do not stop a run or a publication.</p>
+      <div className="ws-row" style={{ marginTop: 12, gap: 24, flexWrap: 'wrap' }}>
+        <div>
+          <strong className="ws-count">{conflicts}</strong> open conflict{conflicts === 1 ? '' : 's'}
+          {' '}<Link className="text-btn" to={`${pathOf('gaps')}?type=conflict`}>Conflicts and gaps <Icon name="chevron" size={13} /></Link>
+        </div>
+        <div>
+          <strong className="ws-count">{tally ? tally.unanswered : '—'}</strong> unanswered in Facts to settle
+          {tally && (tally.deferred > 0 || tally.cannotEstablish > 0) && (
+            <small className="muted"> ({tally.deferred} deferred, {tally.cannotEstablish} cannot establish: recorded decisions)</small>
+          )}
+          {!tally && <small className="muted"> (review not started)</small>}
+          {' '}<Link className="text-btn" to={`${pathOf('questionnaire')}?tab=facts`}>Facts to settle <Icon name="chevron" size={13} /></Link>
+        </div>
+      </div>
+    </section>
   );
 }

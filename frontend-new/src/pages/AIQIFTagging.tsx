@@ -49,6 +49,7 @@ function Body({ sprint }: { sprint: Sprint }) {
   return (
     <>
       <PageHeading page="aiqif" />
+      <Notice tone="info">Mapping helps route evidence to the relevant indicator. Confirming a mapping gives no score credit.</Notice>
       {summary.error ? <ErrorState error={summary.error} onRetry={() => void summary.refetch()} /> : (
         <div className="stat-grid">
           <Stat label="AI evidence" value={s ? s.ai_evidence : '—'} note={s ? `of ${s.facts} facts` : ''} />

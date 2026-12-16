@@ -216,6 +216,39 @@ export type ReviewAction = 'identity' | 'confirm' | 'choose' | 'correct' | 'defe
 
 export interface EvidenceAssignee { id: string; name: string; email: string; role: string }
 
+/** An evidence request as its IQAC Coordinator assignee sees it (GET /evidence-requests/assigned/{id}). */
+export interface AssignedEvidenceRequest {
+  id: string;
+  status: string;
+  status_label: string;
+  fact_field_name: string;
+  sprint: string;
+  sprint_name: string;
+  evidence_needed: string;
+  reason: string;
+  description: string;
+  due_date: string | null;
+  overdue: boolean;
+  requested_by_name: string | null;
+  can_submit: boolean;
+  submissions: { id: string; document_filename: string | null; submitted_text: string; source_context: string; note: string;
+    submitted_by_name: string | null; created_at: string }[];
+  created_at: string;
+  updated_at: string;
+}
+
+/** An in-app notice that an evidence request was assigned to the current user. */
+export interface EvidenceNotification {
+  id: string;
+  request_id: string;
+  fact_field_name: string;
+  evidence_needed: string;
+  due_date: string | null;
+  link: string;
+  created_at: string;
+  read_at: string | null;
+}
+
 export interface EvidenceRequestDetail {
   id: string;
   fact_field_name: string;

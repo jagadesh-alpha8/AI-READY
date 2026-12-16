@@ -257,7 +257,9 @@ export interface Fact {
   aiqif_mapping_status?: string;
   fact_kind?: 'ai_evidence' | 'context' | 'profile' | string;
   kind_needs_check?: boolean;
-  verification?: { status: string; status_label: string } | null;
+  /** The system check (verification rules), not the review decision; `risk_level` and `automation_decision` come with
+   * it (backend ExtractedFactSerializer.get_verification). */
+  verification?: { status: string; status_label: string; risk_level?: string; automation_decision?: string } | null;
   can_act?: boolean | null;
   act_blocked_reason?: string;
   reviewed_at: string | null;
@@ -274,6 +276,9 @@ export interface FactDetail extends Fact {
     new_value: unknown;
     user_name: string;
     reason: string;
+    /** Who decided: 'rule' (verification rules), 'precedent' (an earlier reviewer decision, applied by the system),
+     * 'person', or '' (a person; every row from before this was recorded). */
+    decision_source?: '' | 'person' | 'rule' | 'precedent' | string;
     created_at: string;
   }[];
 }
@@ -335,6 +340,8 @@ export interface Gap {
   act_blocked_reason?: string;
   resolve_blocked_reason?: string;
   close_blocked_reason?: string;
+  /** Where the evidence for an uploadable gap stands (backend gaps.evidence_upload.evidence_state); also in the list. */
+  evidence_state?: { state: string; label: string; reason: string; next_action: string } | null;
 }
 
 /** GET /gaps/{id}: the gap with its source, competing values, evidence state and history (GapItemDetailSerializer). */
@@ -343,7 +350,6 @@ export interface GapDetail extends Gap {
   source_page: string | null;
   source_snippet: string | null;
   resolved_at: string | null;
-  evidence_state?: { state: string; label: string; reason: string; next_action: string } | null;
   can_choose_value?: boolean;
   choose_value_blocked_reason?: string;
   conflict_candidates?: {

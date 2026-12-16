@@ -232,3 +232,101 @@ class EvidenceAssessmentRetryView(APIView):
 from apps.accounts.permissions import close_to_colleges  # noqa: E402
 
 close_to_colleges(EvidenceRequestListView, SprintEvidenceRequestListView, EvidenceRequestSummaryView, SprintEvidenceAssigneesView, EvidenceRequestDetailView, EvidenceRequestAssignView, EvidenceRequestCommentView, EvidenceRequestSubmitView, EvidenceRequestReviewView, EvidenceAssessmentRetryView)
+
+
+# -- The assignee's own view (flow audit, Section B, 16 Dec 2026) ----------------------------------------------------
+# The views above stay closed to colleges (Q6). These open exactly one thing to an IQAC Coordinator: the evidence
+# requests assigned to them now, in their own institution. Anything else -- another person's request, an unassigned
+# one, one reassigned away, another college's -- is a 404, by list, by link or by id.
+
+from django.utils import timezone  # noqa: E402
+
+from apps.accounts.permissions import IsIQACCoordinator  # noqa: E402
+
+from .evidence_serializers import (  # noqa: E402
+    AssignedEvidenceRequestSerializer,
+    EvidenceNotificationSerializer,
+)
+from .models import EvidenceAssignmentNotification  # noqa: E402
+
+
+def assigned_to(user):
+    """The requests `user` may open as their assignee: assigned to them, in their own institution."""
+    if user.role != user.Role.IQAC_COORDINATOR or not user.institution_id:
+        return EvidenceRequest.objects.none()
+    return (EvidenceRequest.objects.filter(assigned_to=user, sprint__institution_id=user.institution_id)
+            .select_related('fact', 'sprint', 'requested_by')
+            .prefetch_related('evidence__document', 'evidence__submitted_by'))
+
+
+def _assigned_get(user, pk):
+    return get_object_or_404(assigned_to(user), pk=pk)
+
+
+class AssignedEvidenceRequestListView(generics.ListAPIView):
+    """GET /evidence-requests/assigned -- the current user's assigned requests, newest first."""
+    serializer_class = AssignedEvidenceRequestSerializer
+    permission_classes = [IsIQACCoordinator]
+    pagination_class = OptionalPageNumberPagination
+
+    def get_queryset(self):
+        qs = assigned_to(self.request.user)
+        if self.request.query_params.get('unresolved') == 'true':
+            qs = qs.filter(status__in=EvidenceRequest.UNRESOLVED)
+        return qs
+
+
+class AssignedEvidenceRequestDetailView(APIView):
+    permission_classes = [IsIQACCoordinator]
+
+    @extend_schema(responses=AssignedEvidenceRequestSerializer)
+    def get(self, request, pk):
+        return Response(AssignedEvidenceRequestSerializer(_assigned_get(request.user, pk)).data)
+
+
+class AssignedEvidenceSubmitView(APIView):
+    """POST /evidence-requests/assigned/<id>/submit -- the assignee sends a file (multipart `file`), one document of
+    the same sprint (`document_id`), or sourced text. Same service, statuses, processing and staff review as before."""
+    permission_classes = [IsIQACCoordinator]
+    parser_classes = [MultiPartParser, FormParser, JSONParser]
+
+    @extend_schema(request=EvidenceSubmitSerializer, responses=AssignedEvidenceRequestSerializer)
+    def post(self, request, pk):
+        obj = _assigned_get(request.user, pk)
+        body = EvidenceSubmitSerializer(data=request.data)
+        body.is_valid(raise_exception=True)
+        d = body.validated_data
+        _run(svc.submit_evidence, obj, request.user, document_id=d.get('document_id'), file=d.get('file'),
+             submitted_text=d.get('submitted_text', ''), source_context=d.get('source_context', ''),
+             document_type=d['document_type'], source_page=d['source_page'], source_snippet=d['source_snippet'],
+             note=d['note'], run_extraction=d['run_extraction'])
+        return Response(AssignedEvidenceRequestSerializer(_assigned_get(request.user, pk)).data)
+
+
+def _my_notifications(user):
+    # A notice about a request since reassigned to someone else is no longer theirs to act on.
+    return (EvidenceAssignmentNotification.objects
+            .filter(recipient=user, request__assigned_to=user, request__sprint__institution_id=user.institution_id)
+            .select_related('request__fact'))
+
+
+class EvidenceNotificationListView(APIView):
+    """GET /evidence-requests/notifications -- the current user's assignment notices and how many are unread."""
+    permission_classes = [IsIQACCoordinator]
+
+    def get(self, request):
+        qs = _my_notifications(request.user)
+        return Response({'unread': qs.filter(read_at__isnull=True).count(),
+                         'results': EvidenceNotificationSerializer(qs[:50], many=True).data})
+
+
+class EvidenceNotificationReadView(APIView):
+    """POST /evidence-requests/notifications/<id>/read -- mark one notice read (repeating it changes nothing)."""
+    permission_classes = [IsIQACCoordinator]
+
+    def post(self, request, pk):
+        notice = get_object_or_404(_my_notifications(request.user), pk=pk)
+        if notice.read_at is None:
+            notice.read_at = timezone.now()
+            notice.save(update_fields=['read_at'])
+        return Response(EvidenceNotificationSerializer(notice).data)

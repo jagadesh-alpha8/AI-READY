@@ -29,8 +29,10 @@ export const rejectFact = (id: string, reason: string) => http.post<Fact>(`/fact
 export const correctFact = (id: string, newValue: unknown, reason: string) =>
   http.post<Fact>(`/facts/${id}/correct`, { new_value: newValue, reason });
 /** Creates an evidence request behind the fact ("evidence insufficient"). */
-export const requestFactEvidence = (id: string, evidenceNeeded: string, reason: string, assignedTo?: string | null, dueDate?: string | null) =>
-  http.post<Fact>(`/facts/${id}/request-evidence`, { evidence_needed: evidenceNeeded, reason, assigned_to: assignedTo || undefined, due_date: dueDate || undefined });
+export const requestFactEvidence = (id: string, evidenceNeeded: string, reason: string, assignedTo?: string | null, dueDate?: string | null,
+  requireAssignment = false) =>
+  http.post<Fact>(`/facts/${id}/request-evidence`, { evidence_needed: evidenceNeeded, reason, assigned_to: assignedTo || undefined,
+    due_date: dueDate || undefined, require_assignment: requireAssignment || undefined });
 /** Confirm up to 100 facts at once; per-fact ownership checks and history still apply. */
 export const bulkConfirmFacts = (sprintId: string, factIds: string[], comment: string, onlyVerified = true) =>
   http.post<BulkConfirmResult>(`/sprints/${sprintId}/facts/bulk-confirm`, { fact_ids: factIds, comment, only_verified: onlyVerified });
