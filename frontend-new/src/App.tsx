@@ -5,7 +5,7 @@ import { SprintProvider } from './context/SprintContext';
 import { WorkspaceShell } from './workspace/WorkspaceShell';
 import { Empty, Loading, PageLink } from './components/ui';
 import { DEMO_MODE } from './config/env';
-import { canSeePage, type PageKey } from './utils/access';
+import { pageGate, type PageKey } from './utils/access';
 import { pathOf, PATHS } from './navigation';
 import { useLocation } from 'react-router-dom';
 
@@ -91,11 +91,14 @@ const PAGES: Record<PageKey, () => JSX.Element> = {
 
 function Protected({ page, children }: { page: PageKey; children: ReactNode }) {
   const { user, loading } = useAuth();
-  if (loading) return <div className="fullscreen"><Loading label="Signing in…" /></div>;
-  if (!user) return <Navigate to="/login" replace />;
+  // The page's rule (utils/access.ts PAGE_ROLES) decides before the page renders, so a typed address, a reload or a
+  // link all get the same answer, and a page's own requests never start for a role that cannot see it.
+  const gate = pageGate(user, loading, page, DEMO_MODE);
+  if (gate === 'loading') return <div className="fullscreen"><Loading label="Signing in…" /></div>;
+  if (gate === 'login') return <Navigate to="/login" replace />;
   return (
     <WorkspaceShell page={page}>
-      {canSeePage(user.role, page) && !(DEMO_MODE && page === 'apistatus') ? children : (
+      {gate === 'show' ? children : (
         <Empty title="No access" action={<PageLink to="overview">Back to overview</PageLink>}>
           Your role does not include this screen.
         </Empty>

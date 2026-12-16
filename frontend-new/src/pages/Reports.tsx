@@ -179,11 +179,12 @@ function ReportsBody({ sprint }: { sprint: Sprint }) {
             ))}
           </Table>
         )}
-      <div className="button-row spaced">
+      {/* The register reads the sprint's facts and gaps, which the server keeps to InGage staff (Q6). */}
+      {staff && <div className="button-row spaced">
         <button className="secondary-button" disabled={exporting} onClick={() => void exportRegister()}>
           {exporting ? 'Preparing evidence register…' : 'Evidence register · CSV'}
         </button>
-      </div>
+      </div>}
       <Dummy code="R-07" title="Roadmap and board presentation exports" note="These outputs need export endpoints the backend does not have yet; the downloads are disabled.">
         <div className="button-row">
           <button className="secondary-button" disabled>Transformation roadmap · PDF</button>

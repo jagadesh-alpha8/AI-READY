@@ -24,7 +24,7 @@ const STATUS: Record<string, [string, string]> = {
 const PAGES_PER_CHAR = 1 / 3300;   // about 3,300 characters to a page of plan text
 
 function Body({ sprint }: { sprint: Sprint }) {
-  const { can, staff } = useAccess();
+  const { can, staff, canSee } = useAccess();
   const cap = useCapability(sprint.id);
   const runId = cap.run.data?.id || '';
   const list = useResource(() => listPlanEvaluations(sprint.id, runId), `pe:${runId}`, !!runId);
@@ -43,7 +43,7 @@ function Body({ sprint }: { sprint: Sprint }) {
     return (
       <>
         <PageHeading page="plancompare" />
-        <Empty title="No result yet" action={<PageLink to="assessment" className="primary-action">Go to the assessment</PageLink>}>
+        <Empty title="No result yet" action={canSee('assessment') && <PageLink to="assessment" className="primary-action">Go to the assessment</PageLink>}>
           A plan is checked against your assessment result, so the check opens once you have one.
         </Empty>
       </>

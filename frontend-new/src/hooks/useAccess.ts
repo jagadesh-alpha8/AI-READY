@@ -12,6 +12,6 @@ export function useAccess() {
     staff: isStaff(role),
     can: (action: Action) => canDo(role, action),
     // The demo build hides the Backend status screen (internal: which screens are live or sample).
-    canSee: (page: PageKey) => !(DEMO_MODE && page === 'apistatus') && canSeePage(role, page),
+    canSee: (page: PageKey) => canSeePage(role, page, DEMO_MODE),
   };
 }
