@@ -130,7 +130,9 @@ export function FactDetailDialog({ fact, onClose, actions }: {
         {f && (
           <div className="row-actions">
             {can('sprint.manage') && <button className="secondary-button" onClick={() => setForm('assign')}>Assign</button>}
-            {can('facts.review') && <button className="secondary-button" title="Another reviewer decides it in Verification › Proposed corrections" onClick={() => setForm('propose')}>Propose correction</button>}
+            {/* Only a confirmed or corrected fact takes a proposal (verification/corrections.CORRECTABLE); an unreviewed
+                fact is reviewed directly, with Confirm fact, Edit or Reject. */}
+            {can('facts.review') && (f.status === 'confirmed' || f.status === 'corrected') && <button className="secondary-button" title="Another reviewer decides it in Verification › Proposed corrections" onClick={() => setForm('propose')}>Propose correction</button>}
           </div>
         )}
         <button className="secondary-button" onClick={onClose}>Close</button>

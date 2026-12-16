@@ -1,17 +1,20 @@
-import { createContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useEffect, useState, type ReactNode } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import logo from '../assets/ingage-logo.png';
 import { useAuth } from '../context/AuthContext';
 import { useSprint } from '../context/SprintContext';
 import { useAccess } from '../hooks/useAccess';
-import { useResource } from '../hooks/useResource';
-import { getEvidenceRequestSummary, listEvidenceNotifications, readEvidenceNotification } from '../services/evidenceRequests';
+import { usePolling, useResource } from '../hooks/useResource';
+import { getEvidenceRequestSummary, listAssignedEvidence } from '../services/evidenceRequests';
+import { listAssignedWork } from '../services/assignedWork';
 import { JOURNEY, useJourney } from './journey';
-import { resultLine } from './resultLine';
+import { stepState } from '../utils/journeySteps';
+import { beforeResult, resultLine } from './resultLine';
+import { getInstitution } from '../services/institutions';
 import type { EvidenceRequestSummary } from '../types/api';
 import type { PageKey } from '../utils/access';
 import { roleLabel } from '../utils/access';
-import { date, initials } from '../utils/format';
+import { initials } from '../utils/format';
 import { pathOf } from '../navigation';
 import { Icon } from './Icon';
 import { SECTIONS, sectionOf, tabOf, visibleTabs } from './sections';
@@ -28,6 +31,10 @@ export const PRODUCT_NAME = 'AI-READY';
 
 /** Sidebar, header, progress bar, heading and tabs of the merged website design (27 Nov 2026: Harsha's six
  * workspaces around our result screens), around every signed-in screen. */
+/** Evidence-request states that are settled: the bell stops counting them (EvidenceRequest.UNRESOLVED on the server
+ * holds the rest). */
+const SETTLED_REQUEST = new Set(['accepted', 'accepted_corrected', 'withdrawn']);
+
 export function WorkspaceShell({ page, children }: { page: PageKey; children: ReactNode }) {
   const { user, logout } = useAuth();
   const { canSee } = useAccess();
@@ -52,15 +59,30 @@ export function WorkspaceShell({ page, children }: { page: PageKey; children: Re
 
   const summary = useResource<EvidenceRequestSummary>(getEvidenceRequestSummary, `er-summary:${user?.id}`, canSee('requests'));
   const waiting = (summary.data?.assigned_to_me || 0) + (summary.data?.awaiting_my_review || 0);
-  // An IQAC Coordinator's notices: evidence requests assigned to them (Section B). Reloaded on each page change.
-  const notices = useResource(listEvidenceNotifications, `ev-notices:${user?.id}:${location.pathname}`, canSee('assigned'));
-  const openNotice = async (id: string, link: string, read: boolean) => {
-    setNoticesOpen(false);
-    if (!read) { try { await readEvidenceNotification(id); } catch { /* still open the request */ } }
-    void notices.refetch();
-    navigate(link);
-  };
-  const institutionName = sprint?.institution_name || 'No institution yet';
+  // The IQAC Coordinator's bell shows counts only (16 Dec 2026): evidence requests not yet settled (until InGage
+  // accepts or withdraws them) and open facts and gaps assigned to them. Reloaded on each page change, every two
+  // minutes, and when the window comes back into focus, so a new assignment shows without moving page.
+  const seesNotices = canSee('assigned');
+  const assigned = useResource(listAssignedEvidence, `ev-assigned:${user?.id}:${location.pathname}`, seesNotices);
+  const openRequests = (assigned.data || []).filter((r) => !SETTLED_REQUEST.has(r.status)).length;
+  // And the facts and conflicts assigned to them (Documents › Assigned to you), open ones only.
+  const work = useResource(() => listAssignedWork({ state: 'open' }), `assigned-work-bell:${user?.id}:${location.pathname}`, seesNotices);
+  const openWork = work.data?.counts.open || 0;
+  const bellCount = openRequests + openWork;
+  const refetchAssigned = assigned.refetch;
+  const refetchWork = work.refetch;
+  const refetchNotices = useCallback(async () => { await Promise.all([refetchAssigned(), refetchWork()]); }, [refetchAssigned, refetchWork]);
+  usePolling(() => void refetchNotices(), seesNotices, 120000);
+  useEffect(() => {
+    if (!seesNotices) return undefined;
+    const onFocus = () => void refetchNotices();
+    window.addEventListener('focus', onFocus);
+    return () => window.removeEventListener('focus', onFocus);
+  }, [seesNotices, refetchNotices]);
+  // Before InGage sets up an assessment there is no sprint to name the institution: a college's own record does.
+  const ownInstitution = useResource(() => getInstitution(user!.institution_id!), `own-inst:${user?.institution_id}`,
+    !sprint && !staff && !!user?.institution_id);
+  const institutionName = sprint?.institution_name || ownInstitution.data?.name || (ownInstitution.loading ? '' : 'No institution yet');
   const manyInstitutions = new Set(sprints.map((s) => s.institution_id)).size > 1;
   // Staff see a note on the result pages when what they see is not what the college sees.
   const resultPage = ['overview', 'results', 'plan', 'assessment'].includes(section.key);
@@ -96,7 +118,7 @@ export function WorkspaceShell({ page, children }: { page: PageKey; children: Re
             <span className="ws-campus-text"><strong title={institutionName}>{institutionName}</strong>
               {/* Staff see the assessment's working name; a college sees which result it is looking at (Global-9). */}
               <small>{staff ? (sprint ? [sprint.name || sprint.sprint_code, sprint.academic_year].filter(Boolean).join(' · ') : '')
-                : resultLine(journey.shown.stage, journey.shownDate)}</small></span>
+                : resultLine(journey.shown.stage, journey.shownDate, beforeResult(!!sprint, journey.current, journey.shown.preparing))}</small></span>
             {sprints.length > 1 && <Icon name="down" />}
             {sprints.length > 1 && (
               <select aria-label="Switch institution or assessment" value={sprint?.id || ''} onChange={(e) => select(e.target.value)}>
@@ -146,20 +168,29 @@ export function WorkspaceShell({ page, children }: { page: PageKey; children: Re
               {canSee('assigned') && (
                 <div className="ws-account">
                   <button type="button" className="icon-btn" aria-haspopup="true" aria-expanded={noticesOpen}
-                    aria-label={`Notifications${notices.data?.unread ? `: ${notices.data.unread} new` : ''}`} title="Notifications"
+                    aria-label={`Notifications${bellCount ? `: ${bellCount} open item${bellCount === 1 ? '' : 's'} for you` : ''}`} title="Notifications"
                     onClick={() => setNoticesOpen(!noticesOpen)}>
-                    <Icon name="bell" />{!!notices.data?.unread && <i className="ws-dot" />}
+                    <Icon name="bell" />
+                    {bellCount > 0 && <i className="ws-count-badge" aria-hidden="true">{bellCount > 99 ? '99+' : bellCount}</i>}
                   </button>
                   {noticesOpen && (
                     <div className="ws-account-menu ws-notices" role="menu">
-                      {!notices.data?.results.length ? <p className="muted">No notifications.</p> : notices.data.results.map((n) => (
-                        <button key={n.id} type="button" role="menuitem" className={`ws-notice${n.read_at ? '' : ' unread'}`}
-                          onClick={() => void openNotice(n.id, n.link, !!n.read_at)}>
-                          <strong>Evidence requested: {n.fact_field_name}</strong>
-                          <span>{n.evidence_needed}</span>
-                          {n.due_date && <small>Due {date(n.due_date)}</small>}
+                      {openWork > 0 && (
+                        <button type="button" role="menuitem" className="ws-notice ws-notice-summary"
+                          onClick={() => { setNoticesOpen(false); navigate(pathOf('assignedwork')); }}>
+                          <strong>{openWork} item{openWork === 1 ? '' : 's'} assigned to you</strong>
+                          <span>{work.data?.counts.open_conflicts ? `${work.data.counts.open_conflicts} conflict${work.data.counts.open_conflicts === 1 ? '' : 's'}; ` : ''}{work.data?.counts.open_conflicts ? 'open' : 'Open'} “Assigned to you” to see the values.</span>
                         </button>
-                      ))}
+                      )}
+                      {openRequests > 0 && (
+                        <button type="button" role="menuitem" className="ws-notice ws-notice-summary"
+                          onClick={() => { setNoticesOpen(false); navigate(pathOf('assigned')); }}>
+                          <strong>{openRequests} evidence request{openRequests === 1 ? '' : 's'} open</strong>
+                          <span>Open “Requested from you” to send the documents.</span>
+                        </button>
+                      )}
+                      {/* Counts only (16 Dec 2026): each request and item is listed on its own page. */}
+                      {bellCount === 0 && <p className="muted">Nothing is open for you.</p>}
                     </div>
                   )}
                 </div>
@@ -183,7 +214,7 @@ export function WorkspaceShell({ page, children }: { page: PageKey; children: Re
             <nav className="ws-progress" aria-label="Where your assessment is">
               <ol>
                 {JOURNEY.map((s, i) => {
-                  const state = i < journey.current ? 'done' : i === journey.current ? 'current' : 'todo';
+                  const state = stepState(i, journey.current);
                   const inner = (
                     <>
                       <span className="n" aria-hidden="true">{state === 'done' ? <Icon name="check" size={12} /> : i + 1}</span>
@@ -227,10 +258,16 @@ export function WorkspaceShell({ page, children }: { page: PageKey; children: Re
               )}
               {tabs.length > 1 && (
                 <div className="tabs" role="tablist" aria-label={`${section.label} views`}>
-                  {tabs.map((t) => (
-                    <NavLink key={t.page} to={pathOf(t.page)} role="tab" aria-selected={t.page === page}
-                      className={t.page === page ? 'active' : ''}>{t.label}{t.beta && <Beta />}</NavLink>
-                  ))}
+                  {tabs.map((t) => {
+                    // The bell's counts, on the tab each one opens (16 Dec 2026).
+                    const open = t.page === 'assigned' ? openRequests : t.page === 'assignedwork' ? openWork : 0;
+                    return (
+                      <NavLink key={t.page} to={pathOf(t.page)} role="tab" aria-selected={t.page === page}
+                        aria-label={open ? `${t.label}: ${open} open` : undefined}
+                        className={t.page === page ? 'active' : ''}>{t.label}{t.beta && <Beta />}
+                        {open > 0 && <i className="ws-tab-count" aria-hidden="true">{open > 99 ? '99+' : open}</i>}</NavLink>
+                    );
+                  })}
                 </div>
               )}
               {children}

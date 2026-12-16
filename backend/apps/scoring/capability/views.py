@@ -285,9 +285,14 @@ class RunEvidenceView(RunView):
                 raise serializers.ValidationError({'condition_id': 'Unknown requirement in this run rubric.'})
             records = [r for r in records if r['condition_id'] == condition_id]
         cited = {c['source_id'] for r in records for c in r['citations']}
+        sources = [s for s in run.inputs['sources'] if s['id'] in cited]
+        from .evidence_view import cited_documents, requirement_texts
         return Response({'run_id': str(run.pk), 'records': records,
-            'sources': [s for s in run.inputs['sources'] if s['id'] in cited],
-            'note': 'Frozen assessment excerpts. Original files use the existing authenticated document download endpoint.'})
+            'sources': sources,
+            'note': 'Frozen assessment excerpts. Original files use the existing authenticated document download endpoint.',
+            # Added 16 Dec 2026 (Assessment Evidence screen); the fields above are unchanged.
+            'documents': cited_documents(run, execution.sprint_id, sources),
+            'requirements': requirement_texts(run, records)})
 
 
 class PublishSerializer(serializers.Serializer):
@@ -339,4 +344,5 @@ class ReportReadinessView(RunView):
             # click is served from the kept copy (3 Dec 2026).
             from .report_views import schedule_prepare
             schedule_prepare(execution.run_id)
-        return Response({'run_id': str(execution.run_id), **state})
+        from .report_preparation import preparation
+        return Response({'run_id': str(execution.run_id), **state, 'preparation': preparation(execution)})

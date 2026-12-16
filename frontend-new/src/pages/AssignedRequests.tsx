@@ -107,14 +107,30 @@ function SubmitForm({ id, onSent }: { id: string; onSent: (fresh: AssignedEviden
   };
 
   return (
-    <form className="form-grid" onSubmit={(e) => void submit(e)}>
+    // One column, labels above their fields; the document first, the written alternative after it (16 Dec 2026).
+    <form className="evidence-form" onSubmit={(e) => void submit(e)}>
       <h3>Send evidence</h3>
       {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}
-      <label>A document<input type="file" onChange={(e) => setFile(e.target.files?.[0] || null)} /></label>
-      <p className="muted">Or, if there is no document, write the evidence and where it comes from.</p>
-      <label>Evidence<textarea value={text} onChange={(e) => setText(e.target.value)} rows={3} /></label>
-      <label>Source<input value={source} onChange={(e) => setSource(e.target.value)} placeholder="For example: HR training register, 2025-26" /></label>
-      <label>Note for InGage (optional)<textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} /></label>
+      <div className="upload-zone evidence-upload" onDragOver={(e) => e.preventDefault()}
+        onDrop={(e) => { e.preventDefault(); setFile(e.dataTransfer.files?.[0] || null); }}>
+        <div>
+          <strong>Attach the document</strong>
+          <span>Drop a file here, or choose one. One file per request.</span>
+          <div className="upload-controls">
+            <input type="file" className="sr-only" id={`evidence-file-${id}`}
+              onChange={(e) => { setFile(e.target.files?.[0] || null); e.target.value = ''; }} />
+            <label htmlFor={`evidence-file-${id}`} className="secondary-button as-button">{file ? 'Choose another file' : 'Choose a file'}</label>
+          </div>
+          {file && <p className="evidence-file">{file.name} <button type="button" className="link-button" onClick={() => setFile(null)}>Remove</button></p>}
+        </div>
+      </div>
+      <p className="evidence-or"><span>Or, if there is no document, write the evidence and where it comes from</span></p>
+      <label className="field"><span>Evidence</span>
+        <textarea value={text} onChange={(e) => setText(e.target.value)} rows={4} /></label>
+      <label className="field"><span>Source</span>
+        <input value={source} onChange={(e) => setSource(e.target.value)} placeholder="For example: HR training register, 2025-26" /></label>
+      <label className="field"><span>Note for InGage (optional)</span>
+        <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} /></label>
       <div className="button-row"><button className="primary-action" disabled={busy}>{busy ? 'Sending…' : 'Send evidence'}</button></div>
     </form>
   );

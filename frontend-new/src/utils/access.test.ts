@@ -18,7 +18,7 @@ const COLLEGE_PAGES = SECTIONS.filter((s) => !s.staff).flatMap((s) => s.tabs.fil
 
 test('the staff-only pages are the ones the audit found, and more', () => {
   for (const page of ['assessment', 'baseline', 'admin', 'onboarding', 'processing', 'verification', 'aiqif', 'evidence',
-    'sprint', 'guide', 'benchmark', 'compliance', 'apistatus', 'requests', 'review', 'gaps', 'benchmarkstudio',
+    'sprint', 'guide', 'benchmark', 'compliance', 'requests', 'review', 'gaps', 'benchmarkstudio',
     'institutions', 'assessmentsetup'] as PageKey[]) {
     assert.ok(STAFF_PAGES.includes(page), `${page} is a staff tab in the menu`);
   }
@@ -74,11 +74,6 @@ test('a college page still opens for a college', () => {
   }
 });
 
-test('the demo build hides System status even from staff, as before', () => {
-  assert.equal(pageGate(superAdmin, false, 'apistatus', true), 'denied');
-  assert.equal(pageGate(superAdmin, false, 'apistatus', false), 'show');
-});
-
 test('actions follow the server: facts and gaps are staff only (Q6); a college keeps its own actions', () => {
   // accounts.permissions.StaffUntilCollegeScreensRebuilt closes facts, corrections, gaps and evidence requests.
   for (const action of ['facts.review', 'gaps.resolve', 'institution.create', 'assessments.manage', 'ai.usage',
@@ -100,6 +95,12 @@ test('Requested from you is the IQAC Coordinator\'s own page, in the Documents m
   const documents = SECTIONS.find((s) => s.key === 'documents')!;
   // A college sees it right after Documents; staff, whose menu filters by the same rule, do not.
   assert.deepEqual(visibleTabs(documents, false).filter((t) => canSeePage(college.role, t.page)).map((t) => t.page),
-    ['uploads', 'assigned']);
+    ['uploads', 'assigned', 'assignedwork']);
   assert.ok(!visibleTabs(documents, true).filter((t) => canSeePage(consultant.role, t.page)).some((t) => t.page === 'assigned'));
+});
+
+test('Assigned to you: only the IQAC Coordinator opens it; staff keep their own screens', () => {
+  assert.equal(pageGate(college, false, 'assignedwork'), 'show');
+  assert.equal(pageGate(consultant, false, 'assignedwork'), 'denied');
+  assert.equal(pageGate(superAdmin, false, 'assignedwork'), 'denied');
 });

@@ -1,5 +1,5 @@
 import { DEMO_MODE } from '../config/env';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { GapDetailDialog } from '../components/GapDetail';
 import { RequireSprint } from '../components/RequireSprint';
@@ -34,8 +34,19 @@ function GapsBody({ sprint }: { sprint: Sprint }) {
   const [priority, setPriority] = useState('');
   const [status, setStatus] = useState('open');
   // ?type=conflict opens the list at that type (from Run and publish's open-conflicts count).
-  const [params] = useSearchParams();
-  const [gapType, setGapType] = useState(params.get('type') || '');
+  // The address is followed whenever it changes, not only on the first visit (Back and Forward, or a link to this
+  // same page); the dropdown keeps the address in step, so the two never disagree.
+  const [params, setParams] = useSearchParams();
+  const typeParam = params.get('type') || '';
+  const [gapType, setGapTypeState] = useState(typeParam);
+  useEffect(() => {
+    setGapTypeState(typeParam);
+    setPage(1);
+  }, [typeParam]);
+  const setGapType = (next: string) => {
+    setGapTypeState(next);
+    setParams((p) => { const q = new URLSearchParams(p); if (next) q.set('type', next); else q.delete('type'); return q; }, { replace: true });
+  };
   const facets = useResource<GapFacets>(() => getSprintGapFacets(sprint.id), sprint.id);
   const gaps = useResource<Page<Gap>>(() => listSprintGapsPage(sprint.id, { page, page_size: PAGE_SIZE, status, priority, gap_type: gapType, ordering: 'priority' }), `${sprint.id}:${page}:${priority}:${status}:${gapType}`);
   // Open conflicts, whatever the filters show (the count only: one row is fetched).

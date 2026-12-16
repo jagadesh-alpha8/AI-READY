@@ -88,12 +88,13 @@ export const PAGE_ROLES = {
   actions: 'all', // ai-recommendations: grounded advice and action tracking
   plancompare: 'all', // transformation-plan: compare a written plan with the assessment
   institutions: STAFF, // institution management
-  apistatus: STAFF, // Manage › System status, hidden in the demo build: which screens are live, partly sample or waiting for a backend decision
   assessmentsetup: STAFF, // plan templates, score rules, college profiles
   areas: 'all', // results: the nine readiness areas (workspace design)
   /** Documents › Requested from you: the IQAC Coordinator's own evidence requests (flow audit, Section B). Staff work
    * on the same requests under Requests. */
   assigned: ['iqac_coordinator'],
+  /** Documents › Assigned to you: facts and gaps assigned to the IQAC Coordinator (16 Dec 2026). */
+  assignedwork: ['iqac_coordinator'],
 } as const satisfies Record<string, Roles>;
 
 export type PageKey = keyof typeof PAGE_ROLES;
@@ -104,16 +105,15 @@ function allowed(roles: Roles, role: UserRole | undefined): boolean {
 }
 
 export const canDo = (role: UserRole | undefined, action: Action) => allowed(ACTION_ROLES[action], role);
-export const canSeePage = (role: UserRole | undefined, page: PageKey, demo = false) =>
-  !(demo && page === 'apistatus') && allowed(PAGE_ROLES[page], role);
+export const canSeePage = (role: UserRole | undefined, page: PageKey) => allowed(PAGE_ROLES[page], role);
 
 /** What the route guard does for a page: wait while the session (and so the role) loads, send a signed-out visitor
  * to sign in, and render the page only for a role that may see it; nothing of a page renders, and none of its
- * requests start, before this says 'show'. `demo`: the demo build also hides System status. */
+ * requests start, before this says 'show'. */
 export type PageGate = 'loading' | 'login' | 'show' | 'denied';
-export function pageGate(user: { role?: UserRole } | null | undefined, loading: boolean, page: PageKey, demo = false): PageGate {
+export function pageGate(user: { role?: UserRole } | null | undefined, loading: boolean, page: PageKey): PageGate {
   if (loading) return 'loading';
   if (!user) return 'login';
-  return canSeePage(user.role, page, demo) ? 'show' : 'denied';
+  return canSeePage(user.role, page) ? 'show' : 'denied';
 }
 export const isStaff = (role: UserRole | undefined) => !!role && (STAFF as readonly string[]).includes(role);

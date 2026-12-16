@@ -27,6 +27,8 @@ export const SECTIONS: Section[] = [
     // Requested from you is the IQAC Coordinator's own (utils/access.ts): staff do not see it.
     tabs: [{ page: 'uploads', label: 'Documents' }, { page: 'assigned', label: 'Requested from you', title: 'Evidence requested from you',
       text: 'What InGage needs from you to check a figure, by when, and what you have sent.' },
+      { page: 'assignedwork', label: 'Assigned to you', title: 'Assigned to you',
+        text: 'Facts and conflicts InGage assigned to you: the values, where each was found, and the document to send.' },
       { page: 'processing', label: 'Processing', staff: true },
       { page: 'requests', label: 'Requests', staff: true },
       { page: 'review', label: 'Facts to check', staff: true }, { page: 'gaps', label: 'Conflicts and gaps', staff: true },
@@ -68,8 +70,7 @@ export const SECTIONS: Section[] = [
   { key: 'manage', icon: 'settings', label: 'Manage', eyebrow: 'InGage staff', title: 'Manage the platform', staff: true,
     text: 'Institutions, assessment standards and platform settings.',
     tabs: [{ page: 'institutions', label: 'Institutions' }, { page: 'onboarding', label: 'New institution' },
-      { page: 'assessmentsetup', label: 'Assessment standards' }, { page: 'admin', label: 'Platform settings' },
-      { page: 'apistatus', label: 'System status' }] },
+      { page: 'assessmentsetup', label: 'Assessment standards' }, { page: 'admin', label: 'Platform settings' }] },
   { key: 'help', icon: 'help', label: 'Help', eyebrow: 'Support', title: 'Help and guidance',
     text: 'How the assessment works, and where to find each part of it.', tabs: [{ page: 'help', label: 'Help' }] },
 ];

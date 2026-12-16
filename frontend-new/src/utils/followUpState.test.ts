@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { followUpState, planningHint } from './followUpState.ts';
-import { isNewQuestion, reviewTally } from './reviewBatch.ts';
+import { closedWithout, isAnswerable, isNewQuestion, reviewTally } from './reviewBatch.ts';
 
 const job = (status: string, extra: Record<string, unknown> = {}, created_at = '2026-12-01T10:00:00Z') =>
   ({ operation: 'questions', status, created_at, ...extra });
@@ -41,8 +41,21 @@ test('review tally keeps Deferred and Cannot establish apart from unanswered', (
     overflow: [{ id: 'e:revision:1', state: 'awaiting' }],
     decisions: { b: { action: 'defer' }, c: { action: 'cannot_establish' }, d: { action: 'confirm' } },
   };
-  assert.deepEqual(reviewTally(b), { unanswered: 1, deferred: 1, cannotEstablish: 1 });
+  assert.deepEqual(reviewTally(b), { unanswered: 1, deferred: 1, cannotEstablish: 1, settledElsewhere: 0, changed: 0 });
   assert.equal(reviewTally(null).unanswered, 0);
   assert.equal(isNewQuestion(b.overflow[0]), true);
   assert.equal(isNewQuestion(b.cases[0]), false);
+});
+
+test('a question whose facts changed is closed, not unanswered, and never blocks the queue', () => {
+  const b = {
+    cases: [{ id: 'a', state: 'awaiting' }, { id: 'b', state: 'resolved_elsewhere' }, { id: 'c', state: 'stale' }, { id: 'd', state: 'defer' }],
+    decisions: { d: { action: 'defer' } },
+  };
+  assert.deepEqual(reviewTally(b), { unanswered: 1, deferred: 1, cannotEstablish: 0, settledElsewhere: 1, changed: 1 });
+  assert.deepEqual(b.cases.filter((c) => isAnswerable(b, c)).map((c) => c.id), ['a']);
+  assert.equal(closedWithout(b, b.cases[1]), 'resolved_elsewhere');
+  assert.equal(closedWithout(b, b.cases[2]), 'stale');
+  // A recorded decision is a decision, whatever the facts did later.
+  assert.equal(closedWithout(b, b.cases[3]), null);
 });

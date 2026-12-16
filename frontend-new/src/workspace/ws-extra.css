@@ -563,6 +563,34 @@
 
 /* Two status pills in one narrow cell (System check + High risk): spaced, not touching when they wrap. */
 .pill-stack { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px; }
+/* Report readiness and publication, side by side (components/ReportStates.tsx). */
+.report-states { margin: 6px 0; }
+.report-states-row { margin-bottom: 12px; }
+.report-states-row p { margin: 4px 0 0; }
 
 /* Run and publish: the two informational counts (16 Dec 2026). */
 .ws .review-counts .ws-count { font-size: 20px; margin-right: 4px; }
+
+/* Requested from you › Send evidence (16 Dec 2026): one column, labels above fields, the document first. */
+.evidence-form { display: grid; gap: 14px; max-width: 760px; margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--line-300, #e5e9e5); }
+.evidence-form h3 { margin: 0; }
+.evidence-form .evidence-upload { min-height: 0; padding: 20px; }
+.evidence-form .evidence-upload strong { margin: 0 0 4px; }
+.evidence-form .upload-controls { margin-top: 12px; }
+.evidence-form .as-button { display: inline-flex; align-items: center; cursor: pointer; }
+.evidence-form .evidence-file { margin: 10px 0 0; font-size: 14px; }
+.evidence-form .evidence-or { display: flex; align-items: center; gap: 12px; margin: 2px 0; color: var(--muted); font-size: 13px; }
+.evidence-form .evidence-or::before, .evidence-form .evidence-or::after { content: ""; flex: 1; border-top: 1px solid var(--line-300, #e5e9e5); }
+.evidence-form .evidence-or span { flex: 0 1 auto; text-align: center; }
+.evidence-form .button-row { margin-top: 4px; }
+
+
+/* The coordinator's bell: how many evidence requests are still open (16 Dec 2026). */
+.ws .ws-count-badge { position: absolute; top: 2px; right: 0; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px;
+  background: var(--olive); color: #fff; font-size: 11px; font-style: normal; font-weight: 700; line-height: 18px; text-align: center; }
+.ws .ws-notice-summary { border-bottom: 1px solid var(--line, #e5e5e5); }
+
+/* A tab's open count (Documents › Requested from you / Assigned to you), the bell's colours. */
+.ws .ws-tab-count { display: inline-block; margin-left: 6px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px;
+  background: var(--olive); color: #fff; font-size: 11px; font-style: normal; font-weight: 700; line-height: 18px;
+  text-align: center; vertical-align: 1px; }

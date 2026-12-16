@@ -6,7 +6,7 @@
 const env: Partial<ImportMetaEnv> = import.meta.env ?? {};
 
 /**
- * Demo build: hides the "Sample data" sections, the Backend status screen and Review mode, so a college sees only
+ * Demo build: hides the "Sample data" sections, so a college sees only
  * what the backend serves. On by default in production builds (the live site); VITE_DEMO_MODE=true or =false at
  * build time overrides it. Off in the dev server unless VITE_DEMO_MODE=true.
  */

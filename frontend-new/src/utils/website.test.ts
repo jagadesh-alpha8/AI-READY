@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { PAGE_ROLES, type PageKey } from './access.ts';
-import { JOURNEY, journeyOf } from './journeySteps.ts';
+import { JOURNEY, beforeResult, beforeResultLine, journeyOf, stepState } from './journeySteps.ts';
 import { countsInWords, levelCount, levelOf, plainSource } from './practices.ts';
 import { answerState, littleAfter } from './answers.ts';
 import { SECTIONS, sectionOf, tabOf, visibleTabs } from '../workspace/sections.ts';
@@ -23,7 +23,7 @@ test('a college sees no staff tabs, no hidden tabs, and Results has no Summary',
   assert.deepEqual(visibleTabs(sectionOf('questionnaire'), false).map((t) => t.label), ['Follow-up questions', 'Your answers', 'Send a document we missed']);
   // Q6 (4 Dec 2026): Requests, Facts to check and Conflicts and gaps are staff-only until they are rebuilt.
   // Section B (16 Dec 2026): the college's own evidence requests sit right after Documents.
-  assert.deepEqual(visibleTabs(sectionOf('uploads'), false).map((t) => t.label), ['Documents', 'Requested from you']);
+  assert.deepEqual(visibleTabs(sectionOf('uploads'), false).map((t) => t.label), ['Documents', 'Requested from you', 'Assigned to you']);
   for (const page of ['requests', 'review', 'gaps'] as PageKey[]) assert.ok(!(PAGE_ROLES[page] as readonly string[]).includes('iqac_coordinator'), page);
   // Goals and tasks is the college's own working plan since 2 Dec (apps/assessments/readiness_plan.py).
   assert.deepEqual(visibleTabs(sectionOf('actions'), false).map((t) => t.label), ['Your plan', 'Goals and tasks', 'Check your own plan']);
@@ -44,6 +44,30 @@ test('the progress bar follows the assessment', () => {
   // Staff looking at an unpublished result: its step is current, not done.
   assert.equal(at({ shown: true, final: false, making: false, draft: true }), 'Stage 1 result');
   assert.equal(at({ shown: true, final: true, making: false, draft: true }), 'Final result');
+});
+
+test('the Assessment setup timeline marks each step done, current or to come', () => {
+  const sprint = { id: 's' };
+  const states = (current: number) => JOURNEY.map((_, i) => stepState(i, current)).join(' ');
+  // Stage 1 shown, follow-up questions open.
+  assert.equal(states(journeyOf(sprint, { shown: true, final: false, making: false }, false)), 'done done done current todo');
+  // Follow-up closed, the final result being prepared.
+  assert.equal(states(journeyOf(sprint, { shown: true, final: false, making: false }, true)), 'done done done done current');
+  // Final result out: every step done.
+  assert.equal(states(journeyOf(sprint, { shown: true, final: true, making: false }, false)), 'done done done done done');
+  // Stage 1 being made.
+  assert.equal(states(journeyOf(sprint, { shown: false, final: false, making: true }, false)), 'done done current todo todo');
+  assert.ok(!JOURNEY.some((s) => /baseline/i.test(s.label)));
+});
+
+test('the sidebar never tells a college that has not started that its assessment is under way', () => {
+  const line = (hasSprint: boolean, run: { shown: boolean; final: boolean; making: boolean }, preparing = false) =>
+    beforeResultLine(beforeResult(hasSprint, journeyOf(hasSprint ? { id: 's' } : null, run, false), preparing));
+  const idle = { shown: false, final: false, making: false };
+  assert.equal(line(false, idle), 'Assessment not set up yet');
+  assert.equal(line(true, idle), 'Sending your documents');
+  assert.equal(line(true, { ...idle, making: true }), 'Assessment under way');
+  assert.equal(line(true, idle, true), 'Your result is being prepared');
 });
 
 test('a topic is counted in words, never as dots', () => {

@@ -13,6 +13,8 @@ import {
 } from '../services/capability';
 import { startExtraction, uploadDocument } from '../services/documents';
 import { decideReviewCase, getReviewBatch, startReviewBatch } from '../services/facts';
+import { listSprintEvidenceRequests } from '../services/evidenceRequests';
+import type { EvidenceRequest } from '../types/api';
 import type { Sprint } from '../types/api';
 import type { Run, ScreenPractice } from '../types/capability';
 import type { ReviewBatch, ReviewCase } from '../types/workflow';
@@ -24,7 +26,7 @@ import { dateTime, humanize, tidyText, valueText } from '../utils/format';
 import { answerState, littleAfter } from '../utils/answers';
 import { PILLAR_NUMBERS, status } from '../utils/glossary';
 import { FOLLOW_UP_LABEL, followUpState, latestPlanning, planningHint } from '../utils/followUpState';
-import { isNewQuestion, reviewTally } from '../utils/reviewBatch';
+import { closedWithout, isAnswerable, isNewQuestion, reviewTally } from '../utils/reviewBatch';
 
 /**
  * The questionnaire of the new flow (Siddharth / Harsha, 12 Nov 2026), one item at a time, each with an answer box,
@@ -182,6 +184,9 @@ function ProgressLine({ done, total, label }: { done: number; total: number; lab
 function LineOne({ sprint }: { sprint: Sprint }) {
   const { can } = useAccess();
   const batch = useResource<ReviewBatch>(() => getReviewBatch(sprint.id), `rb:${sprint.id}`);
+  // Open evidence requests: while one is open on a question's fact, the server accepts only Defer or Cannot
+  // establish on it (review_queue.decide), so the question says so before anyone presses a button.
+  const requests = useResource<EvidenceRequest[]>(() => listSprintEvidenceRequests(sprint.id), `rb-req:${sprint.id}`);
   const [skipped, setSkipped] = useState<string[]>([]);
   // A held-back (optional) question a reviewer chose to answer now.
   const [picked, setPicked] = useState('');
@@ -189,12 +194,14 @@ function LineOne({ sprint }: { sprint: Sprint }) {
   const [busy, setBusy] = useState(false);
   const b = batch.data;
 
-  const isOpen = (c: ReviewCase) => !b?.decisions[c.id] && c.state !== 'decided';
-  const open = useMemo(() => (b?.cases || []).filter((c) => !b?.decisions[c.id] && c.state !== 'decided'), [b]);
+  // Open = can still be answered. A question whose facts changed since the review started can't be (the server
+  // refuses it): it is listed apart, under "Closed without an answer", and never blocks the queue.
+  const isOpen = (c: ReviewCase) => isAnswerable(b, c);
+  const open = useMemo(() => (b?.cases || []).filter((c) => isAnswerable(b, c)), [b]);
   const queue = [...open.filter((c) => !skipped.includes(c.id)), ...open.filter((c) => skipped.includes(c.id))];
   const optional = (b?.overflow || []).find((c) => c.id === picked && isOpen(c)) || null;
   const current = optional || queue[0] || null;
-  const decided = (b?.cases.length || 0) - open.length;
+  const decided = (b?.cases.length || 0) - open.length;   // answered, or closed without an answer
   const tally = reviewTally(b);
 
   const start = async (followUp = false) => {
@@ -228,21 +235,26 @@ function LineOne({ sprint }: { sprint: Sprint }) {
           <Stat label="Held back" value={b.overflow.length} note="Optional, beyond the main list" />
           <Stat label="New since start" value={b.new_material_case_count ?? 0} note={`${b.new_unbatched_fact_count ?? 0} new facts; never added to the main list`} />
         </div>
+        {(tally.settledElsewhere > 0 || tally.changed > 0) && (
+          <p className="muted">{tally.settledElsewhere + tally.changed} closed without an answer here: their facts were settled in Facts to check or changed since the review started (listed below).</p>
+        )}
         <p className="muted">The main list never refills: new evidence does not add to it. It can become optional follow-up questions below, or be read in a new run.</p>
         {skipped.length > 0 && <p className="muted">{skipped.filter((id) => open.some((c) => c.id === id)).length} skipped (left as they are; they come back at the end).</p>}
       </Panel>
       {!current ? (
         <Empty title="Evidence review complete" action={<PageLink to="assessment" className="primary-action">Run the assessment</PageLink>}>
-          Every review item has an answer. The assessment gives the Stage 1 result; the follow-up questions come after it.
+          Every review item has an answer or was closed without one. The assessment gives the Stage 1 result; the follow-up questions come after it.
         </Empty>
       ) : (
         <ReviewItem key={current.id} sprint={sprint} item={current}
+          openRequest={(requests.data || []).find((r) => UNRESOLVED_REQUEST.has(r.status) && current.fact_ids.includes(r.fact)) || null}
           position={current.initial ? decided + 1 : 0} total={b.cases.length}
           onSkip={() => { if (!current.initial) { setPicked(''); return; } setSkipped((s) => [...s.filter((x) => x !== current.id), current.id]); }}
           onDone={(next, text) => { batch.setData(next); setPicked(''); setMsg({ tone: 'success', text }); }} />
       )}
       <HeldBack batch={b} canAnswer={can('facts.review')} busy={busy} picked={current?.id || ''}
         onPick={(id) => { setPicked(id); window.scrollTo({ top: 0, behavior: 'smooth' }); }} onAddFollowUp={() => void start(true)} />
+      <ClosedWithout batch={b} />
       <RecordedDecisions batch={b} />
     </>
   );
@@ -271,12 +283,36 @@ function HeldBack({ batch: b, canAnswer, busy, picked, onPick, onAddFollowUp }: 
               <span>{c.question}</span>
               {isNewQuestion(c) && <Pill tone="warn" label="New" />}
               {d ? <Pill tone="neutral" label={DECISION_LABEL[d.action] || humanize(d.action)} />
+                : closedWithout(b, c) ? <Pill tone="neutral" label={CLOSED_LABEL[closedWithout(b, c)!]} />
                 : canAnswer && c.id !== picked && <button className="link-button" onClick={() => onPick(c.id)}>Answer</button>}
             </li>
           );
         })}
       </ul>
     </Panel>
+  );
+}
+
+const CLOSED_LABEL = { resolved_elsewhere: 'Settled in Facts to check', stale: 'Changed since the review started' } as const;
+
+/** Questions that can no longer be answered here: their facts were settled in Facts to check, or changed since the
+ * review started. The server refuses any decision on them; new evidence is read in a new run. */
+function ClosedWithout({ batch: b }: { batch: ReviewBatch }) {
+  const all = [...b.cases, ...b.overflow].filter((c) => closedWithout(b, c));
+  if (!all.length) return null;
+  return (
+    <details className="ws-technical">
+      <summary>Closed without an answer ({all.length})</summary>
+      <p className="muted">These can't be answered here any more. “Settled in Facts to check”: someone confirmed, corrected or rejected the facts there. “Changed since the review started”: the facts were re-checked or re-read; the next run reads them as they are now.</p>
+      <ul className="plain-list">
+        {all.map((c) => (
+          <li key={c.id}>
+            <Pill tone="neutral" label={CLOSED_LABEL[closedWithout(b, c)!]} />
+            {' '}{c.question}{!c.initial && <span className="muted"> (optional)</span>}
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }
 
@@ -303,8 +339,12 @@ function RecordedDecisions({ batch: b }: { batch: ReviewBatch }) {
   );
 }
 
-function ReviewItem({ sprint, item, position, total, onSkip, onDone }: {
-  sprint: Sprint; item: ReviewCase; position: number; total: number; onSkip: () => void; onDone: (b: ReviewBatch, text: string) => void;
+/** Evidence-request states that still block a decision (EvidenceRequest.UNRESOLVED on the server). */
+const UNRESOLVED_REQUEST = new Set(['open', 'submitted', 'processing', 'ready_for_review', 'returned']);
+
+function ReviewItem({ sprint, item, position, total, openRequest, onSkip, onDone }: {
+  sprint: Sprint; item: ReviewCase; position: number; total: number; openRequest: EvidenceRequest | null;
+  onSkip: () => void; onDone: (b: ReviewBatch, text: string) => void;
 }) {
   const { can } = useAccess();
   const [choice, setChoice] = useState(item.alternatives.length === 1 ? item.alternatives[0].fact_ids[0] : '');
@@ -355,6 +395,13 @@ function ReviewItem({ sprint, item, position, total, onSkip, onDone }: {
 
   return (
     <Panel title={item.initial ? `Item ${position} of ${total}` : 'Optional held-back question'} sub={item.reason} actions={<Pill status={item.conflict ? 'blocked' : 'pending'} label={item.kind === 'identity' ? 'Institution' : item.conflict ? 'Values differ' : 'Check this value'} />}>
+      {openRequest && (
+        <Notice tone="warn">
+          Evidence was requested for this fact ({openRequest.status_label || humanize(openRequest.status)}
+          {openRequest.assigned_to_name ? `, assigned to ${openRequest.assigned_to_name}` : ''}). Decide that request first
+          in <PageLink to="requests" className="">Evidence requests</PageLink>; until then only Defer or Cannot establish can be recorded here.
+        </Notice>
+      )}
       <form onSubmit={submit} className="questionnaire-item">
         <h3>{item.question}</h3>
         {item.suggestion && <p>{tidyText(item.suggestion)}</p>}
@@ -388,7 +435,7 @@ function ReviewItem({ sprint, item, position, total, onSkip, onDone }: {
               onClick={() => void decideUnknown('defer')}>Defer</button>
             <button type="button" className="secondary-button" disabled={busy} title="The evidence cannot settle it; recorded as a decision"
               onClick={() => void decideUnknown('cannot_establish')}>Cannot establish</button>
-            <button className="primary-action" disabled={busy}>{busy ? 'Saving…' : 'Submit answer'}</button>
+            <button className="primary-action" disabled={busy || !!openRequest} title={openRequest ? 'Decide the open evidence request first' : undefined}>{busy ? 'Saving…' : 'Submit answer'}</button>
           </>}
         </div>
       </form>

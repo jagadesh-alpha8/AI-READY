@@ -1,4 +1,5 @@
 import { http, saveBlob } from './http';
+import type { EvidenceResponse } from '../utils/assessmentEvidence';
 import { getVersioned } from './runCache';
 import type { CapabilityPage, CapabilityRecommendation, Job, PublicationHistoryItem, Published, ReportReadiness, Run } from '../types/capability';
 import type { ActionState, PlanCheckLimits, PlanComparison, PlanEvaluationJob } from '../types/workflow';
@@ -30,7 +31,7 @@ export const getReportReadiness = (sprint: string, run: string) =>
   http.get<ReportReadiness>(`${root(sprint)}/${run}/report-readiness`);
 /** The frozen source excerpts a run cited, optionally for one condition. */
 export const getRunEvidence = (sprint: string, run: string, conditionId?: string) =>
-  http.get<{ run_id: string; records: { condition_id: string; state: string; reason: string; citations: { source_id: string; quote: string }[] }[]; sources: { id: string; [k: string]: unknown }[]; note: string }>(
+  http.get<EvidenceResponse>(
     `${root(sprint)}/${run}/evidence`, { params: conditionId ? { condition_id: conditionId } : {} });
 
 // --- the transformation plan for a completed result (written once; every duration reads the same plan) ---

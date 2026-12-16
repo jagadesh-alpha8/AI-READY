@@ -106,7 +106,7 @@ function ReviewBody({ sprint }: { sprint: Sprint }) {
           <li><b>Verified</b> is the system check: the verification rules compared the value with its source. It is not a decision.</li>
           <li><b>Confirmed</b> is the fact's review status: a reviewer (or, where the rules allow it, the rules themselves) accepted the value. The full-fact view says which.</li>
           <li><b>Confirm fact</b> records your review decision. It does not change any score now; scores are calculated when the assessment runs.</li>
-          <li><b>Edit</b> saves a corrected value straight away, where you are allowed to decide this fact. <b>Propose correction</b> (in the full-fact view) sends the value to Verification › Proposed corrections, where another reviewer decides.</li>
+          <li><b>Edit</b> saves a corrected value straight away, where you are allowed to decide this fact. <b>Propose correction</b> (in the full-fact view, only for a fact already confirmed or corrected) sends a new value to Verification › Proposed corrections, where another reviewer decides. A fact still to check is decided directly: Confirm fact, Edit or Reject.</li>
           <li><b>High risk</b> marks facts the verification rules rated high risk. Check them with extra care; Bulk confirm skips them.</li>
         </ul>
       </details>
@@ -152,7 +152,7 @@ function ReviewBody({ sprint }: { sprint: Sprint }) {
           description={<><b>{action.fact.field_name}</b>: {valueText(action.fact.value)}{action.fact.source_snippet && <blockquote>{action.fact.source_snippet}</blockquote>}
             {isHighRisk(action.fact) && <p className="danger-text">The verification rules rated this fact high risk: check the source with care.</p>}
             {action.decision === 'approve' && <p className="muted">This accepts the value as it is and marks the fact Confirmed. Scores use it the next time the assessment runs.</p>}
-            {action.decision === 'edit' && <p className="muted">Edit saves the corrected value now. To have another reviewer decide instead, use Propose correction in the full-fact view; it then waits in Verification › Proposed corrections.</p>}
+            {action.decision === 'edit' && <p className="muted">Edit saves the corrected value now. Once a fact is confirmed or corrected, a later change goes through Propose correction in the full-fact view, where another reviewer decides it.</p>}
             {action.decision === 'insufficient' && assignees.data && !people.length && (
               <p className="danger-text">This college has no active IQAC Coordinator to ask yet. Add one under Institution › People first.</p>
             )}</>}

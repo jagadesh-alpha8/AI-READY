@@ -1,5 +1,4 @@
 import { useAuth } from '../context/AuthContext';
-import { DEMO_MODE } from '../config/env';
 import { canDo, canSeePage, isStaff, type Action, type PageKey } from '../utils/access';
 
 /** The current user's checks, for pages: `const { can } = useAccess(); can('facts.review')`. */
@@ -11,7 +10,6 @@ export function useAccess() {
     user,
     staff: isStaff(role),
     can: (action: Action) => canDo(role, action),
-    // The demo build hides the Backend status screen (internal: which screens are live or sample).
-    canSee: (page: PageKey) => canSeePage(role, page, DEMO_MODE),
+    canSee: (page: PageKey) => canSeePage(role, page),
   };
 }
