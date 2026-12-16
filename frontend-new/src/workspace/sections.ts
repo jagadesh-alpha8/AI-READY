@@ -23,9 +23,11 @@ export const SECTIONS: Section[] = [
   { key: 'documents', icon: 'folder', label: 'Documents', eyebrow: 'Your documents', title: 'Your documents',
     text: 'The documents you sent, and a search across them.',
     // Q6 (4 Dec 2026): Requests, Facts to check and Conflicts and gaps are staff-only until they are rebuilt.
-    tabs: [{ page: 'uploads', label: 'Documents' }, { page: 'requests', label: 'Requests', staff: true },
+    // Processing sits right after Documents: documents are read before anything below can be checked.
+    tabs: [{ page: 'uploads', label: 'Documents' }, { page: 'processing', label: 'Processing', staff: true },
+      { page: 'requests', label: 'Requests', staff: true },
       { page: 'review', label: 'Facts to check', staff: true }, { page: 'gaps', label: 'Conflicts and gaps', staff: true },
-      { page: 'processing', label: 'Processing', staff: true }, { page: 'verification', label: 'Verification', staff: true },
+      { page: 'verification', label: 'Verification', staff: true },
       { page: 'aiqif', label: 'AI-QIF mapping', staff: true }, { page: 'evidence', label: 'Catalogue', staff: true },
       { page: 'copilot', label: 'Search your documents', hidden: true, title: 'Search your documents',
         text: 'Find passages in the documents you sent. Every passage names its document and page.' }] },
