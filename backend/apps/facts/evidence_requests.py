@@ -16,7 +16,8 @@ from apps.accounts.models import User
 from apps.accounts.permissions import REVIEW_ROLES, user_can_access_institution
 from apps.documents.models import Document
 
-from .models import EvidenceRequest, EvidenceRequestDocument, EvidenceRequestEvent, ExtractedFact, FactReviewHistory
+from .models import (EvidenceAssignmentNotification, EvidenceRequest, EvidenceRequestDocument, EvidenceRequestEvent,
+                     ExtractedFact, FactReviewHistory)
 
 logger = logging.getLogger(__name__)
 Status = EvidenceRequest.Status
@@ -39,6 +40,15 @@ def _event(request, action, user, note='', **data):
 
 def _person(user):
     return {'id': str(user.id), 'name': user.get_full_name() or user.email} if user else None
+
+
+def _notify_assignee(request, event, assignee):
+    """The in-app notice for one assignment. Called inside the assignment's transaction, keyed on its event, so it is
+    saved with the assignment or not at all, and never twice for the same assignment."""
+    EvidenceAssignmentNotification.objects.get_or_create(
+        event=event, defaults={'recipient': assignee, 'request': request,
+                               'evidence_needed': request.evidence_needed or request.description,
+                               'due_date': request.due_date})
 
 
 def open_request_for(fact):
@@ -105,7 +115,8 @@ def create_request(fact, user, *, description='', evidence_needed='', reason='',
             _event(request, Event.CREATED, user, description, due_date=str(due_date) if due_date else None,
                    responsible_role=fact.owner_role, evidence_needed=evidence_needed, reason=reason)
             if assignee:
-                _event(request, Event.ASSIGNED, user, '', **{'from': None, 'to': _person(assignee)})
+                assigned = _event(request, Event.ASSIGNED, user, '', **{'from': None, 'to': _person(assignee)})
+                _notify_assignee(request, assigned, assignee)
     except IntegrityError:
         raise EvidenceRequestError('This fact already has an open evidence request.')
     return request
@@ -120,11 +131,18 @@ def assign(request, user, assigned_to, note=''):
         raise EvidenceRequestError('Choose who should provide the evidence.')
     if assignee.pk == request.assigned_to_id:
         raise EvidenceRequestError('The request is already assigned to this person.')
-    before = request.assigned_to
     with transaction.atomic():
-        request.assigned_to = assignee
-        request.save(update_fields=['assigned_to', 'updated_at'])
-        _event(request, Event.ASSIGNED, user, (note or '').strip(), **{'from': _person(before), 'to': _person(assignee)})
+        # Under the request's lock: two identical calls at once assign (and notify) once; the second is refused.
+        locked = EvidenceRequest.objects.select_for_update().get(pk=request.pk)
+        if assignee.pk == locked.assigned_to_id:
+            raise EvidenceRequestError('The request is already assigned to this person.')
+        before = locked.assigned_to
+        locked.assigned_to = assignee
+        locked.save(update_fields=['assigned_to', 'updated_at'])
+        assigned = _event(locked, Event.ASSIGNED, user, (note or '').strip(),
+                          **{'from': _person(before), 'to': _person(assignee)})
+        _notify_assignee(locked, assigned, assignee)
+    request.assigned_to = assignee
     return request
 
 

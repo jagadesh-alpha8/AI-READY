@@ -7,9 +7,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 
-const ROOT = new URL('..', import.meta.url).pathname;
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const FILES = [
   ...readdirSync(join(ROOT, 'workspace')).filter((f) => f.endsWith('.tsx') && !['V5.tsx'].includes(f)).map((f) => `workspace/${f}`),
   'workspace/sections.ts', 'navigation.ts', 'components/AuthLayout.tsx',

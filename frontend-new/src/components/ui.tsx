@@ -59,7 +59,7 @@ export function Dummy({ title, note, children, code }: { title: string; note: Re
     <section className="dummy" aria-label={`${title} (sample data)`}>
       <div className="dummy-head">
         <span className="status neutral">Sample data</span>
-        {code && <span className="status warn" title="See Backend status and the backend API requests PDF">{code} · waiting for backend</span>}
+        {code && <span className="status warn" title="See the backend API requests PDF (docs)">{code} · waiting for backend</span>}
         <div><strong>{title}</strong><p>{note}</p></div>
       </div>
       {children && <div className="dummy-body">{children}</div>}

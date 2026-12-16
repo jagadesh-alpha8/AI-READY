@@ -52,6 +52,8 @@ export interface ReportReadiness {
   warnings: string[];
   explanations: { written: boolean; version: string | null; areas_on_plain_wording: string[]; others_on_plain_wording: number } | null;
   next_steps: { written: boolean; version: string | null; steps: number; written_steps: number } | null;
+  /** Whether a job is writing this run's report text now, or the last one failed (report_preparation.py). */
+  preparation?: { running: boolean; failed: boolean };
 }
 
 export interface Citation { source_id: string; quote: string }

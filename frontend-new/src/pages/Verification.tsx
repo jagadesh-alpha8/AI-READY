@@ -1,19 +1,23 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { pathOf } from '../navigation';
 import { RequireSprint } from '../components/RequireSprint';
 import { ActionDialog, Empty, ErrorState, KeyValues, Loading, Notice, PageHeading, Panel, Pill, Stat, Table, Tabs } from '../components/ui';
 import { useAccess } from '../hooks/useAccess';
 import { useResource } from '../hooks/useResource';
 import { useRunner } from '../hooks/useRunner';
 import {
-  bulkConfirmFacts, decideCorrection, decideReviewCase, getShadowReport, getVerificationSummary, listSprintCorrections,
-  listSprintFactsPage, reverifySprint, startReviewBatch, getReviewBatch,
+  bulkConfirmFacts, decideCorrection, getShadowReport, getVerificationSummary, listSprintCorrections,
+  listSprintFactsPage, reverifySprint,
 } from '../services/facts';
 import type { Fact, Page, Sprint } from '../types/api';
-import type { CorrectionProposal, ReviewAction, ReviewBatch, ReviewCase, VerificationSummary } from '../types/workflow';
+import type { CorrectionProposal, VerificationSummary } from '../types/workflow';
 import { dateTime, humanize, tidyText, valueText } from '../utils/format';
+import { isHighRisk } from '../utils/review';
 
+// Guided review moved to Assessment › Facts to settle (16 Dec 2026): the same questions, answers and decisions,
+// with Defer, Cannot establish and the held-back questions there.
 const TABS = [
-  { key: 'review', label: 'Guided review' },
   { key: 'summary', label: 'Verification' },
   { key: 'corrections', label: 'Proposed corrections' },
   { key: 'bulk', label: 'Bulk confirm' },
@@ -25,113 +29,15 @@ export function Verification() {
 }
 
 function Body({ sprint }: { sprint: Sprint }) {
-  const [tab, setTab] = useState<Tab>('review');
+  const [tab, setTab] = useState<Tab>('summary');
   return (
     <>
       <PageHeading page="verification" />
+      <Notice tone="info">Guided review is now <Link to={`${pathOf('questionnaire')}?tab=facts`}>Facts to settle</Link>, under Assessment: the same questions and answers, with Defer, Cannot establish and the held-back questions.</Notice>
       <Tabs tabs={TABS} value={tab} onChange={setTab} label="Verification views" />
-      {tab === 'review' && <GuidedReview sprint={sprint} />}
       {tab === 'summary' && <Summary sprint={sprint} />}
       {tab === 'corrections' && <Corrections sprint={sprint} />}
       {tab === 'bulk' && <BulkConfirm sprint={sprint} />}
-    </>
-  );
-}
-
-// --- guided review: at most 25 prioritised questions ------------------------------------------------------
-
-function GuidedReview({ sprint }: { sprint: Sprint }) {
-  const { can } = useAccess();
-  const batch = useResource<ReviewBatch>(() => getReviewBatch(sprint.id), `rb:${sprint.id}`);
-  const { busy, msg, setMsg, run } = useRunner();
-  const [deciding, setDeciding] = useState<{ c: ReviewCase; action: ReviewAction } | null>(null);
-  const b = batch.data;
-  const start = (followUp: boolean) => run('start', async () => { const res = await startReviewBatch(sprint.id, followUp); batch.setData(res.data); },
-    followUp ? 'Optional follow-up questions added.' : 'Guided review started: the extracted facts were verified and the questions prioritised.');
-
-  const open = (b?.cases || []).filter((c) => c.state !== 'decided' && !b?.decisions[c.id]);
-  return (
-    <>
-      {msg && <Notice tone={msg.tone} onClose={() => setMsg(null)}>{msg.text}</Notice>}
-      {batch.loading && !b ? <Loading /> : batch.error ? <ErrorState error={batch.error} onRetry={() => void batch.refetch()} /> : !b?.started ? (
-        <Empty title="Guided review not started" action={can('facts.review') && (
-          <button className="primary-action" disabled={!!busy} onClick={() => void start(false)}>{busy === 'start' ? 'Preparing…' : 'Start guided review'}</button>
-        )}>
-          Instead of checking every fact, answer at most {b?.initial_limit ?? 25} questions chosen for their effect on the assessment.
-        </Empty>
-      ) : (
-        <>
-          <div className="stat-grid">
-            <Stat label="Questions" value={b.cases.length} note={`${b.overflow.length} more held back`} />
-            <Stat label="Answered" value={Object.keys(b.decisions).length} />
-            <Stat label="Still open" value={open.length} />
-            <Stat label="New since start" value={b.new_material_case_count ?? 0} note={`${b.new_unbatched_fact_count ?? 0} new facts`} />
-          </div>
-          {b.note && <Notice tone="info">{b.note}</Notice>}
-          {can('facts.review') && b.overflow.length > 0 && (
-            <div className="button-row"><button className="secondary-button" disabled={!!busy} onClick={() => void start(true)}>Add optional follow-up questions</button></div>
-          )}
-          {b.cases.map((c) => {
-            const decision = b.decisions[c.id];
-            return (
-              <Panel key={c.id} title={c.question} sub={c.reason}
-                actions={<Pill status={decision ? 'active' : c.conflict ? 'blocked' : 'pending'} label={decision ? humanize(decision.action) : c.conflict ? 'Contradiction' : 'Open'} />}>
-                {c.suggestion && <p><b>Suggested:</b> {tidyText(c.suggestion)}</p>}
-                {c.affected_requirements.length > 0 && <p className="muted">Affects {c.affected_requirements.join(', ')}</p>}
-                {c.alternatives.map((alt, i) => (
-                  <article key={i} className="condition">
-                    <div><b>Value {String.fromCharCode(65 + i)}:</b> {valueText(alt.value)}</div>
-                    {alt.excerpts.map((e) => (
-                      <blockquote key={e.fact_id}><p>{tidyText(e.quote)}</p><cite>{e.filename}{e.page && `, page ${e.page}`}{e.verification && ` · ${humanize(e.verification)}`}</cite></blockquote>
-                    ))}
-                  </article>
-                ))}
-                {decision ? <p className="muted">Decided {dateTime(decision.timestamp)}: {decision.rationale}</p> : can('facts.review') && (
-                  <div className="row-actions">
-                    {c.kind === 'identity'
-                      ? <button className="primary-action small" onClick={() => setDeciding({ c, action: 'identity' })}>Confirm identity</button>
-                      : c.alternatives.length > 1
-                        ? <button className="primary-action small" onClick={() => setDeciding({ c, action: 'choose' })}>Choose a value</button>
-                        : <button className="primary-action small" onClick={() => setDeciding({ c, action: 'confirm' })}>Confirm</button>}
-                    <button className="secondary-button" onClick={() => setDeciding({ c, action: 'correct' })}>Correct</button>
-                    <button className="secondary-button" onClick={() => setDeciding({ c, action: 'defer' })}>Defer</button>
-                    <button className="secondary-button" onClick={() => setDeciding({ c, action: 'cannot_establish' })}>Cannot establish</button>
-                  </div>
-                )}
-              </Panel>
-            );
-          })}
-        </>
-      )}
-      {deciding && (
-        <ActionDialog title={humanize(deciding.action)} confirmLabel="Record answer" description={deciding.c.question}
-          fields={[
-            ...((deciding.action === 'choose' || deciding.action === 'correct' || deciding.action === 'confirm') && deciding.c.alternatives.length > 0 ? [{
-              name: 'fact_id', label: deciding.action === 'correct' ? 'Value being corrected' : 'The correct value', type: 'select' as const, required: true,
-              initial: deciding.c.alternatives.length === 1 ? deciding.c.alternatives[0].fact_ids[0] : '',
-              options: deciding.c.alternatives.map((a, i) => ({ value: a.fact_ids[0], label: `${String.fromCharCode(65 + i)}: ${valueText(a.value)}` })),
-            }] : []),
-            ...(deciding.action === 'correct' ? [{ name: 'value', label: 'Correct value', required: true }] : []),
-            ...(deciding.action === 'identity' ? [{
-              name: 'source_institution', label: 'Institution the documents belong to', type: 'select' as const, required: true,
-              options: deciding.c.alternatives.map((a) => ({ value: String(a.value), label: valueText(a.value) })),
-            }] : []),
-            { name: 'reason', label: 'Basis or reason for this decision', type: 'textarea' as const, required: true },
-          ]}
-          onSubmit={async (v) => {
-            const res = await decideReviewCase(sprint.id, deciding.c.id, {
-              action: deciding.action,
-              fact_id: v.fact_id || undefined,
-              value: deciding.action === 'correct' ? v.value : undefined,
-              reason: v.reason,
-              source_institution: v.source_institution || undefined,
-              optional_follow_up: !deciding.c.initial || undefined,
-            });
-            batch.setData(res.data);
-            setMsg({ tone: 'success', text: 'Answer recorded.' });
-          }}
-          onClose={() => setDeciding(null)} />
-      )}
     </>
   );
 }
@@ -195,7 +101,7 @@ function Corrections({ sprint }: { sprint: Sprint }) {
         </label>
       </div>
       {list.loading ? <Loading /> : list.error ? <ErrorState error={list.error} onRetry={() => void list.refetch()} /> :
-        !list.data?.length ? <Empty title="No corrections here">Corrections are proposed from the full-fact view in Evidence review.</Empty> : (
+        !list.data?.length ? <Empty title="No corrections here">Corrections are proposed from the full-fact view in Facts to check (Propose correction).</Empty> : (
           <Table columns={['Field', 'Before → proposed', 'Source', 'Proposed by', 'Status', '']}>
             {list.data.map((p) => {
               const mine = p.submitted_by_name === user?.name;
@@ -239,12 +145,18 @@ function BulkConfirm({ sprint }: { sprint: Sprint }) {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [confirming, setConfirming] = useState(false);
   const [msg, setMsg] = useState('');
+  // What the last bulk confirmation skipped, with each fact's name and the server's reason.
+  const [skipped, setSkipped] = useState<{ name: string; reason: string }[]>([]);
   const list = facts.data?.results || [];
   const toggle = (id: string) => setSelected((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   return (
     <>
-      {msg && <Notice tone="success" onClose={() => setMsg('')}>{msg}</Notice>}
-      <p className="muted">Facts still waiting for review whose value the rules found exactly in the source. Each confirmation keeps its own history; high-risk facts are skipped by the server.</p>
+      {msg && <Notice tone={skipped.length ? 'warn' : 'success'} onClose={() => { setMsg(''); setSkipped([]); }}>{msg}
+        {skipped.length > 0 && <ul className="plain-list">{skipped.map((x, i) => <li key={i}><b>{x.name}</b>: {x.reason}</li>)}</ul>}
+      </Notice>}
+      <p className="muted">Facts still waiting for review whose value the rules found exactly in the source (Verified is the system check).
+        Confirming them records your review decision on each, with its own history; scores are calculated when the assessment runs.
+        A Verified fact can still be skipped by the server, for example when it is high risk or another role decides it; the reasons are listed after you confirm.</p>
       {facts.loading ? <Loading /> : facts.error ? <ErrorState error={facts.error} onRetry={() => void facts.refetch()} /> :
         !list.length ? <Empty title="Nothing to bulk confirm">No unreviewed facts are verified exactly.</Empty> : (
           <>
@@ -256,25 +168,30 @@ function BulkConfirm({ sprint }: { sprint: Sprint }) {
                 <button className="primary-action" disabled={!selected.size} onClick={() => setConfirming(true)}>Confirm {selected.size} selected</button>
               </div>
             )}
-            <Table columns={['', 'Fact', 'Value', 'Source', 'Verification']}>
+            <Table columns={['', 'Fact', 'Value', 'Source', 'System check']}>
               {list.map((f) => (
                 <tr key={f.id}>
                   <td><input type="checkbox" aria-label={`Select ${f.field_name}`} checked={selected.has(f.id)} onChange={() => toggle(f.id)} disabled={!can('facts.review')} /></td>
                   <td><strong>{f.field_name}</strong><small className="cell-sub">{f.pillar_label}</small></td>
                   <td>{valueText(f.value)}</td>
                   <td>{f.source_document_filename || '—'}{f.source_page && `, p. ${f.source_page}`}</td>
-                  <td><Pill status="active" label={f.verification?.status_label || 'Verified'} /></td>
+                  <td><div className="pill-stack"><Pill status="active" label={f.verification?.status_label || 'Verified'} />
+                    {isHighRisk(f) && <Pill tone="bad" label="High risk" />}</div>
+                    {isHighRisk(f) && <small className="cell-sub">Likely to be skipped</small>}</td>
                 </tr>
               ))}
             </Table>
           </>
         )}
       {confirming && (
-        <ActionDialog title={`Confirm ${selected.size} facts?`} confirmLabel="Confirm"
+        <ActionDialog title={`Confirm ${selected.size} facts?`} confirmLabel="Confirm facts"
+          description="Each selected fact is marked Confirmed with this comment, unless the server skips it."
           fields={[{ name: 'comment', label: 'Comment (kept on every fact)', type: 'textarea', required: true, initial: 'Verified exactly against the source.' }]}
           onSubmit={async (v) => {
             const res = await bulkConfirmFacts(sprint.id, Array.from(selected), v.comment, true);
-            setMsg(`${res.data.confirmed_count} confirmed, ${res.data.skipped_count} skipped${res.data.skipped.length ? `: ${res.data.skipped.slice(0, 3).map((s) => s.reason).join('; ')}` : ''}.`);
+            const names = new Map(list.map((f) => [f.id, f.field_name]));
+            setSkipped(res.data.skipped.map((x) => ({ name: names.get(x.id) || 'A fact', reason: x.reason })));
+            setMsg(`${res.data.confirmed_count} ${res.data.confirmed_count === 1 ? 'fact' : 'facts'} confirmed, ${res.data.skipped_count} skipped${res.data.skipped_count ? ':' : '.'}`);
             setSelected(new Set());
             void facts.refetch();
           }}

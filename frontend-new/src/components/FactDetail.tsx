@@ -6,6 +6,7 @@ import { listEvidenceAssignees } from '../services/evidenceRequests';
 import type { CorrectionProposal, EvidenceAssignee, FactVerificationDetail } from '../types/workflow';
 import type { Fact, FactDetail } from '../types/api';
 import { dateTime, humanize, pct, tidyText as tidy, valueText } from '../utils/format';
+import { decidedBy, isAutomatic, isHighRisk } from '../utils/review';
 import { ActionDialog, ErrorState, Loading, Notice, Pill } from './ui';
 
 /**
@@ -49,8 +50,9 @@ export function FactDetailDialog({ fact, onClose, actions }: {
               <h3>Value</h3>
               <p className="fact-value">{tidy(valueText(f.value))}</p>
               <div className="fact-meta">
-                <Pill status={f.status} />
-                {f.verification && <Pill status={f.verification.status} label={f.verification.status_label} />}
+                <span>Review status <Pill status={f.status} /></span>
+                {f.verification && <span>System check <Pill status={f.verification.status} label={f.verification.status_label} /></span>}
+                {isHighRisk(f) && <Pill tone="bad" label="High risk" />}
                 <span>Confidence {pct(f.confidence_score)}</span>
                 {f.data_type && <span>{humanize(f.data_type)}</span>}
               </div>
@@ -100,7 +102,7 @@ export function FactDetailDialog({ fact, onClose, actions }: {
                     <li key={c.id}><Pill status={c.status} /> {valueText(c.value_before)} → <b>{valueText(c.proposed_value)}</b> · {c.submitted_by_name} · {dateTime(c.created_at)}{c.reason && <span className="cell-sub">{tidy(c.reason)}</span>}</li>
                   ))}
                 </ul>
-                <p className="muted">A different reviewer decides these in Verification & corrections.</p>
+                <p className="muted">A different reviewer decides these in Verification › Proposed corrections.</p>
               </section>
             )}
 
@@ -110,7 +112,8 @@ export function FactDetailDialog({ fact, onClose, actions }: {
                 <ol className="fact-history">
                   {f.review_history.map((h) => (
                     <li key={h.id}>
-                      <b>{humanize(h.action)}</b> by {h.user_name || 'the system'} · {dateTime(h.created_at)}
+                      <b>{humanize(h.action)}</b> by {decidedBy(h)} · {dateTime(h.created_at)}
+                      {isAutomatic(h) && <> <Pill tone="neutral" label="Automatic" /></>}
                       {h.reason && <span className="cell-sub">{h.reason}</span>}
                       {h.action === 'corrected' && <span className="cell-sub">{valueText(h.original_value)} → {valueText(h.new_value)}</span>}
                     </li>
@@ -127,7 +130,9 @@ export function FactDetailDialog({ fact, onClose, actions }: {
         {f && (
           <div className="row-actions">
             {can('sprint.manage') && <button className="secondary-button" onClick={() => setForm('assign')}>Assign</button>}
-            {can('facts.review') && <button className="secondary-button" onClick={() => setForm('propose')}>Propose correction</button>}
+            {/* Only a confirmed or corrected fact takes a proposal (verification/corrections.CORRECTABLE); an unreviewed
+                fact is reviewed directly, with Confirm fact, Edit or Reject. */}
+            {can('facts.review') && (f.status === 'confirmed' || f.status === 'corrected') && <button className="secondary-button" title="Another reviewer decides it in Verification › Proposed corrections" onClick={() => setForm('propose')}>Propose correction</button>}
           </div>
         )}
         <button className="secondary-button" onClick={onClose}>Close</button>
@@ -144,7 +149,7 @@ export function FactDetailDialog({ fact, onClose, actions }: {
       )}
       {form === 'propose' && (
         <ActionDialog title="Propose a correction" confirmLabel="Propose"
-          description="The proposed value waits for a different reviewer; the fact keeps its value until then."
+          description="The proposed value goes to Verification › Proposed corrections, where a different reviewer decides; the fact keeps its value until then. (Edit, on the review page, saves a correction straight away where you may decide the fact.)"
           fields={[
             { name: 'value', label: 'Correct value', required: true },
             { name: 'reason', label: 'Reason', type: 'textarea', required: true },

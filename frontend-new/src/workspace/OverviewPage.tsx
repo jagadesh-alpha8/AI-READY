@@ -20,6 +20,7 @@ import './v5.css';
 import { JOURNEY, useJourney } from './journey';
 import { label } from '../utils/glossary';
 import { reportFileName } from '../utils/reportName';
+import { ReportStates } from '../components/ReportStates';
 
 /** The college's dashboard (Vijay, 23 Nov): the level, what you do well, where to focus, and the next step. */
 export function OverviewPage() {
@@ -168,7 +169,8 @@ function OverviewV5({ v, sprint, runId, final, closed, left, waiting }: {
     return (
       <div className="v5">
         {/* The one next step leads, full width, so the rating's scale has the page's width (v6, 1 Dec 2026). */}
-        <NextStepBox v={v} sprintId={sprint.id} runId={runId} final={final} closed={closed} left={left} waiting={waiting} step={journey.stepNumber} fileName={fileName} />
+        <NextStepBox v={v} sprintId={sprint.id} runId={runId} final={final} closed={closed} left={left} waiting={waiting} step={journey.stepNumber} fileName={fileName}
+          published={journey.shown.published && journey.shown.id === runId} />
         <div className="v6-page">
           <TitleV6 v={v} kicker={final ? 'Final result' : 'Stage 1 result · from the documents'} />
           <ScaleV6 v={v} />
@@ -177,7 +179,8 @@ function OverviewV5({ v, sprint, runId, final, closed, left, waiting }: {
         </div>
         <div className="v6-page"><PillarChartV6 v={v} /></div>
         {v.level.next && v.executive?.priorities.length ? <div className="v6-page"><PathV6 v={v} /></div> : <NextLevelV5 v={v} />}
-        <ReportsStrip sprintId={sprint.id} runId={runId} final={final} fileName={fileName} />
+        {/* At final the next-step box above has both downloads; the strip would repeat them (16 Dec 2026). */}
+        {!final && <ReportsStrip sprintId={sprint.id} runId={runId} final={final} fileName={fileName} published={journey.shown.published && journey.shown.id === runId} />}
       </div>
     );
   }
@@ -189,18 +192,21 @@ function OverviewV5({ v, sprint, runId, final, closed, left, waiting }: {
           <ResultV5 v={v} tag={final ? 'Final result' : 'Stage 1 · from your documents'} />
           <p className="muted v6-docs">Read from the {v.documents.toLocaleString('en-IN')} documents{v.pages ? ` (${v.pages.toLocaleString('en-IN')} pages)` : ''} you sent.</p>
         </div>
-        <NextStepBox v={v} sprintId={sprint.id} runId={runId} final={final} closed={closed} left={left} waiting={waiting} step={journey.stepNumber} fileName={fileName} />
+        <NextStepBox v={v} sprintId={sprint.id} runId={runId} final={final} closed={closed} left={left} waiting={waiting} step={journey.stepNumber} fileName={fileName}
+          published={journey.shown.published && journey.shown.id === runId} />
       </div>
       <ChartV5 v={v} />
       <NextLevelV5 v={v} />
       <WhereToStartV5 v={v} />
-      <ReportsStrip sprintId={sprint.id} runId={runId} final={final} fileName={fileName} />
+      {!final && <ReportsStrip sprintId={sprint.id} runId={runId} final={final} fileName={fileName} published={journey.shown.published && journey.shown.id === runId} />}
     </div>
   );
 }
 
 /** The reports, on the Overview at both stages (merged design, 27 Nov): Harsha's placement, our PDFs. */
-function ReportsStrip({ sprintId, runId, final, fileName }: { sprintId: string; runId: string; final: boolean; fileName: (a: 'summary' | 'detailed') => string }) {
+function ReportsStrip({ sprintId, runId, final, fileName, published }: {
+  sprintId: string; runId: string; final: boolean; fileName: (a: 'summary' | 'detailed') => string; published: boolean;
+}) {
   const { staff } = useAccess();
   const readiness = useResource<ReportReadiness>(() => getReportReadiness(sprintId, runId), `ws-ready:${runId}`);
   const [busy, setBusy] = useState(false);
@@ -215,6 +221,8 @@ function ReportsStrip({ sprintId, runId, final, fileName }: { sprintId: string; 
     <section className="surface surface-pad v6-reports" aria-label="Your reports">
       <div>
         <h2>Your {final ? 'final' : 'Stage 1'} reports</h2>
+        {/* Staff: the two states apart, so a draft they can open is never read as ready for the college. */}
+        {staff && <ReportStates ready={readiness.data ? readiness.data.ready : null} published={published} checking={readiness.loading && !readiness.data} writing={!!readiness.data?.preparation?.running} />}
         <p className="muted">{open ? 'The leadership report is the short version for the board. The detailed report lists every requirement, with the page it was found on.'
           : 'Your reports are being written. They can be downloaded here as soon as they are ready.'}</p>
         {busy && <p role="status">Preparing the report…</p>}
@@ -232,9 +240,9 @@ function ReportsStrip({ sprintId, runId, final, fileName }: { sprintId: string; 
 
 /** One main button, by the state (audit finding 11): the final result goes to the board; at Stage 1 the questions
  * are the next step; with the questions closed, the final result is being prepared. */
-function NextStepBox({ v, sprintId, runId, final, closed, left, waiting, step, fileName }: {
+function NextStepBox({ v, sprintId, runId, final, closed, left, waiting, step, fileName, published }: {
   v: ScreenView; sprintId: string; runId: string; final: boolean; closed: boolean; left: number | null; waiting: boolean; step: number;
-  fileName: (a: 'summary' | 'detailed') => string;
+  fileName: (a: 'summary' | 'detailed') => string; published: boolean;
 }) {
   const eb = `Step ${step} of ${JOURNEY.length}: your next step`;
   const { staff } = useAccess();
@@ -252,12 +260,14 @@ function NextStepBox({ v, sprintId, runId, final, closed, left, waiting, step, f
       <section className="v5-next" aria-label="Your next step">
         <div className="eb">{eb}</div>
         <h2>Take the result to your board.</h2>
+        {/* Staff: readiness and publication apart (the reports strip, which showed them, is hidden at final). */}
+        {staff && <ReportStates ready={readiness.data ? readiness.data.ready : null} published={published} checking={readiness.loading && !readiness.data} writing={!!readiness.data?.preparation?.running} />}
         {open ? (
           <>
             <p>The leadership report is the short version for the board. The detailed report lists every requirement, with the page it was found on.</p>
             <div className="row">
               <button className="btn-ol" disabled={busy} onClick={() => void get('summary')}>Download the leadership report</button>
-              <button className="lnk" disabled={busy} onClick={() => void get('detailed')}>Download the detailed report</button>
+              <button className="btn-ol2" disabled={busy} onClick={() => void get('detailed')}>Download the detailed report</button>
             </div>
             {busy && <p role="status">Preparing the report…</p>}
             {failed && <p role="alert">The report could not be downloaded. Try again, or open it from the Reports page.</p>}
@@ -283,7 +293,7 @@ function NextStepBox({ v, sprintId, runId, final, closed, left, waiting, step, f
         <p>They will appear under Assessment once they are ready. Meanwhile, read your result area by area and look at your plan.</p>
         <div className="row">
           <Link className="btn-ol" to={pathOf('areas')}>Read your result</Link>
-          <Link className="lnk" to={pathOf('plan')}>See your plan</Link>
+          <Link className="btn-ol2" to={pathOf('plan')}>See your plan</Link>
         </div>
       </section>
     );

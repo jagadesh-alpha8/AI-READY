@@ -29,7 +29,7 @@ function Body({ sprint }: { sprint: Sprint }) {
 // --- grounded advice for the latest completed capability run ---------------------------------------------
 
 function CapabilityAdvice({ sprint }: { sprint: Sprint }) {
-  const { can } = useAccess();
+  const { can, canSee } = useAccess();
   const cap = useCapability(sprint.id);
   const runId = cap.run.data?.id || '';
   const list = useResource<CapabilityPage<Job>>(() => listAdvice(sprint.id, runId), `adv-list:${runId}`, !!runId);
@@ -49,7 +49,7 @@ function CapabilityAdvice({ sprint }: { sprint: Sprint }) {
 
   if (cap.loading) return <Loading />;
   if (cap.error) return <ErrorState error={cap.error} />;
-  if (!runId) return <Empty title="No completed assessment" action={<PageLink to="assessment" className="primary-action">Run an assessment</PageLink>}>Advice is grounded in a completed run.</Empty>;
+  if (!runId) return <Empty title="No completed assessment" action={canSee('assessment') && <PageLink to="assessment" className="primary-action">Run an assessment</PageLink>}>Advice is grounded in a completed run.</Empty>;
 
   return (
     <>

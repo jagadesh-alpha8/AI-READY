@@ -4,6 +4,8 @@ import { getGap } from '../services/gaps';
 import type { Gap, GapDetail } from '../types/api';
 import { date, dateTime, humanize, pct, tidyText, valueText } from '../utils/format';
 import { gapClass, gapImpact } from '../utils/gapClass';
+import { priorityLabel } from '../utils/gapNext';
+import { GapNextStep } from './GapNextStep';
 import { ErrorState, Loading, Pill } from './ui';
 
 /**
@@ -44,7 +46,8 @@ export function GapDetailDialog({ gap, onClose, actions, onChoose }: {
               <h3>Why it matters</h3>
               <p className="fact-value">{tidyText(g.description) || '—'}</p>
               <div className="fact-meta">
-                <Pill status={g.priority} label={gapImpact(g.priority)} />
+                <Pill status={g.priority} label={`Priority: ${priorityLabel(g.priority)}`} />
+                {g.priority === 'blocking' && <span>{gapImpact(g.priority)}</span>}
                 <Pill status={g.status} />
                 <span>{gapClass(g.gap_type)}</span>
                 <span>{humanize(g.gap_type)}</span>
@@ -52,6 +55,8 @@ export function GapDetailDialog({ gap, onClose, actions, onChoose }: {
               </div>
             </section>
 
+            <GapNextStep gap={g} />
+            {g.resolve_blocked_reason && <p className="muted">Resolve is not available yet: {g.resolve_blocked_reason}</p>}
             {(g.source_document_filename || g.source_snippet) && (
               <section className="fact-section">
                 <h3>Source</h3>
@@ -93,7 +98,7 @@ export function GapDetailDialog({ gap, onClose, actions, onChoose }: {
                 <h3>Evidence</h3>
                 <p><Pill status={g.evidence_state.state} label={g.evidence_state.label} /></p>
                 {g.evidence_state.reason && <p className="muted">{g.evidence_state.reason}</p>}
-                {g.evidence_state.next_action && <p>Next: {g.evidence_state.next_action}</p>}
+                <p className="muted">Progress is tracked here; the evidence is evaluated in the next applicable assessment.</p>
               </section>
             )}
 

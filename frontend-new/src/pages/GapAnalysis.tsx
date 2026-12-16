@@ -1,5 +1,6 @@
 import { DEMO_MODE } from '../config/env';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { GapDetailDialog } from '../components/GapDetail';
 import { RequireSprint } from '../components/RequireSprint';
 import { ActionDialog, Empty, ErrorState, Loading, Notice, PageHeading, Pager, Panel, Pill, Stat, Table } from '../components/ui';
@@ -11,7 +12,9 @@ import { assignGap, chooseConflictValue, getSprintGapFacets, listSprintGapsPage,
 import { listEvidenceAssignees } from '../services/evidenceRequests';
 import type { EvidenceAssignee } from '../types/workflow';
 import type { Gap, GapDetail, GapFacets, ImprovementPlan, Page, PlanGap, Sprint } from '../types/api';
-import { gapClass, gapImpact } from '../utils/gapClass';
+import { gapClass } from '../utils/gapClass';
+import { isOpenConflict, priorityLabel } from '../utils/gapNext';
+import { GapNextStep } from '../components/GapNextStep';
 import { humanize, tidyText } from '../utils/format';
 
 const PAGE_SIZE = 20;
@@ -30,8 +33,25 @@ function GapsBody({ sprint }: { sprint: Sprint }) {
   const [page, setPage] = useState(1);
   const [priority, setPriority] = useState('');
   const [status, setStatus] = useState('open');
+  // ?type=conflict opens the list at that type (from Run and publish's open-conflicts count).
+  // The address is followed whenever it changes, not only on the first visit (Back and Forward, or a link to this
+  // same page); the dropdown keeps the address in step, so the two never disagree.
+  const [params, setParams] = useSearchParams();
+  const typeParam = params.get('type') || '';
+  const [gapType, setGapTypeState] = useState(typeParam);
+  useEffect(() => {
+    setGapTypeState(typeParam);
+    setPage(1);
+  }, [typeParam]);
+  const setGapType = (next: string) => {
+    setGapTypeState(next);
+    setParams((p) => { const q = new URLSearchParams(p); if (next) q.set('type', next); else q.delete('type'); return q; }, { replace: true });
+  };
   const facets = useResource<GapFacets>(() => getSprintGapFacets(sprint.id), sprint.id);
-  const gaps = useResource<Page<Gap>>(() => listSprintGapsPage(sprint.id, { page, page_size: PAGE_SIZE, status, priority, ordering: 'priority' }), `${sprint.id}:${page}:${priority}:${status}`);
+  const gaps = useResource<Page<Gap>>(() => listSprintGapsPage(sprint.id, { page, page_size: PAGE_SIZE, status, priority, gap_type: gapType, ordering: 'priority' }), `${sprint.id}:${page}:${priority}:${status}:${gapType}`);
+  // Open conflicts, whatever the filters show (the count only: one row is fetched).
+  const conflicts = useResource<Page<Gap>>(() => listSprintGapsPage(sprint.id, { page_size: 1, status: 'open', gap_type: 'conflict' }), `${sprint.id}:open-conflicts`);
+  const openConflicts = conflicts.data?.count || 0;
   const { cycleId } = useCycle(sprint.institution_id);
   const plan = useResource<ImprovementPlan>(() => getPlan(cycleId), `plan:${cycleId}`, !!cycleId);
   const [action, setAction] = useState<{ gap: Gap; kind: GapAction } | null>(null);
@@ -57,6 +77,7 @@ function GapsBody({ sprint }: { sprint: Sprint }) {
     setDone(`${gap.title}: ${kind === 'resolve' ? 'resolved' : kind === 'skip' ? 'skipped' : 'marked unavailable'}.`);
     void gaps.refetch();
     void facets.refetch();
+    void conflicts.refetch();
   };
 
   /** Resolve / Unavailable / Skip on one row; the same buttons appear in the full-gap view. */
@@ -67,7 +88,7 @@ function GapsBody({ sprint }: { sprint: Sprint }) {
     const open = (kind: GapAction) => { before?.(); setAction({ gap: g, kind }); };
     const more = (kind: 'assign' | 'upload') => { before?.(); setExtra({ gap: g, kind }); };
     return (
-      <div className="row-actions">
+      <div className="row-actions gap-actions">
         {UPLOADABLE.has(g.gap_type) && <button className="secondary-button" onClick={() => more('upload')}>Upload evidence</button>}
         {can('sprint.manage') && <button className="secondary-button" onClick={() => more('assign')}>Assign</button>}
         <button className="primary-action small" disabled={!!g.resolve_blocked_reason} title={g.resolve_blocked_reason} onClick={() => open('resolve')}>Resolve</button>
@@ -87,7 +108,20 @@ function GapsBody({ sprint }: { sprint: Sprint }) {
         <Stat label="A document is missing" value={evidenceOnly ?? '—'} note="Open or closed; the requirement may still be in place" />
         <Stat label="Conflicts" value={f ? f.gap_type.conflict || 0 : '—'} note="Open or closed; two documents disagree" />
       </div>
+      <p className="muted">Gap progress is tracked here. Evidence you add is evaluated in the next applicable assessment; it does not change the current score now.</p>
+      {openConflicts > 0 && (
+        <Notice tone="warn">
+          {openConflicts === 1 ? 'One open conflict needs' : `${openConflicts} open conflicts need`} a decision: two documents give different values for the same fact.
+          {' '}{gapType !== 'conflict' && <button className="link-button" onClick={() => { setPage(1); setStatus('open'); setGapType('conflict'); }}>Show open conflicts</button>}
+        </Notice>
+      )}
       <div className="filter-bar">
+        <label className="field inline"><span>Type</span>
+          <select value={gapType} onChange={(e) => { setPage(1); setGapType(e.target.value); }}>
+            {[['', 'All types'], ['conflict', 'Conflicts'], ['missing_document', 'Missing document'], ['low_confidence', 'Low confidence'],
+              ['unconfirmed_fact', 'Unconfirmed fact'], ['stale_data', 'Stale data']].map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+          </select>
+        </label>
         <label className="field inline"><span>Status</span>
           <select value={status} onChange={(e) => { setPage(1); setStatus(e.target.value); }}>
             {['open', 'in_progress', 'needs_replacement', 'resolved', 'unavailable', 'skipped'].map((s) => <option key={s} value={s}>{humanize(s)}</option>)}
@@ -102,23 +136,24 @@ function GapsBody({ sprint }: { sprint: Sprint }) {
         ))}
       </div>
       {gaps.loading && !gaps.data ? <Loading /> : gaps.error ? <ErrorState error={gaps.error} onRetry={() => void gaps.refetch()} /> :
-        !gaps.data?.results.length ? <Empty title="No open gaps">Nothing here blocks the assessment.</Empty> : (
+        !gaps.data?.results.length ? <Empty title="No gaps here">No gap matches these filters.</Empty> : (
           <>
-            <Table columns={['Priority gap', 'Class', 'Why it matters', 'Next-level impact', 'Owner', 'Action']}>
+            <Table columns={['Priority gap', 'Class', 'Why it matters', 'Priority', 'Owner', 'Next step and actions']}>
               {gaps.data.results.map((g) => (
-                <tr key={g.id}>
+                <tr key={g.id} className={isOpenConflict(g) ? 'gap-open-conflict' : undefined}>
                   <td className="source-cell">
                     <strong className="clamp-2" title={g.title}>{g.title}</strong>
                     <small className="cell-sub">{g.pillar_label}</small>
                   </td>
-                  <td>{gapClass(g.gap_type)}</td>
+                  <td>{g.gap_type === 'conflict' ? <Pill tone={isOpenConflict(g) ? 'bad' : 'neutral'} label="Conflict" /> : gapClass(g.gap_type)}</td>
                   <td>
                     <span className="clamp-2" title={tidyText(g.description)}>{tidyText(g.description)}</span>
                     <button className="link-button" onClick={() => setViewing(g)}>View full gap</button>
                   </td>
-                  <td><Pill status={g.priority} label={gapImpact(g.priority)} /><small className="cell-sub">−{g.score_impact} CRI points</small></td>
+                  <td><Pill status={g.priority} label={priorityLabel(g.priority)} />
+                    <small className="cell-sub">{g.priority === 'blocking' ? 'Blocks the next level · ' : ''}−{g.score_impact} CRI points</small></td>
                   <td>{g.assigned_to_name || g.owner_role_label || humanize(g.owner_role)}</td>
-                  <td className="decision-cell">{gapActions(g)}</td>
+                  <td className="decision-cell"><GapNextStep gap={g} compact />{gapActions(g)}</td>
                 </tr>
               ))}
             </Table>
@@ -189,7 +224,11 @@ function GapsBody({ sprint }: { sprint: Sprint }) {
           onSubmit={async (_v, files) => {
             if (!files.file) throw new Error('Choose a file.');
             const res = await uploadGapEvidence(extra.gap.id, files.file);
-            setDone(res.data.reused ? 'This file was already in the sprint; it is now linked to the gap.' : 'Evidence uploaded and queued for processing.');
+            const next = extra.gap.gap_type === 'missing_document'
+              ? 'Once it is processed, confirm its category in Documents; that closes the gap.'
+              : 'Once it is processed, check the extracted value and its source in Facts to check, then confirm or correct it.';
+            setDone(`${res.data.reused ? 'This file was already in the sprint; it is now linked to the gap.' : 'Evidence uploaded and queued for processing.'} `
+              + `Its progress shows on the gap's row. ${next}`);
             void gaps.refetch(); void facets.refetch();
           }}
           onClose={() => setExtra(null)} />

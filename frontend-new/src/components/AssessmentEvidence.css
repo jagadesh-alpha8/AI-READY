@@ -1,0 +1,46 @@
+/* Assessment Evidence (components/AssessmentEvidence.tsx, 16 Dec 2026). Page-specific; uses the app's own variables. */
+.ae { display: grid; gap: 16px; min-width: 0; }
+.ae > * { min-width: 0; }
+.ae-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
+.ae-stat { border: 1px solid var(--line, #e3e8e4); border-radius: 10px; padding: 10px 12px; display: grid; gap: 4px; background: var(--surface, #fff); }
+.ae-stat b { font-size: 22px; line-height: 1.1; }
+.ae-stat span { font-size: 13px; }
+.ae-stat small { font-size: 12px; color: var(--muted, #6b766f); }
+/* Wraps by the panel's own width (not the window's), so it never runs past the panel's edge. */
+.ae-filters { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
+.ae-filters .field { margin: 0; min-width: 0; flex: 1 1 150px; }
+.ae-filters .ae-search { flex: 2 1 240px; }
+.ae-filters > button { flex: none; }
+.ae-filters select, .ae-filters input { width: 100%; min-width: 0; }
+.ae-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.ae-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.ae-card { border: 1px solid var(--line, #e3e8e4); border-radius: 10px; background: var(--surface, #fff); }
+.ae-card.open { border-color: var(--green-line, #b9cdbf); }
+.ae-head { all: unset; box-sizing: border-box; width: 100%; display: flex; gap: 14px; justify-content: space-between; align-items: flex-start; padding: 12px 14px; cursor: pointer; border-radius: 10px; }
+.ae-head:focus-visible { outline: 2px solid var(--green, #1f5130); outline-offset: 2px; }
+.ae-head-text { display: grid; gap: 2px; min-width: 0; }
+.ae-id { font-weight: 700; font-size: 13px; }
+.ae-title { font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; }
+.ae-indicator { font-size: 12px; color: var(--muted, #6b766f); }
+.ae-head-meta { display: flex; align-items: center; gap: 10px; flex-shrink: 0; white-space: nowrap; }
+.ae-head-meta small { font-size: 12px; color: var(--muted, #6b766f); }
+.ae-chevron { transition: transform .15s; font-size: 13px; }
+.ae-card.open .ae-chevron { transform: rotate(180deg); }
+.ae-detail { padding: 8px 14px 14px; display: grid; gap: 14px; }
+.ae-detail h4 { margin: 0 0 6px; font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted, #6b766f); }
+.ae-explanation p { margin: 0; line-height: 1.55; }
+.ae-evidence { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.ae-excerpt { border-left: 3px solid var(--lime, #8bb34a); background: var(--soft, #f5f8f3); border-radius: 0 8px 8px 0; padding: 10px 12px; display: grid; gap: 8px; }
+.ae-excerpt-head { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; font-size: 13px; }
+.ae-doc { font-weight: 600; overflow-wrap: anywhere; min-width: 0; }
+.ae-quote { margin: 0; font-family: Georgia, 'Times New Roman', serif; font-size: 14px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ae-actions { flex-wrap: wrap; align-items: center; }
+.ae-note { margin: 0; font-size: 12.5px; color: var(--muted, #6b766f); }
+.ae-error { margin: 0; font-size: 13px; color: var(--danger, #a83c37); }
+.ae-more { justify-self: center; }
+@media (max-width: 560px) {
+  .ae-head { flex-direction: column; }
+  .ae-filters input, .ae-filters select { font-size: 16px; }
+  .ae-filters .field { flex-basis: 100%; }
+  .ae-head-meta { white-space: normal; flex-wrap: wrap; }
+}

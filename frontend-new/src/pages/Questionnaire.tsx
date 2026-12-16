@@ -13,6 +13,8 @@ import {
 } from '../services/capability';
 import { startExtraction, uploadDocument } from '../services/documents';
 import { decideReviewCase, getReviewBatch, startReviewBatch } from '../services/facts';
+import { listSprintEvidenceRequests } from '../services/evidenceRequests';
+import type { EvidenceRequest } from '../types/api';
 import type { Sprint } from '../types/api';
 import type { Run, ScreenPractice } from '../types/capability';
 import type { ReviewBatch, ReviewCase } from '../types/workflow';
@@ -23,6 +25,8 @@ import { errorMessage } from '../utils/errors';
 import { dateTime, humanize, tidyText, valueText } from '../utils/format';
 import { answerState, littleAfter } from '../utils/answers';
 import { PILLAR_NUMBERS, status } from '../utils/glossary';
+import { FOLLOW_UP_LABEL, followUpState, latestPlanning, planningHint } from '../utils/followUpState';
+import { closedWithout, isAnswerable, isNewQuestion, reviewTally } from '../utils/reviewBatch';
 
 /**
  * The questionnaire of the new flow (Siddharth / Harsha, 12 Nov 2026), one item at a time, each with an answer box,
@@ -88,7 +92,8 @@ function Body({ sprint, only }: { sprint: Sprint; only?: Tab }) {
           </Empty>
         )
       ) : tab === 'line2'
-        ? <LineTwo sprint={sprint} run={cap.run.data} runId={cap.provisionalId} onFinal={() => void cap.runs.refetch()} />
+        ? <LineTwo sprint={sprint} run={cap.run.data} runId={cap.provisionalId} onFinal={() => void cap.runs.refetch()}
+          autoPublish={cap.runs.data ? !!cap.runs.data.auto_publish : null} />
         : <AdditionalEvidence sprint={sprint} run={cap.run.data} runId={cap.provisionalId} closed={cap.stage === 'final'} />)}
     </>
   );
@@ -179,19 +184,32 @@ function ProgressLine({ done, total, label }: { done: number; total: number; lab
 function LineOne({ sprint }: { sprint: Sprint }) {
   const { can } = useAccess();
   const batch = useResource<ReviewBatch>(() => getReviewBatch(sprint.id), `rb:${sprint.id}`);
+  // Open evidence requests: while one is open on a question's fact, the server accepts only Defer or Cannot
+  // establish on it (review_queue.decide), so the question says so before anyone presses a button.
+  const requests = useResource<EvidenceRequest[]>(() => listSprintEvidenceRequests(sprint.id), `rb-req:${sprint.id}`);
   const [skipped, setSkipped] = useState<string[]>([]);
+  // A held-back (optional) question a reviewer chose to answer now.
+  const [picked, setPicked] = useState('');
   const [msg, setMsg] = useState<{ tone: 'success' | 'error' | 'info'; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const b = batch.data;
 
-  const open = useMemo(() => (b?.cases || []).filter((c) => !b?.decisions[c.id] && c.state !== 'decided'), [b]);
+  // Open = can still be answered. A question whose facts changed since the review started can't be (the server
+  // refuses it): it is listed apart, under "Closed without an answer", and never blocks the queue.
+  const isOpen = (c: ReviewCase) => isAnswerable(b, c);
+  const open = useMemo(() => (b?.cases || []).filter((c) => isAnswerable(b, c)), [b]);
   const queue = [...open.filter((c) => !skipped.includes(c.id)), ...open.filter((c) => skipped.includes(c.id))];
-  const current = queue[0] || null;
-  const decided = (b?.cases.length || 0) - open.length;
+  const optional = (b?.overflow || []).find((c) => c.id === picked && isOpen(c)) || null;
+  const current = optional || queue[0] || null;
+  const decided = (b?.cases.length || 0) - open.length;   // answered, or closed without an answer
+  const tally = reviewTally(b);
 
-  const start = async () => {
+  const start = async (followUp = false) => {
     setBusy(true);
-    try { batch.setData((await startReviewBatch(sprint.id)).data); } catch (e) { setMsg({ tone: 'error', text: errorMessage(e) }); } finally { setBusy(false); }
+    try {
+      batch.setData((await startReviewBatch(sprint.id, followUp)).data);
+      if (followUp) setMsg({ tone: 'success', text: 'Optional follow-up questions added to the held-back list. The 25 main questions stay as they are.' });
+    } catch (e) { setMsg({ tone: 'error', text: errorMessage(e) }); } finally { setBusy(false); }
   };
 
   if (batch.loading && !b) return <Loading />;
@@ -210,23 +228,123 @@ function LineOne({ sprint }: { sprint: Sprint }) {
       {msg && <Notice tone={msg.tone} onClose={() => setMsg(null)}>{msg.text}</Notice>}
       <Panel title="Facts to settle" sub="Values that disagree, and facts that matter most, in the documents already sent">
         <ProgressLine done={decided} total={b.cases.length} label="Answered" />
+        <div className="stat-grid compact-stats">
+          <Stat label="Unanswered" value={tally.unanswered} note={`of at most ${b.initial_limit} main questions`} />
+          <Stat label="Deferred" value={tally.deferred} note="Recorded decision: left unknown for now" />
+          <Stat label="Cannot establish" value={tally.cannotEstablish} note="Recorded decision" />
+          <Stat label="Held back" value={b.overflow.length} note="Optional, beyond the main list" />
+          <Stat label="New since start" value={b.new_material_case_count ?? 0} note={`${b.new_unbatched_fact_count ?? 0} new facts; never added to the main list`} />
+        </div>
+        {(tally.settledElsewhere > 0 || tally.changed > 0) && (
+          <p className="muted">{tally.settledElsewhere + tally.changed} closed without an answer here: their facts were settled in Facts to check or changed since the review started (listed below).</p>
+        )}
+        <p className="muted">The main list never refills: new evidence does not add to it. It can become optional follow-up questions below, or be read in a new run.</p>
         {skipped.length > 0 && <p className="muted">{skipped.filter((id) => open.some((c) => c.id === id)).length} skipped (left as they are; they come back at the end).</p>}
       </Panel>
       {!current ? (
         <Empty title="Evidence review complete" action={<PageLink to="assessment" className="primary-action">Run the assessment</PageLink>}>
-          Every review item has an answer. The assessment gives the Stage 1 result; the follow-up questions come after it.
+          Every review item has an answer or was closed without one. The assessment gives the Stage 1 result; the follow-up questions come after it.
         </Empty>
       ) : (
-        <ReviewItem key={current.id} sprint={sprint} item={current} position={decided + 1} total={b.cases.length}
-          onSkip={() => setSkipped((s) => [...s.filter((x) => x !== current.id), current.id])}
-          onDone={(next, text) => { batch.setData(next); setMsg({ tone: 'success', text }); }} />
+        <ReviewItem key={current.id} sprint={sprint} item={current}
+          openRequest={(requests.data || []).find((r) => UNRESOLVED_REQUEST.has(r.status) && current.fact_ids.includes(r.fact)) || null}
+          position={current.initial ? decided + 1 : 0} total={b.cases.length}
+          onSkip={() => { if (!current.initial) { setPicked(''); return; } setSkipped((s) => [...s.filter((x) => x !== current.id), current.id]); }}
+          onDone={(next, text) => { batch.setData(next); setPicked(''); setMsg({ tone: 'success', text }); }} />
       )}
+      <HeldBack batch={b} canAnswer={can('facts.review')} busy={busy} picked={current?.id || ''}
+        onPick={(id) => { setPicked(id); window.scrollTo({ top: 0, behavior: 'smooth' }); }} onAddFollowUp={() => void start(true)} />
+      <ClosedWithout batch={b} />
+      <RecordedDecisions batch={b} />
     </>
   );
 }
 
-function ReviewItem({ sprint, item, position, total, onSkip, onDone }: {
-  sprint: Sprint; item: ReviewCase; position: number; total: number; onSkip: () => void; onDone: (b: ReviewBatch, text: string) => void;
+const DECISION_LABEL: Record<string, string> = {
+  confirm: 'Confirmed', choose: 'Value chosen', correct: 'Corrected', identity: 'Institution confirmed',
+  defer: 'Deferred', cannot_establish: 'Cannot establish',
+};
+
+/** The held-back questions the API returns (optional; answering them never uses the main list's budget). */
+function HeldBack({ batch: b, canAnswer, busy, picked, onPick, onAddFollowUp }: {
+  batch: ReviewBatch; canAnswer: boolean; busy: boolean; picked: string; onPick: (id: string) => void; onAddFollowUp: () => void;
+}) {
+  if (!b.overflow.length) return null;
+  return (
+    <Panel title={`Held-back questions (${b.overflow.length})`} sub="Optional. They are beyond the main list and never replace it."
+      actions={canAnswer && (
+        <button className="secondary-button" disabled={busy} onClick={onAddFollowUp}>Add optional follow-up questions</button>
+      )}>
+      <ul className="plain-list held-back">
+        {b.overflow.map((c) => {
+          const d = b.decisions[c.id];
+          return (
+            <li key={c.id} className={c.id === picked ? 'selected' : undefined}>
+              <span>{c.question}</span>
+              {isNewQuestion(c) && <Pill tone="warn" label="New" />}
+              {d ? <Pill tone="neutral" label={DECISION_LABEL[d.action] || humanize(d.action)} />
+                : closedWithout(b, c) ? <Pill tone="neutral" label={CLOSED_LABEL[closedWithout(b, c)!]} />
+                : canAnswer && c.id !== picked && <button className="link-button" onClick={() => onPick(c.id)}>Answer</button>}
+            </li>
+          );
+        })}
+      </ul>
+    </Panel>
+  );
+}
+
+const CLOSED_LABEL = { resolved_elsewhere: 'Settled in Facts to check', stale: 'Changed since the review started' } as const;
+
+/** Questions that can no longer be answered here: their facts were settled in Facts to check, or changed since the
+ * review started. The server refuses any decision on them; new evidence is read in a new run. */
+function ClosedWithout({ batch: b }: { batch: ReviewBatch }) {
+  const all = [...b.cases, ...b.overflow].filter((c) => closedWithout(b, c));
+  if (!all.length) return null;
+  return (
+    <details className="ws-technical">
+      <summary>Closed without an answer ({all.length})</summary>
+      <p className="muted">These can't be answered here any more. “Settled in Facts to check”: someone confirmed, corrected or rejected the facts there. “Changed since the review started”: the facts were re-checked or re-read; the next run reads them as they are now.</p>
+      <ul className="plain-list">
+        {all.map((c) => (
+          <li key={c.id}>
+            <Pill tone="neutral" label={CLOSED_LABEL[closedWithout(b, c)!]} />
+            {' '}{c.question}{!c.initial && <span className="muted"> (optional)</span>}
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
+/** Decisions already recorded; Deferred and Cannot establish are decisions, shown as such (reopening is not offered). */
+function RecordedDecisions({ batch: b }: { batch: ReviewBatch }) {
+  const all = [...b.cases, ...b.overflow].filter((c) => b.decisions[c.id]);
+  if (!all.length) return null;
+  return (
+    <details className="ws-technical">
+      <summary>Recorded decisions ({all.length})</summary>
+      <ul className="plain-list">
+        {all.map((c) => {
+          const d = b.decisions[c.id];
+          return (
+            <li key={c.id}>
+              <Pill tone={d.action === 'defer' || d.action === 'cannot_establish' ? 'warn' : 'good'} label={DECISION_LABEL[d.action] || humanize(d.action)} />
+              {' '}{c.question}{!c.initial && <span className="muted"> (optional)</span>}
+              <small className="cell-sub">{tidyText(d.rationale)} · {dateTime(d.timestamp)}</small>
+            </li>
+          );
+        })}
+      </ul>
+    </details>
+  );
+}
+
+/** Evidence-request states that still block a decision (EvidenceRequest.UNRESOLVED on the server). */
+const UNRESOLVED_REQUEST = new Set(['open', 'submitted', 'processing', 'ready_for_review', 'returned']);
+
+function ReviewItem({ sprint, item, position, total, openRequest, onSkip, onDone }: {
+  sprint: Sprint; item: ReviewCase; position: number; total: number; openRequest: EvidenceRequest | null;
+  onSkip: () => void; onDone: (b: ReviewBatch, text: string) => void;
 }) {
   const { can } = useAccess();
   const [choice, setChoice] = useState(item.alternatives.length === 1 ? item.alternatives[0].fact_ids[0] : '');
@@ -235,6 +353,21 @@ function ReviewItem({ sprint, item, position, total, onSkip, onDone }: {
   const [files, setFiles] = useState<File[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+
+  /** Defer, or Cannot establish: recorded decisions that leave the value unknown (same endpoint and payload as before). */
+  const decideUnknown = async (action: 'defer' | 'cannot_establish') => {
+    setError('');
+    if (!reason.trim()) { setError('Say briefly why (the basis for this decision).'); return; }
+    setBusy(true);
+    try {
+      const res = await decideReviewCase(sprint.id, item.id, { action, reason, optional_follow_up: !item.initial || undefined });
+      onDone(res.data, action === 'defer' ? 'Deferred: recorded as a decision. The value stays unknown for now.' : 'Recorded: cannot be established from the evidence.');
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -261,7 +394,14 @@ function ReviewItem({ sprint, item, position, total, onSkip, onDone }: {
   };
 
   return (
-    <Panel title={`Item ${position} of ${total}`} sub={item.reason} actions={<Pill status={item.conflict ? 'blocked' : 'pending'} label={item.kind === 'identity' ? 'Institution' : item.conflict ? 'Values differ' : 'Check this value'} />}>
+    <Panel title={item.initial ? `Item ${position} of ${total}` : 'Optional held-back question'} sub={item.reason} actions={<Pill status={item.conflict ? 'blocked' : 'pending'} label={item.kind === 'identity' ? 'Institution' : item.conflict ? 'Values differ' : 'Check this value'} />}>
+      {openRequest && (
+        <Notice tone="warn">
+          Evidence was requested for this fact ({openRequest.status_label || humanize(openRequest.status)}
+          {openRequest.assigned_to_name ? `, assigned to ${openRequest.assigned_to_name}` : ''}). Decide that request first
+          in <PageLink to="requests" className="">Evidence requests</PageLink>; until then only Defer or Cannot establish can be recorded here.
+        </Notice>
+      )}
       <form onSubmit={submit} className="questionnaire-item">
         <h3>{item.question}</h3>
         {item.suggestion && <p>{tidyText(item.suggestion)}</p>}
@@ -289,8 +429,14 @@ function ReviewItem({ sprint, item, position, total, onSkip, onDone }: {
         </label>
         {error && <Notice tone="error">{error}</Notice>}
         <div className="button-row">
-          <button type="button" className="secondary-button" disabled={busy} onClick={onSkip}>Skip</button>
-          {can('facts.review') && <button className="primary-action" disabled={busy}>{busy ? 'Saving…' : 'Submit answer'}</button>}
+          <button type="button" className="secondary-button" disabled={busy} onClick={onSkip}>{item.initial ? 'Skip' : 'Back to the main list'}</button>
+          {can('facts.review') && <>
+            <button type="button" className="secondary-button" disabled={busy} title="Leave the value unknown for now; recorded as a decision"
+              onClick={() => void decideUnknown('defer')}>Defer</button>
+            <button type="button" className="secondary-button" disabled={busy} title="The evidence cannot settle it; recorded as a decision"
+              onClick={() => void decideUnknown('cannot_establish')}>Cannot establish</button>
+            <button className="primary-action" disabled={busy || !!openRequest} title={openRequest ? 'Decide the open evidence request first' : undefined}>{busy ? 'Saving…' : 'Submit answer'}</button>
+          </>}
         </div>
       </form>
     </Panel>
@@ -299,7 +445,9 @@ function ReviewItem({ sprint, item, position, total, onSkip, onDone }: {
 
 // --- line 2: follow-up and "nothing found" questions after the provisional score ---------------------------------
 
-function LineTwo({ sprint, run, runId, onFinal }: { sprint: Sprint; run: Run; runId: string; onFinal: () => void }) {
+function LineTwo({ sprint, run, runId, onFinal, autoPublish }: {
+  sprint: Sprint; run: Run; runId: string; onFinal: () => void; autoPublish: boolean | null;
+}) {
   const { staff } = useAccess();
   const next = useResource<Layer2Questions>(() => getNextQuestion(sprint.id, runId), `l2:${runId}`);
   // A question opened by name (?question=…), from a practice not found on the Results page or from Your answers.
@@ -381,7 +529,7 @@ function LineTwo({ sprint, run, runId, onFinal }: { sprint: Sprint; run: Run; ru
           <ul>{notice.how_we_use.lines.map((line) => <li key={line}>{line}</li>)}</ul>
         </section>
       )}
-      {staff && <SecondLayerJobs sprint={sprint} runId={runId} progress={p} onChange={refresh} onFinal={onFinal} />}
+      {staff && <SecondLayerJobs sprint={sprint} runId={runId} progress={p} onChange={refresh} onFinal={onFinal} autoPublish={autoPublish} />}
       {!DEMO_MODE && staff && <div className="stat-grid">
         <Stat label="Questions" value={p?.questions ?? 0} note={`${p?.linked ? `${p.linked} more answered through linked questions · ` : ''}Stage 1 result, run ${runId.slice(0, 8)}${run.id === runId ? ` · ${dateTime(run.created_at)}` : ''}`} />
         <Stat label="Answered or skipped" value={p?.answered ?? 0} note={`${p?.open ?? 0} open`} />
@@ -390,7 +538,7 @@ function LineTwo({ sprint, run, runId, onFinal }: { sprint: Sprint; run: Run; ru
       </div>}
       {!p?.questions && !closed ? (
         staff
-          ? <Empty title="No follow-up questions yet">Questions for this run have not been planned yet. They are planned by themselves once the Stage 1 result is published; “Plan follow-up questions” above starts it by hand.</Empty>
+          ? <Empty title="No follow-up questions yet">{planningHint(autoPublish)}</Empty>
           : <Empty title="Your follow-up questions are being prepared">They are prepared from your Stage 1 result and appear here
             once they are ready; this page updates by itself. Meanwhile your result and your plan are ready to read. If the
             questions have not appeared by the next working day, tell the InGage team running your assessment.</Empty>
@@ -416,7 +564,7 @@ function LineTwo({ sprint, run, runId, onFinal }: { sprint: Sprint; run: Run; ru
                 {p?.checks_waiting ? `${p.checks_waiting} answer(s) are still being checked against the documents.` : 'Every question has an answer.'}
               </Empty>
             )}
-            {!staff && <SecondLayerJobs sprint={sprint} runId={runId} progress={p} onChange={refresh} onFinal={onFinal} />}
+            {!staff && <SecondLayerJobs sprint={sprint} runId={runId} progress={p} onChange={refresh} onFinal={onFinal} autoPublish={autoPublish} />}
           </div>
         </div>
       )}
@@ -494,7 +642,7 @@ function stepsOutcome(r: Record<string, unknown> | null): string {
 function jobOutcome(j: SecondLayerJob): string {
   if (j.status === 'completed' && j.operation === 'explain') return explainOutcome(j.result);
   if (j.status === 'completed' && j.operation === 'next_steps') return stepsOutcome(j.result);
-  if (j.status === 'completed') return j.operation === 'rejudge' && j.final_run_id ? `Final run ${j.final_run_id.slice(0, 8)}` : 'Done';
+  if (j.status === 'completed') return j.operation === 'rejudge' && j.final_run_id ? `Final result ${j.final_run_id.slice(0, 8)}` : 'Done';
   if (!j.error_code) return j.detail || '';
   const words = JOB_ERROR[j.error_code] || j.error_code;
   return j.detail && !['cancelled_by_user', 'inference_stopped'].includes(j.error_code) ? `${words} ${j.detail}` : words;
@@ -505,8 +653,8 @@ function jobOutcome(j: SecondLayerJob): string {
  * evidence depth", and "Publish final result" once the college has finished answering. One job runs at a time;
  * the active one shows its progress and can be cancelled. Answer checks start by themselves.
  */
-function SecondLayerJobs({ sprint, runId, progress, onChange, onFinal }: {
-  sprint: Sprint; runId: string; progress?: Layer2Progress; onChange: () => void; onFinal: () => void;
+function SecondLayerJobs({ sprint, runId, progress, onChange, onFinal, autoPublish = null }: {
+  sprint: Sprint; runId: string; progress?: Layer2Progress; onChange: () => void; onFinal: () => void; autoPublish?: boolean | null;
 }) {
   const { can, staff } = useAccess();
   const jobs = useResource<SecondLayerJobList>(() => listSecondLayerJobs(sprint.id, runId), `slj:${runId}`);
@@ -594,6 +742,7 @@ function SecondLayerJobs({ sprint, runId, progress, onChange, onFinal }: {
         </div>
       )}>
       {msg && <Notice tone={msg.tone} onClose={() => setMsg(null)}>{msg.text}</Notice>}
+      <FollowUpStatus progress={p} jobs={list} autoPublish={autoPublish} />
       {!jobs.data?.enabled && <Notice tone="info">{DEMO_MODE ? 'Answer checking is switched off on this server for now, so answers stay unchecked until it is on.' : 'Second-layer jobs are switched off on this server (SECOND_LAYER_JOBS_ENABLED). Answers stay unchecked until they are on.'}</Notice>}
       {confirmReplace && (
         <Notice tone="info">
@@ -642,6 +791,22 @@ function SecondLayerJobs({ sprint, runId, progress, onChange, onFinal }: {
         </details>
       )}
     </Panel>
+  );
+}
+
+/** Staff: where the follow-up questions stand (utils/followUpState.ts), and how planning starts on this server. */
+function FollowUpStatus({ progress, jobs, autoPublish }: { progress?: Layer2Progress; jobs: SecondLayerJob[]; autoPublish: boolean | null }) {
+  const state = followUpState(progress, jobs);
+  const job = latestPlanning(jobs);
+  const tone = state === 'failed' ? 'bad' : state === 'ready' || state === 'closed' || state === 'none_needed' ? 'good' : 'neutral';
+  return (
+    <div className="follow-up-status">
+      <p><b>Follow-up questions:</b> <Pill tone={tone} label={FOLLOW_UP_LABEL[state]} />
+        {state === 'ready' && progress?.questions ? <span className="muted"> {progress.questions} planned</span> : null}
+        {state === 'failed' && job && <span className="muted"> {jobOutcome(job as SecondLayerJob)}</span>}
+        {state === 'none_needed' && <span className="muted"> The planning job finished and found nothing to ask.</span>}</p>
+      {(state === 'not_planned' || state === 'failed') && <p className="muted">{planningHint(autoPublish)}</p>}
+    </div>
   );
 }
 

@@ -10,6 +10,8 @@ import { cancelRun, getQuestions, startRun } from '../services/capability';
 import { newKey } from '../utils/capability';
 import { listSprintGapsPage } from '../services/gaps';
 import { getSprintOverview } from '../services/sprints';
+import { getReviewBatch } from '../services/facts';
+import { reviewTally } from '../utils/reviewBatch';
 import type { Sprint } from '../types/api';
 import { codeOf, errorMessage } from '../utils/errors';
 import { dateTime } from '../utils/format';
@@ -36,13 +38,15 @@ function AssessmentBody({ sprint }: { sprint: Sprint }) {
     const res = await listSprintGapsPage(sprint.id, { gap_type: 'conflict', status: 'open', page_size: 1 });
     return { data: res.data.count };
   }, `ws-conf:${sprint.id}`);
+  // Staff: Facts to settle, for the informational counts (the review batch is staff-only, Q6).
+  const batch = useResource(() => getReviewBatch(sprint.id), `ws-rb:${sprint.id}`, staff);
   const [confirming, setConfirming] = useState(false);
   // A fresh key each time the dialog opens: one run per confirmation, and a second run is never mistaken for the first.
   const [key, setKey] = useState(newKey);
   const [msg, setMsg] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
   const [identity, setIdentity] = useState(false);
 
-  if (cap.loading && !cap.runs.data) return <Loading label="Loading your assessment…" />;
+  if (cap.loading && !cap.runs.data) return <Loading label="Loading the assessment…" />;
   if (cap.error) return <ErrorState error={cap.error} onRetry={() => void cap.runs.refetch()} />;
 
   const docs = overview.data?.documents;
@@ -64,34 +68,34 @@ function AssessmentBody({ sprint }: { sprint: Sprint }) {
 
   const steps: { title: string; text: string; state: StepState; link?: { to: string; label: string } }[] = [
     {
-      title: 'Your documents', state: processed > 0 ? 'done' : 'current',
-      text: processed > 0 ? `${processed} document${processed === 1 ? '' : 's'} read${disagree ? `; ${disagree} fact${disagree === 1 ? '' : 's'} to settle` : ''}.`
-        : 'Send the documents that show your AI practice.',
-      link: { to: pathOf(processed > 0 && disagree ? 'gaps' : 'uploads'), label: processed > 0 && disagree ? 'Settle facts' : 'Documents' },
+      title: 'Documents', state: processed > 0 ? 'done' : 'current',
+      text: processed > 0 ? `${processed} document${processed === 1 ? '' : 's'} read${disagree ? `; ${disagree} open conflict${disagree === 1 ? '' : 's'}` : ''}.`
+        : 'No documents read yet: the college sends the documents that show its AI practice.',
+      link: { to: processed > 0 && disagree ? `${pathOf('gaps')}?type=conflict` : pathOf('uploads'), label: processed > 0 && disagree ? 'Open conflicts' : 'Documents' },
     },
     {
       title: 'Stage 1 result', state: hasResult ? 'done' : cap.running || preparing || processed > 0 ? 'current' : 'waiting',
-      text: cap.running ? 'Reading your documents now. This takes a while; you can leave this page.'
-        : preparing ? 'Your result is being prepared. It appears as soon as its reports are written.'
-        : hasResult ? (final ? 'Done: your documents were read and scored.' : `From your documents: ${whole(score)} out of 100.`) : 'We read your documents against 216 requirements in nine areas.',
+      text: cap.running ? 'Reading the documents now. This takes a while; you can leave this page.'
+        : preparing ? 'The result is being prepared. It appears as soon as its reports are written.'
+        : hasResult ? (final ? 'Done: the documents were read and scored.' : `From the documents: ${whole(score)} out of 100.`) : 'The documents are read against 216 requirements in nine areas.',
     },
     {
       title: 'Follow-up questions', state: final ? 'done' : hasResult ? 'current' : 'waiting',
-      text: final ? 'Closed.' : hasResult ? (asked ? `${asked - open} of ${asked} answered${toCheck ? `, ${toCheck} to check` : ''}. Answers backed by documents can add to your score.` : 'Questions on what your documents show.')
+      text: final ? 'Closed.' : hasResult ? (asked ? `${asked - open} of ${asked} answered${toCheck ? `, ${toCheck} to check` : ''}. Answers backed by documents can add to the score.` : 'Questions on what the documents show.')
         : 'After the Stage 1 result.',
       link: hasResult && !final ? { to: pathOf('questionnaire'), label: open ? 'Answer' : 'Review' } : undefined,
     },
     {
       title: 'Final result', state: final ? (draft ? 'current' : 'done') : 'waiting',
-      text: final ? (draft ? `Draft: ${whole(score)} out of 100, not published yet.` : `Published: ${whole(score)} out of 100.`) : finalWaiting ? 'Being prepared: your final result appears as soon as its reports are written.'
-        : 'Published when you finish the follow-up questions.',
+      text: final ? (draft ? `Draft: ${whole(score)} out of 100, not published yet.` : `Published: ${whole(score)} out of 100.`) : finalWaiting ? 'Being prepared: the final result appears as soon as its reports are written.'
+        : 'Published when the college finishes the follow-up questions.',
       link: final ? { to: pathOf('areas'), label: 'See result' } : undefined,
     },
   ];
 
   const level = hasResult ? levelFor(score) : null;
   const canRun = can('sprint.manage') && cap.enabled && !cap.running;
-  const disagreeText = disagree ? `${disagree} fact${disagree === 1 ? '' : 's'} where your documents disagree ${disagree === 1 ? 'is' : 'are'} not settled yet. ` +
+  const disagreeText = disagree ? `${disagree} fact${disagree === 1 ? '' : 's'} where the documents disagree ${disagree === 1 ? 'is' : 'are'} not settled yet. ` +
     'The assessment reads the documents as they are now, so settle them first if you can. ' : '';
 
   return (
@@ -99,11 +103,12 @@ function AssessmentBody({ sprint }: { sprint: Sprint }) {
       {msg && <Notice tone={msg.tone} onClose={() => setMsg(null)}>{msg.text}</Notice>}
       {identity && (
         <Notice tone="error" onClose={() => setIdentity(false)}>
-          The assessment did not start, and nothing was spent. Your documents name the institution differently from its
+          The assessment did not start, and nothing was spent. The documents name the institution differently from its
           profile, so first say which institution they belong to: it is the first question in{' '}
           <Link to={`${pathOf('questionnaire')}?tab=facts`}>the facts check</Link>. Then run the assessment again.
         </Notice>
       )}
+      <p className="muted" style={{ marginBottom: 12 }}>College: <strong>{sprint.institution_name || 'not named'}</strong></p>
       <div className="ws-steps" role="list">
         {steps.map((s, i) => (
           <div key={s.title} role="listitem" className={`ws-step ${s.state}`}>
@@ -121,8 +126,8 @@ function AssessmentBody({ sprint }: { sprint: Sprint }) {
         <section className="surface surface-pad">
           {cap.running ? (
             <>
-              <h2>Your assessment is running</h2>
-              <p className="muted" style={{ marginTop: 8 }}>Started {dateTime(cap.newest?.created_at)}. We are reading your documents against each requirement and quoting what we find. This page updates by itself.</p>
+              <h2>The assessment is running</h2>
+              <p className="muted" style={{ marginTop: 8 }}>Started {dateTime(cap.newest?.created_at)}. The documents are being read against each requirement and quoting what we find. This page updates by itself.</p>
               <div className="meter" style={{ marginTop: 18 }}><i style={{ width: '45%' }} className="ws-pulse" /></div>
               {can('sprint.manage') && cap.newest && (
                 <button className="secondary-button" style={{ marginTop: 18 }} onClick={async () => {
@@ -133,14 +138,14 @@ function AssessmentBody({ sprint }: { sprint: Sprint }) {
             </>
           ) : preparing ? (
             <>
-              <h2>Your result is being prepared</h2>
-              <p className="muted" style={{ marginTop: 8 }}>Your documents have been read. Your result appears on your Overview as soon as its reports are written.</p>
+              <h2>The result is being prepared</h2>
+              <p className="muted" style={{ marginTop: 8 }}>The documents have been read. The result appears on the college's Overview as soon as its reports are written.</p>
             </>
           ) : hasResult && level ? (
             <>
               <div className="ws-row" style={{ justifyContent: 'space-between' }}>
-                <h2>{final ? 'Your final result' : 'Your Stage 1 result'}</h2>
-                {draft ? <span className="tag amber">Draft, not published</span> : <span className="tag">{final ? 'Final' : 'From your documents'}</span>}
+                <h2>{final ? 'Final result' : 'Stage 1 result'}</h2>
+                {draft ? <span className="tag amber">Draft, not published</span> : <span className="tag">{final ? 'Final' : 'From the documents'}</span>}
               </div>
               <div className="ws-row" style={{ marginTop: 16, gap: 18 }}>
                 <span className="ws-big-number">{whole(score)}</span>
@@ -148,7 +153,7 @@ function AssessmentBody({ sprint }: { sprint: Sprint }) {
               </div>
               <p className="muted" style={{ marginTop: 12 }}>{level.meaning}</p>
               <div className="ws-row" style={{ marginTop: 18 }}>
-                <Link className="primary-action" to={pathOf(final ? 'areas' : open ? 'questionnaire' : 'areas')}>{final ? 'See your result' : open ? 'Answer the follow-up questions' : 'See your result'}</Link>
+                <Link className="primary-action" to={pathOf(final ? 'areas' : open ? 'questionnaire' : 'areas')}>{final ? 'See the result' : open ? 'Open the follow-up questions' : 'See the result'}</Link>
                 <Link className="secondary-button" to={pathOf('reports')}>Reports</Link>
                 {staff && canRun && <button className="secondary-button" onClick={() => { setKey(newKey()); setConfirming(true); }}>Run the assessment again</button>}
               </div>
@@ -156,13 +161,13 @@ function AssessmentBody({ sprint }: { sprint: Sprint }) {
             </>
           ) : (
             <>
-              <h2>Run your assessment</h2>
-              <p className="muted" style={{ marginTop: 8 }}>We read every document you sent against 216 requirements in nine areas of AI readiness, and name the document and page behind each finding. You get your Stage 1 result, then follow-up questions to complete it.</p>
+              <h2>Run the assessment</h2>
+              <p className="muted" style={{ marginTop: 8 }}>Every document the college sent is read against 216 requirements in nine areas of AI readiness, with the document and page behind each finding. The college gets its Stage 1 result, then follow-up questions to complete it.</p>
               {failed && <Notice tone="error">The last attempt could not finish, so nothing was published. You can run it again.</Notice>}
               {disagree > 0 && <Notice tone="info">{disagreeText}<Link to={pathOf('gaps')}>Settle them</Link></Notice>}
               {canRun ? <button className="primary-action" style={{ marginTop: 16 }} disabled={processed === 0} onClick={() => { setKey(newKey()); setConfirming(true); }}>Run the assessment</button>
                 : !cap.enabled ? <p className="muted" style={{ marginTop: 12 }}>Assessments are switched off on this server for now.</p> : null}
-              {processed === 0 && <p className="muted" style={{ marginTop: 10 }}>Send your documents first.</p>}
+              {processed === 0 && <p className="muted" style={{ marginTop: 10 }}>No documents have been read yet.</p>}
             </>
           )}
         </section>
@@ -170,14 +175,15 @@ function AssessmentBody({ sprint }: { sprint: Sprint }) {
         <aside className="surface surface-pad">
           <h2>How it works</h2>
           <ol className="ws-plain-list" style={{ marginTop: 12 }}>
-            <li><strong>Your documents are the evidence.</strong> A requirement counts when a document shows it; every finding names the document and page it rests on.</li>
+            <li><strong>The documents are the evidence.</strong> A requirement counts when a document shows it; every finding names the document and page it rests on.</li>
             <li><strong>Part of the credit is held.</strong> At Stage 1 a quarter of the credit for each requirement in place is held until a follow-up answer, with a document, shows how widely and how regularly it is done.</li>
-            <li><strong>Nothing missing lowers your score.</strong> A requirement we did not find may still exist: send the document and it can be counted.</li>
+            <li><strong>Nothing missing lowers the score.</strong> A requirement we did not find may still exist: send the document and it can be counted.</li>
             <li><strong>Five levels, one star for every 20 points</strong>, from Emerging to Leading.</li>
           </ol>
         </aside>
       </div>
 
+      {staff && <ReviewCounts conflicts={disagree} tally={batch.data?.started ? reviewTally(batch.data) : null} />}
       {staff && <PublishPanel sprintId={sprint.id} cap={cap} />}
 
       {confirming && (
@@ -185,7 +191,7 @@ function AssessmentBody({ sprint }: { sprint: Sprint }) {
           title="Run the assessment?"
           description={hasResult && staff
             ? `${disagreeText}This starts a new run on the documents as they are now. What the college sees changes only when a result is published.`
-            : `${disagreeText}We read the documents you have sent so far. Documents you send later can be added through the follow-up questions.`}
+            : `${disagreeText}The documents sent so far are read. Documents sent later can be added through the follow-up questions.`}
           fields={[]}
           confirmLabel="Run the assessment"
           onSubmit={async () => {
@@ -206,5 +212,36 @@ function AssessmentBody({ sprint }: { sprint: Sprint }) {
         />
       )}
     </>
+  );
+}
+
+/**
+ * Staff: two separate counts, for information only (they change no Run or Publish check, including the
+ * different-institution check): open conflicts in Conflicts and gaps, and unanswered Facts to settle. Deferred and
+ * Cannot establish are recorded decisions, not unanswered.
+ */
+function ReviewCounts({ conflicts, tally }: { conflicts: number; tally: ReturnType<typeof reviewTally> | null }) {
+  return (
+    <section className="surface surface-pad review-counts" style={{ marginTop: 24 }}>
+      <h2>Before you run or publish</h2>
+      <p className="muted">For information: these counts do not stop a run or a publication.</p>
+      <div className="ws-row" style={{ marginTop: 12, gap: 24, flexWrap: 'wrap' }}>
+        <div>
+          <strong className="ws-count">{conflicts}</strong> open conflict{conflicts === 1 ? '' : 's'}
+          {' '}<Link className="text-btn" to={`${pathOf('gaps')}?type=conflict`}>Conflicts and gaps <Icon name="chevron" size={13} /></Link>
+        </div>
+        <div>
+          <strong className="ws-count">{tally ? tally.unanswered : '—'}</strong> unanswered in Facts to settle
+          {tally && (tally.deferred > 0 || tally.cannotEstablish > 0) && (
+            <small className="muted"> ({tally.deferred} deferred, {tally.cannotEstablish} cannot establish: recorded decisions)</small>
+          )}
+          {tally && tally.settledElsewhere + tally.changed > 0 && (
+            <small className="muted"> ({tally.settledElsewhere + tally.changed} closed without an answer: facts settled or changed since)</small>
+          )}
+          {!tally && <small className="muted"> (review not started)</small>}
+          {' '}<Link className="text-btn" to={`${pathOf('questionnaire')}?tab=facts`}>Facts to settle <Icon name="chevron" size={13} /></Link>
+        </div>
+      </div>
+    </section>
   );
 }

@@ -300,7 +300,10 @@ a.feature-card:hover, a.feature-card:focus-visible, .sequence-card:hover, .seque
 .notice-close { border: 0; background: transparent; font-size: 20px; line-height: 1; }
 /* Dummy sections: sample content for features with no backend API, always visibly marked. */
 .dummy { margin: 0 0 var(--s4); border: 1px dashed var(--line-300); background: repeating-linear-gradient(135deg, var(--canvas) 0 12px, var(--line-100) 12px 24px); }
-.dummy-head { display: flex; gap: var(--s2); align-items: flex-start; padding: var(--s2) var(--s3); font-size: 14px; }
+.dummy-head { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: flex-start; padding: var(--s2) var(--s3); font-size: 14px; }
+/* In a narrow panel the title and note drop below the two labels instead of shrinking to a word per line (16 Dec 2026). */
+.dummy-head > .status { flex: none; }
+.dummy-head > div { flex: 1 1 240px; min-width: 0; }
 .dummy-head strong { display: block; margin-bottom: 3px; }
 .dummy-head p { margin: 0; color: var(--muted); line-height: 1.5; }
 .dummy-body { padding: 0 var(--s3) var(--s3); opacity: .78; }
@@ -797,3 +800,28 @@ table th { font-size: 11px; font-weight: 550; color: var(--muted); background: #
 
 /* Question text: readable, not a headline */
 .question-text { white-space: pre-line; font-size: 15px; font-weight: 500; line-height: 1.65; color: var(--ink); }
+
+/* Audit recommendations (16 Dec 2026): a narrower recommendation column with a one-sentence summary ("View detail"
+   opens the rest), fixed widths for the five short columns, and Edit / Accept / Hide on one line. */
+.audit-recs .data-table { table-layout: fixed; width: 100%; }
+.audit-recs .data-table td, .audit-recs .data-table th { word-break: normal; overflow-wrap: normal; hyphens: none; vertical-align: top; }
+.audit-recs .data-table th:nth-child(1), .audit-recs .data-table td:nth-child(1) { width: 34%; }
+.audit-recs .data-table th:nth-child(2), .audit-recs .data-table td:nth-child(2) { width: 16%; overflow-wrap: break-word; }
+.audit-recs .data-table th:nth-child(3), .audit-recs .data-table td:nth-child(3) { width: 104px; }
+.audit-recs .data-table th:nth-child(4), .audit-recs .data-table td:nth-child(4) { width: 96px; white-space: nowrap; }
+.audit-recs .data-table th:nth-child(5), .audit-recs .data-table td:nth-child(5) { width: 80px; white-space: nowrap; }
+.audit-recs .data-table th:nth-child(6), .audit-recs .data-table td:nth-child(6) { width: 92px; }
+.audit-recs.with-actions .data-table th:nth-child(7), .audit-recs.with-actions .data-table td:nth-child(7) { width: 232px; }
+.audit-recs:not(.with-actions) .data-table th:nth-child(1), .audit-recs:not(.with-actions) .data-table td:nth-child(1) { width: 44%; }
+.audit-recs .row-actions { flex-direction: row; flex-wrap: nowrap; gap: 6px; }
+.audit-recs .row-actions button { min-height: 30px; padding: 0 10px; font-size: 13px; white-space: nowrap; }
+.audit-recs .audit-recs-more { margin-top: 4px; font-size: 13px; font-weight: 600; }
+
+/* Documents › Assigned to you: filter row and the item panel (16 Dec 2026). */
+.assigned-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 16px 0; }
+.assigned-settled { display: inline-flex; align-items: center; gap: 8px; margin-left: 8px; color: var(--muted, #667); cursor: pointer; }
+.assigned-settled input { margin: 0; }
+.assigned-status { margin: 8px 0 12px; }
+.assigned-upload { min-height: 0; padding: 20px; }
+.assigned-upload strong { margin: 0 0 4px; }
+.assigned-upload .upload-controls { justify-content: flex-start; align-items: center; margin-top: 12px; }

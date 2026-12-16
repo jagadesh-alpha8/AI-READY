@@ -2,7 +2,7 @@ from datetime import date
 
 from rest_framework import serializers
 
-from .models import EvidenceRequest, EvidenceRequestDocument, EvidenceRequestEvent
+from .models import EvidenceAssignmentNotification, EvidenceRequest, EvidenceRequestDocument, EvidenceRequestEvent
 
 
 def _name(user):
@@ -146,6 +146,16 @@ class EvidenceRequestCreateSerializer(serializers.Serializer):
     comment = serializers.CharField(required=False, allow_blank=True, default='')
     assigned_to = serializers.UUIDField(required=False, allow_null=True)
     due_date = serializers.DateField(required=False, allow_null=True)
+    #: Sent by the Facts to check "Insufficient" dialog: that form must name an assignee and a due date. Callers
+    #: that leave it out keep both optional, as before (who may be assigned, and the date, are checked either way).
+    require_assignment = serializers.BooleanField(required=False, default=False, write_only=True)
+
+    def validate(self, attrs):
+        if attrs.get('require_assignment'):
+            missing = {k: 'This field is required.' for k in ('assigned_to', 'due_date') if not attrs.get(k)}
+            if missing:
+                raise serializers.ValidationError(missing)
+        return attrs
 
     def resolved_description(self):
         d = self.validated_data
@@ -192,3 +202,69 @@ class AssigneeSerializer(serializers.Serializer):
 
     def get_name(self, obj):
         return obj.get_full_name() or obj.email
+
+
+class AssignedEvidenceSubmissionSerializer(serializers.ModelSerializer):
+    """What the assignee sees of the evidence already sent for their request: no AI assessment, no review notes."""
+    document_filename = serializers.SerializerMethodField()
+    submitted_by_name = serializers.SerializerMethodField()
+
+    class Meta:
+        model = EvidenceRequestDocument
+        fields = ['id', 'document_filename', 'submitted_text', 'source_context', 'note', 'submitted_by_name',
+                  'created_at']
+        read_only_fields = fields
+
+    def get_document_filename(self, obj):
+        d = obj.document
+        return (d.original_filename or d.title) if d else None
+
+    def get_submitted_by_name(self, obj):
+        u = obj.submitted_by
+        return (u.get_full_name() or u.email) if u else None
+
+
+class AssignedEvidenceRequestSerializer(serializers.ModelSerializer):
+    """An evidence request as its IQAC Coordinator assignee sees it (flow audit, Section B): what is needed, why, by
+    when, and what they have sent. No fact value, reviewer controls or other people's tasks."""
+    status_label = serializers.CharField(source='get_status_display', read_only=True)
+    fact_field_name = serializers.CharField(source='fact.field_name', read_only=True)
+    sprint_name = serializers.CharField(source='sprint.name', read_only=True)
+    requested_by_name = serializers.SerializerMethodField()
+    overdue = serializers.SerializerMethodField()
+    can_submit = serializers.SerializerMethodField()
+    submissions = AssignedEvidenceSubmissionSerializer(source='evidence', many=True, read_only=True)
+
+    class Meta:
+        model = EvidenceRequest
+        fields = ['id', 'status', 'status_label', 'fact_field_name', 'sprint', 'sprint_name', 'evidence_needed',
+                  'reason', 'description', 'due_date', 'overdue', 'requested_by_name', 'can_submit', 'submissions',
+                  'created_at', 'updated_at']
+        read_only_fields = fields
+
+    def get_requested_by_name(self, obj):
+        u = obj.requested_by
+        return (u.get_full_name() or u.email) if u else None
+
+    def get_overdue(self, obj):
+        return bool(obj.due_date and obj.status in EvidenceRequest.UNRESOLVED and obj.due_date < date.today())
+
+    def get_can_submit(self, obj):
+        # Open or returned for more: the assignee may send evidence. Once sent, staff review it.
+        return obj.status in (EvidenceRequest.Status.OPEN, EvidenceRequest.Status.RETURNED)
+
+
+class EvidenceNotificationSerializer(serializers.ModelSerializer):
+    request_id = serializers.UUIDField(source='request.id', read_only=True)
+    fact_field_name = serializers.CharField(source='request.fact.field_name', read_only=True)
+    link = serializers.SerializerMethodField()
+
+    class Meta:
+        model = EvidenceAssignmentNotification
+        fields = ['id', 'request_id', 'fact_field_name', 'evidence_needed', 'due_date', 'link', 'created_at',
+                  'read_at']
+        read_only_fields = fields
+
+    def get_link(self, obj):
+        # The page of the new frontend that lists the assignee's requests, opened at this one.
+        return f'/evidence-requested?request={obj.request_id}'

@@ -23,9 +23,16 @@ export const SECTIONS: Section[] = [
   { key: 'documents', icon: 'folder', label: 'Documents', eyebrow: 'Your documents', title: 'Your documents',
     text: 'The documents you sent, and a search across them.',
     // Q6 (4 Dec 2026): Requests, Facts to check and Conflicts and gaps are staff-only until they are rebuilt.
-    tabs: [{ page: 'uploads', label: 'Documents' }, { page: 'requests', label: 'Requests', staff: true },
+    // Processing sits right after Documents: documents are read before anything below can be checked.
+    // Requested from you is the IQAC Coordinator's own (utils/access.ts): staff do not see it.
+    tabs: [{ page: 'uploads', label: 'Documents' }, { page: 'assigned', label: 'Requested from you', title: 'Evidence requested from you',
+      text: 'What InGage needs from you to check a figure, by when, and what you have sent.' },
+      { page: 'assignedwork', label: 'Assigned to you', title: 'Assigned to you',
+        text: 'Facts and conflicts InGage assigned to you: the values, where each was found, and the document to send.' },
+      { page: 'processing', label: 'Processing', staff: true },
+      { page: 'requests', label: 'Requests', staff: true },
       { page: 'review', label: 'Facts to check', staff: true }, { page: 'gaps', label: 'Conflicts and gaps', staff: true },
-      { page: 'processing', label: 'Processing', staff: true }, { page: 'verification', label: 'Verification', staff: true },
+      { page: 'verification', label: 'Verification', staff: true },
       { page: 'aiqif', label: 'AI-QIF mapping', staff: true }, { page: 'evidence', label: 'Catalogue', staff: true },
       { page: 'copilot', label: 'Search your documents', hidden: true, title: 'Search your documents',
         text: 'Find passages in the documents you sent. Every passage names its document and page.' }] },
@@ -37,7 +44,8 @@ export const SECTIONS: Section[] = [
       { page: 'missed', label: 'Send a document we missed', title: 'Send a document we missed',
         text: 'A document you think the assessment missed. It is read against the areas you choose, and any others it bears on.' },
       { page: 'assessment', label: 'Run and publish', staff: true, title: 'Run and publish', text: 'Run the assessment, and choose which result the college sees.' },
-      { page: 'baseline', label: 'Baseline approval', staff: true }] },
+      // Baseline approval is not an AI-READY step (16 Dec 2026): the tab is hidden; its screen and address still work.
+      { page: 'baseline', label: 'Baseline approval', staff: true, hidden: true }] },
   { key: 'results', icon: 'chart', label: 'Results', eyebrow: 'Your result', title: 'The nine areas',
     text: '',   // No intro line under the heading (15 Dec 2026).
     tabs: [{ page: 'areas', label: 'Areas' },
@@ -62,8 +70,7 @@ export const SECTIONS: Section[] = [
   { key: 'manage', icon: 'settings', label: 'Manage', eyebrow: 'InGage staff', title: 'Manage the platform', staff: true,
     text: 'Institutions, assessment standards and platform settings.',
     tabs: [{ page: 'institutions', label: 'Institutions' }, { page: 'onboarding', label: 'New institution' },
-      { page: 'assessmentsetup', label: 'Assessment standards' }, { page: 'admin', label: 'Platform settings' },
-      { page: 'apistatus', label: 'System status' }] },
+      { page: 'assessmentsetup', label: 'Assessment standards' }, { page: 'admin', label: 'Platform settings' }] },
   { key: 'help', icon: 'help', label: 'Help', eyebrow: 'Support', title: 'Help and guidance',
     text: 'How the assessment works, and where to find each part of it.', tabs: [{ page: 'help', label: 'Help' }] },
 ];

@@ -2,12 +2,14 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { pathOf } from '../navigation';
 import { ActionDialog, Notice } from '../components/ui';
+import { ReportStates } from '../components/ReportStates';
 import type { useCapability } from '../hooks/useCapability';
 import { useResource } from '../hooks/useResource';
-import { getReportReadiness, publishResult, startSecondLayerJob, type SecondLayerOperation } from '../services/capability';
+import { getReportReadiness, listRuns, publishResult, startSecondLayerJob, type SecondLayerOperation } from '../services/capability';
 import type { Job, ReportReadiness } from '../types/capability';
 import { newKey } from '../utils/capability';
 import { errorMessage } from '../utils/errors';
+import { reportStatesNote } from '../utils/reportStates';
 import { dateTime } from '../utils/format';
 
 type Cap = ReturnType<typeof useCapability>;
@@ -27,7 +29,36 @@ const JOB_TEXT: Record<string, { label: string; text: string }> = {
 export function PublishPanel({ sprintId, cap }: { sprintId: string; cap: Cap }) {
   const [pending, setPending] = useState<Pending | null>(null);
   const [msg, setMsg] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
-  const completed = (cap.runs.data?.results || []).filter((r) => r.status === 'completed').slice(0, 6);
+  // The compact view: the six newest completed results. "Show older runs" shows the rest of the first page, then
+  // reads the next pages of the same run list (GET .../capability-runs?page=N), one page at a time.
+  const firstPage = (cap.runs.data?.results || []).filter((r) => r.status === 'completed');
+  const [expanded, setExpanded] = useState(false);
+  const [older, setOlder] = useState<Job[]>([]);
+  const [nextPage, setNextPage] = useState<number | null>(null);
+  const [loadingOlder, setLoadingOlder] = useState(false);
+  const allLoaded = [...firstPage, ...older.filter((r) => r.status === 'completed' && !firstPage.some((f) => f.id === r.id))];
+  const completed = expanded ? allLoaded : firstPage.slice(0, 6);
+  const morePages = expanded ? nextPage !== null : !!cap.runs.data?.next;
+  const hasOlder = !expanded ? firstPage.length > 6 || !!cap.runs.data?.next : morePages;
+  const showOlder = async () => {
+    if (!expanded) {
+      setExpanded(true);
+      setNextPage(cap.runs.data?.next ? 2 : null);
+      if (firstPage.length > 6) return;   // the rest of the first page first
+    }
+    const page = expanded ? nextPage : cap.runs.data?.next ? 2 : null;
+    if (!page) return;
+    setLoadingOlder(true);
+    try {
+      const res = await listRuns(sprintId, page);
+      setOlder((o) => [...o, ...res.data.results]);
+      setNextPage(res.data.next ? page + 1 : null);
+    } catch (e) {
+      setMsg({ tone: 'error', text: errorMessage(e) });
+    } finally {
+      setLoadingOlder(false);
+    }
+  };
   const published = cap.published;
   const automatic = !!cap.runs.data?.auto_publish;
 
@@ -63,11 +94,20 @@ export function PublishPanel({ sprintId, cap }: { sprintId: string; cap: Cap }) 
       {msg && <Notice tone={msg.tone} onClose={() => setMsg(null)}>{msg.text}</Notice>}
       {!completed.length ? <p className="muted">No completed result yet.</p> : (
         <div className="ws-publish-list">
-          {completed.map((run) => (
+          {completed.map((run, i) => (
+            // The six newest (and the published one) check their reports at once; an older row on request, so
+            // "Show older runs" never sends one request per run.
             <PublishRow key={run.id} sprintId={sprintId} run={run} current={published?.run_id === run.id}
+              checkNow={i < 6 || published?.run_id === run.id}
               onPublish={() => setPending({ kind: 'publish', run })}
               onWrite={(operation) => setPending({ kind: 'write', run, operation })} />
           ))}
+        </div>
+      )}
+      {(hasOlder || expanded) && (
+        <div className="ws-row" style={{ marginTop: 12 }}>
+          {hasOlder && <button className="secondary-button" disabled={loadingOlder} onClick={() => void showOlder()}>{loadingOlder ? 'Loading…' : 'Show older runs'}</button>}
+          {expanded && <button className="link-button" onClick={() => { setExpanded(false); setOlder([]); setNextPage(null); }}>Show fewer</button>}
         </div>
       )}
       {pending && (
@@ -89,10 +129,12 @@ export function PublishPanel({ sprintId, cap }: { sprintId: string; cap: Cap }) 
   );
 }
 
-function PublishRow({ sprintId, run, current, onPublish, onWrite }: {
-  sprintId: string; run: Job; current: boolean; onPublish: () => void; onWrite: (operation: SecondLayerOperation) => void;
+function PublishRow({ sprintId, run, current, checkNow, onPublish, onWrite }: {
+  sprintId: string; run: Job; current: boolean; checkNow: boolean; onPublish: () => void; onWrite: (operation: SecondLayerOperation) => void;
 }) {
-  const readiness = useResource<ReportReadiness>(() => getReportReadiness(sprintId, run.id), `ws-ready:${run.id}`);
+  const [asked, setAsked] = useState(false);
+  const check = checkNow || asked;
+  const readiness = useResource<ReportReadiness>(() => getReportReadiness(sprintId, run.id), `ws-ready:${run.id}`, check);
   const r = readiness.data;
   const steps = r?.next_steps;
   // The reasons say which text is missing, out of date or on plain wording (publication.readiness).
@@ -102,11 +144,18 @@ function PublishRow({ sprintId, run, current, onPublish, onWrite }: {
     <div className="ws-publish-row">
       <div>
         <strong>{run.stage === 'final' ? 'Final result' : 'Stage 1 result'}</strong> <small>{dateTime(run.created_at)} · {run.id.slice(0, 8)}</small>
-        {current && <span className="tag" style={{ marginLeft: 8 }}>Published</span>}
-        {readiness.loading && !r ? <p className="muted">Checking the reports…</p> : readiness.error ? <p className="muted">{errorMessage(readiness.error)}</p> : r && (
-          r.ready ? <p className="muted">Reports ready for the college.{steps ? ` ${steps.written_steps} of ${steps.steps} steps written.` : ''}</p> : (
-            <p className="muted"><span className="tag amber">Draft</span> {r.reasons.join(' ')}</p>
-          ))}
+        {/* Report readiness (GET .../report-readiness) and publication, as two separate states (16 Dec 2026). */}
+        {check && !readiness.error
+          ? <ReportStates ready={r ? r.ready : null} published={current} checking={readiness.loading && !r} writing={!!r?.preparation?.running} />
+          : <ReportStates ready={null} published={current} publicationOnly />}
+        {!check ? <p className="muted"><button className="link-button" onClick={() => setAsked(true)}>Check its reports</button></p>
+          : readiness.error ? <p className="muted">{errorMessage(readiness.error)}</p> : r && (
+          <>
+            <p className="muted">{reportStatesNote(r.ready, current)}</p>
+            {r.ready ? (steps && <p className="muted">{steps.written_steps} of {steps.steps} steps written.</p>)
+              : <p className="muted"><span className="tag amber">Draft</span> {r.reasons.join(' ')}</p>}
+          </>
+        )}
         {r?.warnings.map((w) => <p key={w} className="muted" style={{ fontSize: 12 }}>{w}</p>)}
       </div>
       <div className="ws-row">

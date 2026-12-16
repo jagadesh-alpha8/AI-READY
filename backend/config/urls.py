@@ -22,6 +22,7 @@ urlpatterns = [
     path('api/v1/evidence-requests', include('apps.facts.evidence_urls')),
     path('api/v1/fact-corrections', include('apps.facts.correction_urls')),
     path('api/v1/gaps', include('apps.gaps.urls')),
+    path('api/v1/assigned-to-me', include('apps.facts.assigned_urls')),
     path('api/v1/scoring', include('apps.scoring.urls')),
     path('api/v1/recommendations', include('apps.recommendations.urls')),
     path('api/v1/reports', include('apps.reports.urls')),

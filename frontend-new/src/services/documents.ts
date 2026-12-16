@@ -48,3 +48,24 @@ export const cancelExtractionJob = (id: string) => http.post<ExtractionJob>(`/ex
 /** Run a failed or stopped job again, as the same row. */
 export const processExtractionJob = (id: string) => http.post<ExtractionJob>(`/extraction-jobs/${id}/process`);
 export const deleteExtractionJob = (id: string) => http.delete(`/extraction-jobs/${id}`);
+
+/**
+ * Opens a stored document in a new tab through the same authenticated download (Assessment Evidence, 16 Dec 2026),
+ * at the cited page for a PDF (#page=N). The tab opens inside the click so a popup blocker allows it; it is closed
+ * again if the file can't be fetched. Throws the request error (403, 404) to the caller.
+ */
+export async function openDocument(id: string, mime: string, page?: number | null) {
+  const tab = window.open('', '_blank');
+  if (!tab) throw new Error('preview-blocked');
+  try {
+    tab?.document.write('<!doctype html><title>Opening the document</title><p style="font:16px system-ui,sans-serif;margin:40px;color:#26332c">Opening the document…</p>');
+    const res = await http.get<Blob>(`/documents/${id}/download`, { responseType: 'blob' });
+    const blob = mime ? new Blob([res.data], { type: mime }) : res.data;
+    const url = URL.createObjectURL(blob) + (page && /pdf/.test(mime) ? `#page=${page}` : '');
+    tab.location.href = url;
+    setTimeout(() => URL.revokeObjectURL(url.split('#')[0]), 5 * 60_000);
+  } catch (e) {
+    tab?.close();
+    throw e;
+  }
+}

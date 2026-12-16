@@ -46,6 +46,10 @@ export function useResource<T>(loader: () => Promise<AxiosResponse<T> | { data: 
 
   useEffect(() => {
     if (!enabled) {
+      // Nothing to load now (e.g. another college's assessment has no run yet): drop what an earlier key loaded,
+      // so the previous college's data is never shown under this one (16 Dec 2026).
+      ++requestId.current;
+      setData(null);
       setLoading(false);
       return;
     }

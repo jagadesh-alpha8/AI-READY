@@ -51,7 +51,6 @@ export const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
     { key: 'institutions', icon: '⌂', label: 'Institutions' },
     { key: 'assessmentsetup', icon: '⚙', label: 'Assessment setup' },
     { key: 'admin', icon: '⚙', label: 'Platform settings' },
-    { key: 'apistatus', icon: '◑', label: 'Backend status' },
   ] },
 ];
 
@@ -77,6 +76,8 @@ export const PAGE_META: Record<PageKey, [eyebrow: string, title: string, text: s
   profile: ['Foundation', 'Institution profile', 'Define institution type, regulatory context, programmes and applicability before assessment.'],
   sprint: ['Assessment', 'Sprint setup', 'Confirm scope, dates, coordinators, response owners and the evidence collection plan.'],
   requests: ['Assessment', 'Data requests', 'Track every requested input, responsible owner, due date and response status.'],
+  assigned: ['Assessment', 'Evidence requested from you', 'What InGage needs from you, by when, and what you have sent.'],
+  assignedwork: ['Assessment', 'Assigned to you', 'Facts and conflicts InGage assigned to you: the values, where each was found, and the document to send.'],
   uploads: ['Assessment', 'Upload and processing', 'Submit institutional documents and data for secure extraction and classification.'],
   evidence: ['Evidence intelligence', 'Evidence catalogue', 'See what the platform extracted, where it came from and which requirements it may support.'],
   review: ['Evidence intelligence', 'Evidence review', 'Verify extracted facts, resolve contradictions and approve evidence for assessment.'],
@@ -104,7 +105,6 @@ export const PAGE_META: Record<PageKey, [eyebrow: string, title: string, text: s
   questionnaire: ['Assessment', 'Questionnaire', 'One item at a time: first the review items on the evidence, then, after the Stage 1 result, follow-up questions and any evidence we may have missed.'],
   actions: ['Recommendations', 'Recommended actions', 'Grounded advice for the latest assessment, with an owner, feasibility and status for every action.'],
   plancompare: ['Recommendations', 'Check your own plan', "Paste your AI plan: see which actions would raise your score once done, which wouldn't yet, and what we would change. A limited number of checks per assessment."],
-  apistatus: ['Review', 'Backend status', 'Which screens are fully live, which show sample data waiting for an API, and which wait for a backend decision.'],
   institutions: ['Administration', 'Institutions', 'Manage colleges, their coordinators, departments, systems and leaders, and archive or delete them.'],
   assessmentsetup: ['Benchmark governance', 'Assessment setup', 'Plan templates, benchmark score weights and the college profiles that decide which benchmarks apply.'],
   areas: ['Results', 'Areas', 'The nine areas: what is in place, what is not, and the recommended next step in each.'],
@@ -129,7 +129,7 @@ if (DEMO_MODE) {
 export const PATHS: Partial<Record<PageKey, string>> = {
   overview: '/', profile: '/institution', team: '/people', uploads: '/documents', copilot: '/search',
   questionnaire: '/follow-up-questions', missed: '/send-a-document', areas: '/results', actions: '/first-steps',
-  plancompare: '/check-your-plan', goals: '/goals-and-tasks',
+  plancompare: '/check-your-plan', goals: '/goals-and-tasks', assigned: '/evidence-requested', assignedwork: '/assigned-to-you',
 };
 export const pathOf = (key: PageKey) => PATHS[key] ?? `/${key}`;
 

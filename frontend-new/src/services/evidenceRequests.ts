@@ -1,6 +1,6 @@
 import { http } from './http';
 import type { EvidenceRequest, EvidenceRequestSummary } from '../types/api';
-import type { EvidenceAssignee, EvidenceDecision, EvidenceRequestDetail } from '../types/workflow';
+import type { AssignedEvidenceRequest, EvidenceAssignee, EvidenceDecision, EvidenceNotification, EvidenceRequestDetail } from '../types/workflow';
 import { cleanParams } from '../utils/params';
 
 export interface EvidenceRequestFilters {
@@ -46,3 +46,19 @@ export const reviewEvidenceRequest = (id: string, body: { decision: EvidenceDeci
 /** Retry a failed AI assessment of one submission; the result stays advisory. */
 export const retryEvidenceAssessment = (id: string, evidenceId: string) =>
   http.post<EvidenceRequestDetail>(`/evidence-requests/${id}/evidence/${evidenceId}/retry-assessment`);
+
+// -- The IQAC Coordinator's own requests (flow audit, Section B): only those assigned to them, in their institution.
+export const listAssignedEvidence = () => http.get<AssignedEvidenceRequest[]>('/evidence-requests/assigned');
+export const getAssignedEvidence = (id: string) => http.get<AssignedEvidenceRequest>(`/evidence-requests/assigned/${id}`);
+/** The assignee sends one file, or text with its source; the usual processing and staff review follow. */
+export function submitAssignedEvidence(id: string, body: { file?: File | null; submitted_text?: string; source_context?: string; note?: string }) {
+  const form = new FormData();
+  if (body.file) form.append('file', body.file);
+  if (body.submitted_text) form.append('submitted_text', body.submitted_text);
+  if (body.source_context) form.append('source_context', body.source_context);
+  form.append('note', body.note || '');
+  return http.post<AssignedEvidenceRequest>(`/evidence-requests/assigned/${id}/submit`, form);
+}
+export const listEvidenceNotifications = () =>
+  http.get<{ unread: number; results: EvidenceNotification[] }>('/evidence-requests/notifications');
+export const readEvidenceNotification = (id: string) => http.post<EvidenceNotification>(`/evidence-requests/notifications/${id}/read`);

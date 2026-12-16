@@ -1,0 +1,26 @@
+/* Assessment setup page only (pages/SprintSetup.tsx, 16 Dec 2026). */
+
+/* The five journey steps in one row where the panel is wide enough; a column on narrow screens. */
+.ws .timeline.setup-timeline { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; position: relative; }
+.ws .timeline.setup-timeline li { flex-direction: column; align-items: center; text-align: center; gap: 6px; font-size: 13px;
+  line-height: 1.3; position: relative; min-width: 0; overflow-wrap: anywhere; }
+.ws .timeline.setup-timeline li > span { width: 26px; height: 26px; flex: 0 0 auto; background: var(--surface, #fff); position: relative; z-index: 1; }
+/* The line joining the steps, solid up to the current one. */
+.ws .timeline.setup-timeline li:not(:first-child)::before { content: ''; position: absolute; top: 13px; right: 50%; width: 100%;
+  height: 2px; background: var(--line); }
+.ws .timeline.setup-timeline li.done::before, .ws .timeline.setup-timeline li.current::before { background: var(--brand); }
+.ws .timeline.setup-timeline em { font-style: normal; }
+
+@media (max-width: 1180px) and (min-width: 901px) {
+  .ws .timeline.setup-timeline li { font-size: 12px; }
+}
+@media (max-width: 560px) {
+  .ws .timeline.setup-timeline { grid-template-columns: 1fr; gap: 8px; }
+  .ws .timeline.setup-timeline li { flex-direction: row; text-align: left; }
+  .ws .timeline.setup-timeline li::before { display: none; }
+}
+
+/* Checklist rows that are still loading or could not be checked: neither done nor a warning. */
+.check-item.setup-check-loading i, .check-item.setup-check-unknown i { background: var(--line); color: var(--muted); }
+.setup-check-note { display: block; color: var(--muted); font-size: 12px; }
+.setup-field-error { margin: -4px 0 0; color: var(--danger); font-size: 13px; }

@@ -41,6 +41,68 @@ def _count(row, *, kind, status, assigned, overdue, gap_type=None):
         row['overdue'] += 1
 
 
+#: A gap that only asks for the same review as its (pending) fact: confirming, correcting or rejecting the fact
+#: settles both, so they are one decision.
+SAME_AS_FACT_GAP_TYPES = (GapItem.GapType.UNCONFIRMED_FACT, GapItem.GapType.LOW_CONFIDENCE)
+
+
+def open_decisions(facts, gaps, today):
+    """Each open decision once, from the stored links (Assessment setup, 16 Dec 2026).
+
+    - an open conflict is one decision; choosing its value settles the pending facts it links (source_fact,
+      conflict_fact_b), so those facts are not counted again;
+    - any other pending fact is one decision, together with its unconfirmed-fact / low-confidence gaps;
+    - a missing document is one decision; every other open gap (stale data, a gap about a fact that is not
+      pending, a rejected value needing replacement) is one decision.
+    Only foreign keys are used: two records are never merged because their totals or titles match.
+    `overdue` counts decisions with at least one overdue record; `linked_records` the records folded in.
+    """
+    def late(item):
+        return bool(item.due_date and item.due_date < today)
+
+    pending = {f.id: f for f in facts}
+    conflict_of = {}  # pending fact id -> the open conflicts that settle it
+    conflicts = [g for g in gaps if g.gap_type == GapItem.GapType.CONFLICT]
+    for g in conflicts:
+        for fid in (g.source_fact_id, g.conflict_fact_b_id):
+            if fid in pending:
+                conflict_of.setdefault(fid, []).append(g)
+    out = {'pending_facts': 0, 'conflicts': len(conflicts), 'missing_documents': 0, 'other_gaps': 0,
+           'overdue': 0, 'linked_records': 0}
+    overdue_keys = set()
+    for g in conflicts:
+        if late(g):
+            overdue_keys.add(('gap', g.id))
+    for fid, fact in pending.items():
+        if fid in conflict_of:
+            out['linked_records'] += 1
+            if late(fact):
+                overdue_keys.update(('gap', g.id) for g in conflict_of[fid])
+        else:
+            out['pending_facts'] += 1
+            if late(fact):
+                overdue_keys.add(('fact', fid))
+    for g in gaps:
+        if g.gap_type == GapItem.GapType.CONFLICT:
+            continue
+        if g.gap_type in SAME_AS_FACT_GAP_TYPES and g.source_fact_id in pending:
+            out['linked_records'] += 1
+            owners = conflict_of.get(g.source_fact_id)
+            keys = [('gap', c.id) for c in owners] if owners else [('fact', g.source_fact_id)]
+            if late(g):
+                overdue_keys.update(keys)
+            continue
+        if g.gap_type == GapItem.GapType.MISSING_DOCUMENT:
+            out['missing_documents'] += 1
+        else:
+            out['other_gaps'] += 1
+        if late(g):
+            overdue_keys.add(('gap', g.id))
+    out['overdue'] = len(overdue_keys)
+    out['total'] = out['pending_facts'] + out['conflicts'] + out['missing_documents'] + out['other_gaps']
+    return out
+
+
 def work_summary(sprint):
     today = date.today()
     by_role, by_assignee = {}, {}
@@ -70,6 +132,7 @@ def work_summary(sprint):
                 blocking += 1
 
     pending = facts.count()
+    decisions = open_decisions(list(facts), list(gaps), today)
     blockers = []
     if pending:
         blockers.append(f'{pending} fact(s) still need a review (confirm, correct or reject).')
@@ -85,5 +148,7 @@ def work_summary(sprint):
                    'blocking_gaps': blocking, 'unassigned': sum(r['unassigned'] for r in by_role.values()),
                    'overdue': sum(r['overdue'] for r in by_role.values())},
         'by_role': sorted(by_role.values(), key=lambda r: (-r['total'], r['label'])),
+        # Each underlying decision once (open_decisions); the totals above count records.
+        'decisions': decisions,
         'by_assignee': sorted(by_assignee.values(), key=lambda r: (r['user_id'] is not None, -r['total'], r['name'])),
     }

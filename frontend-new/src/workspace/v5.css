@@ -28,8 +28,13 @@
 .v5-next h2 { color: #fff; font-size: 22px; margin: 0; line-height: 1.3; }
 .v5-next p { margin: 0; font-size: 13px; line-height: 1.55; opacity: .9; }
 .v5-next .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-top: 4px; }
-.v5-next .btn-ol { background: var(--ol); color: var(--g); font-weight: 700; border-radius: 6px; padding: 11px 16px; text-decoration: none; border: 0; cursor: pointer; font: inherit; font-weight: 700; }
-.v5-next .lnk { color: #fff; text-decoration: underline; font-size: 13px; background: none; border: 0; cursor: pointer; font-family: inherit; padding: 0; }
+/* The two actions of the next-step box: a filled and an outlined button, at the site's usual button size (16 Dec 2026). */
+.v5-next .btn-ol, .v5-next .btn-ol2 { display: inline-flex; align-items: center; justify-content: center; min-height: 38px; padding: 8px 14px;
+  border-radius: 5px; font-family: inherit; font-size: 13px; font-weight: 650; line-height: 1.2; text-decoration: none; cursor: pointer; }
+.v5-next .btn-ol { background: var(--ol); color: var(--g); border: 1px solid var(--ol); }
+.v5-next .btn-ol2 { background: transparent; color: #fff; border: 1px solid rgba(255, 255, 255, .7); }
+.v5-next .btn-ol2:hover { background: rgba(255, 255, 255, .1); border-color: #fff; }
+.v5-next .btn-ol:disabled, .v5-next .btn-ol2:disabled { opacity: .6; cursor: default; }
 
 .v5-bar { position: relative; height: 10px; background: #eef1ee; border-radius: 3px; overflow: hidden; }
 .v5-bar.big { height: 16px; }

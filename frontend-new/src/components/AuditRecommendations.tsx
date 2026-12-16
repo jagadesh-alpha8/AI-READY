@@ -6,6 +6,7 @@ import { getRecommendation, updateRecommendation } from '../services/recommendat
 import type { Recommendation } from '../types/api';
 import { humanize, num } from '../utils/format';
 import { ActionDialog, Empty, ErrorState, Loading, Notice, Pill, Table } from './ui';
+import { shortText } from '../utils/shortText';
 
 /**
  * The sprint's audit recommendations with InGage staff's edit and status controls (PATCH /recommendations/{id}).
@@ -15,6 +16,9 @@ export function AuditRecommendationTable({ recs }: { recs: Resource<Recommendati
   const { staff } = useAccess();
   const [editing, setEditing] = useState<Recommendation | null>(null);
   const [showHidden, setShowHidden] = useState(false);
+  // Rows whose full description is open ("View detail"); closed, a row shows the title and two lines.
+  const [expanded, setExpanded] = useState<Set<string>>(new Set());
+  const toggle = (id: string) => setExpanded((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const { busy, msg, setMsg, run } = useRunner();
   const list = (recs.data || []).filter((r) => showHidden || r.status !== 'hidden');
   const hidden = (recs.data || []).length - (recs.data || []).filter((r) => r.status !== 'hidden').length;
@@ -29,10 +33,24 @@ export function AuditRecommendationTable({ recs }: { recs: Resource<Recommendati
     <>
       {msg && <Notice tone={msg.tone} onClose={() => setMsg(null)}>{msg.text}</Notice>}
       {!list.length ? <Empty title="No recommendations yet" /> : (
+        <div className={`audit-recs${staff ? ' with-actions' : ''}`}>
         <Table columns={['Recommendation', 'Area', 'Priority', 'Timeline', 'Expected lift', 'Status', ...(staff ? [''] : [])]}>
           {list.map((r) => (
             <tr key={r.id}>
-              <td><strong>{r.title}</strong><small className="cell-sub clamp-2">{r.description || r.trigger_gap}</small></td>
+              <td>
+                <strong>{r.title}</strong>
+                {(() => {
+                  const full = r.description || r.trigger_gap || '';
+                  if (!full) return null;
+                  const short = shortText(full);
+                  const open = expanded.has(r.id);
+                  return <>
+                    <small className="cell-sub">{open ? full : short.text}</small>
+                    {short.cut && <button type="button" className="link-button audit-recs-more" aria-expanded={open} onClick={() => toggle(r.id)}>
+                      {open ? 'Hide detail' : 'View detail'}</button>}
+                  </>;
+                })()}
+              </td>
               <td>{r.pillar_label}</td>
               <td><Pill status={r.priority} /></td>
               <td>{r.timeline || '—'}</td>
@@ -53,6 +71,7 @@ export function AuditRecommendationTable({ recs }: { recs: Resource<Recommendati
             </tr>
           ))}
         </Table>
+        </div>
       )}
       {staff && hidden > 0 && (
         <button className="link-button" onClick={() => setShowHidden(!showHidden)}>{showHidden ? 'Hide hidden recommendations' : `Show ${hidden} hidden`}</button>
