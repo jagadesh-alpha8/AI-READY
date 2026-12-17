@@ -35,7 +35,7 @@ from apps.scoring.views import (
 )
 
 from apps.scoring.capability.views import (
-    CapabilityRunsView, RunView, CancelRunView, RunEvidenceView, ReviewStatusView, PublicationView, ReportReadinessView,
+    CapabilityRunsView, RunView, CancelRunView, RunEvidenceView, SprintResultView, ReviewStatusView, PublicationView, ReportReadinessView,
 )
 from .views import SprintViewSet
 
@@ -51,6 +51,8 @@ from apps.scoring.capability.recommendation_views import (
 
 urlpatterns = [
     path('/<uuid:sprint_id>/capability-runs', CapabilityRunsView.as_view(), name='capability-runs'),
+    path('/<uuid:sprint_id>/capability-runs/sprint-result', SprintResultView.as_view(), name='sprint-result'),
+    path('/<uuid:sprint_id>/capability-runs/sprint-result/', SprintResultView.as_view()),
     path('/<uuid:sprint_id>/capability-runs/review-status', ReviewStatusView.as_view(), name='capability-review-status'),
     path('/<uuid:sprint_id>/capability-runs/publication', PublicationView.as_view(), name='capability-publication'),
     path('/<uuid:sprint_id>/evidence-map/status', MapStatusView.as_view(), name='evidence-map-status'),

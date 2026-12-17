@@ -51,6 +51,25 @@ class PublicationTests(APITestCase):
 
     # ------------------------------------------------------------------ the published result
 
+    def test_sprint_table_reads_the_shown_result_without_publishing(self):
+        url = f'{self.base}/sprint-result'
+        self.assertEqual(self.client.get(url).status_code, 403)
+        self.assertIsNone(self.staff_client.get(url).data['stage'])
+        run = self.assess()
+        row = self.staff_client.get(url).data
+        self.assertEqual(row['stage'], 'provisional')
+        self.assertFalse(row['published'])
+        self.assertFalse(row['ready'])
+        self.assertEqual(row['follow_up']['questions'], 0)
+        detail = self.staff_client.get(f'{self.base}/{run.pk}').data['assessment']['result']
+        self.assertIsNotNone(row['result'])
+        self.assertEqual(row['result'], {k: detail.get(k) for k in row['result']})
+        self.publish(run)
+        self.assertEqual(self.staff_client.get(url).data, {**row, 'published': True})
+        self.assertEqual(self.client.get(url).status_code, 403)
+        self.publish(None)
+        self.assertFalse(self.staff_client.get(url).data['published'])
+
     def test_a_college_sees_only_what_staff_publish(self):
         run = self.assess()
         listed = self.client.get(self.base).data
