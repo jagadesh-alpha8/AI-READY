@@ -1311,6 +1311,7 @@ class DriveImportJobEndpointTests(APITestCase):
         job = DriveImportJob.objects.create(
             drive_url='https://drive.google.com/drive/folders/abc123folder', sprint=self.sprint,
             created_by=self.user, status='cancelled', files_imported=1,
+            connection_id=DriveConnection.objects.get().pk,  # started with the connected account
             results={'progress': {'processed': 1}, 'additional_files': [{'drive_file_id': 'saved'}],
                      'skipped_files': []})
         get.side_effect = [_FakeDriveResponse(json_data={'files': [
@@ -1330,15 +1331,19 @@ class DriveImportJobEndpointTests(APITestCase):
         self.assertFalse(DriveConnection.objects.exists())
 
     def test_resume_only_available_to_original_uploader_with_connection(self):
+        # Only the uploader may resume; an import started with a connected Google account needs that connection
+        # again (a plain link import resumes without one: test_drive_service_account).
+        from .models import DriveConnection
         self._auth(self.user)
+        connection = DriveConnection.objects.create(user=self.user, encrypted_refresh='x')
         job = DriveImportJob.objects.create(
-            sprint=self.sprint, created_by=self.outsider, status='cancelled',
+            sprint=self.sprint, created_by=self.outsider, status='cancelled', connection_id=connection.pk,
             drive_url='https://drive.google.com/drive/folders/abc123folder')
         url = f'/api/v1/sprints/{self.sprint.id}/drive-import-jobs/{job.id}/resume'
         self.assertEqual(self.client.post(url).status_code, 404)
         job.created_by = self.user
         job.save()
-        self.assertEqual(self.client.post(url).status_code, 400)
+        self.assertEqual(self.client.post(url).status_code, 400)  # Drive OAuth is not configured here
         job.refresh_from_db()
         self.assertEqual(job.status, 'cancelled')
 

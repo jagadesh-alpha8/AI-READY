@@ -142,7 +142,9 @@ class SprintDriveImportJobResumeView(APIView):
         get_authorized_sprint(request.user, sprint_id)
         job = get_object_or_404(DriveImportJob, pk=job_id, sprint_id=sprint_id, created_by=request.user)
         changed = DriveImportJob.objects.filter(pk=job.pk, status__in=['cancelled', 'failed']).update(
-            status='pending', connection_id=_connection(request), completed_at=None,
+            # A link import resumes as a link import (service account or API key); only an import that was started
+            # with a connected Google account needs that connection again.
+            status='pending', connection_id=_connection(request) if job.connection_id else None, completed_at=None,
             error_message='', celery_task_id=str(uuid.uuid4()), updated_at=timezone.now())
         if not changed:
             raise DRFValidationError({'detail': 'Only stopped or failed imports can resume.'})

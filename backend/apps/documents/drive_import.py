@@ -48,15 +48,17 @@ def parse_drive_folder_id(url):
 
 
 def _drive_get(url, params, timeout):
-    from .drive_oauth import DriveBearer
+    # `key` is an API key (anonymous) or a bearer credential: a connected user's (drive_oauth.DriveBearer) or InGage's
+    # service account (drive_service_account.ServiceAccountBearer). Signed-in requests avoid Google's
+    # automated-traffic block on anonymous downloads.
     credential = params['key']
-    if not isinstance(credential, DriveBearer):
+    if not hasattr(credential, 'headers'):
         return requests.get(url, params=params, timeout=timeout)
     params = {k: v for k, v in params.items() if k != 'key'}
     response = requests.get(url, params=params, headers=credential.headers(), timeout=timeout)
     if response.status_code == 401:
         from .drive_oauth import RECONNECT
-        raise PermanentDriveImportError(RECONNECT)
+        raise PermanentDriveImportError(getattr(credential, 'unauthorized_message', RECONNECT))
     return response
 
 

@@ -623,6 +623,14 @@ GOOGLE_DRIVE_CLIENT_ID = os.getenv('GOOGLE_DRIVE_CLIENT_ID', '')
 GOOGLE_DRIVE_CLIENT_SECRET = os.getenv('GOOGLE_DRIVE_CLIENT_SECRET', '')
 GOOGLE_DRIVE_REDIRECT_URI = os.getenv('GOOGLE_DRIVE_REDIRECT_URI', '')
 GOOGLE_DRIVE_API_KEY = os.getenv('GOOGLE_DRIVE_API_KEY', '')
+# InGage's Google service account (apps/documents/drive_service_account.py). When set, link-shared folders are read
+# signed in as this account instead of anonymously with the API key, which Google blocks as automated traffic after
+# roughly 150-200 downloads. Either the key file's JSON (raw or base64, one line) or a path to the file.
+GOOGLE_DRIVE_SERVICE_ACCOUNT_JSON = os.getenv('GOOGLE_DRIVE_SERVICE_ACCOUNT_JSON', '')
+GOOGLE_DRIVE_SERVICE_ACCOUNT_FILE = os.getenv('GOOGLE_DRIVE_SERVICE_ACCOUNT_FILE', '')
+# Keyless alternative (key files are blocked by InGage's Google Cloud org policy): on a Compute Engine VM with the
+# drive.readonly scope, read link-shared folders as the VM's own service account via the metadata server.
+GOOGLE_DRIVE_USE_VM_CREDENTIALS = os.getenv('GOOGLE_DRIVE_USE_VM_CREDENTIALS', 'false').lower() == 'true'
 
 # Hard cap on how many files one drive-import job will list/consider, so a
 # huge or misconfigured folder can't make one job page through Drive
