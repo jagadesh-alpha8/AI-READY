@@ -152,8 +152,13 @@ FACT_ITEM_SCHEMA = {
         'fact_kind': {'type': 'string', 'enum': ['ai_evidence', 'context', 'profile']},
         'naac_metric': {'type': ['string', 'null'],
                         'description': 'The NAAC metric number printed next to the fact, e.g. "2.1.2", or null.'},
-        'profile_field': {'type': ['string', 'null'],
-                          'enum': ['institution_type', 'autonomous_status', 'approval_body', 'programme', 'other', None]},
+        # "One of these, or null" as anyOf: Claude's strict tool schemas reject a null inside the enum of a
+        # ['string', 'null'] type (every fact extraction failed with HTTP 400 on 17 Dec 2026).
+        'profile_field': {'anyOf': [
+            {'type': 'string',
+             'enum': ['institution_type', 'autonomous_status', 'approval_body', 'programme', 'other']},
+            {'type': 'null'},
+        ]},
         'scope': {
             'type': ['object', 'null'],
             'properties': {
