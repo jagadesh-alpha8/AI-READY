@@ -146,7 +146,7 @@ function UploadBox({ files, onChange, required, hint = 'A typed answer counts on
 }) {
   const input = useRef<HTMLInputElement>(null);
   return (
-    <div className="upload-zone" onDragOver={(e) => e.preventDefault()}
+    <div className="upload-zone upload-compact" onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => { e.preventDefault(); onChange([...files, ...Array.from(e.dataTransfer.files)]); }}>
       <div>
         <div className="upload-icon" aria-hidden="true">⇧</div>
@@ -406,14 +406,14 @@ function ReviewItem({ sprint, item, position, total, openRequest, onSkip, onDone
         <h3>{item.question}</h3>
         {item.suggestion && <p>{tidyText(item.suggestion)}</p>}
         {(item.affected_pillars?.length ?? 0) > 0 && <p className="muted">Relevant to: {item.affected_pillars!.join(', ')}</p>}
-        <fieldset className="check-list">
+        <fieldset className="choice-list">
           <legend className="muted">{item.kind === 'identity' ? 'Institutions named in the documents' : 'Values in the documents'}</legend>
           {item.alternatives.map((alt, i) => (
-            <label key={i} className="field inline">
+            <label key={i} className="choice-card">
               <input type="radio" name={`alt-${item.id}`} checked={item.kind === 'identity' ? choice === String(alt.value) : choice === alt.fact_ids[0]}
                 onChange={() => { setChoice(item.kind === 'identity' ? String(alt.value) : alt.fact_ids[0]); setAnswer(''); }} />
               <span><b>{valueText(alt.value)}</b>
-                {alt.excerpts.slice(0, 2).map((x) => <small key={x.fact_id} className="cell-sub">{x.document || x.filename}{x.page && `, page ${x.page}`}: “{tidyText(x.quote)}”</small>)}
+                {alt.excerpts.slice(0, 2).map((x) => <small key={x.fact_id} className="quote">{x.document || x.filename}{x.page && `, page ${x.page}`}: <em>“{tidyText(x.quote)}”</em></small>)}
               </span>
             </label>
           ))}
@@ -908,6 +908,7 @@ function QuestionList({ questions, current, topics, onOpen, answered, total, clo
                 <p className="fu-little">From question {i + 1} on, each answer adds little. Answer them if you have the documents to hand.</p>
               )}
               <button type="button" className={q.id === current ? 'on' : ''} aria-current={q.id === current ? 'true' : undefined} onClick={() => onOpen(q.id)}>
+                <span className="n" aria-hidden="true">{i + 1}</span>
                 <span className="q">{listLabel(q, topics)}</span>
                 <span className="m"><small>{t?.area || pillarName(q.indicator_code.split('.')[0])}</small><span className={`tag ${tone}`}>{label}</span></span>
               </button>
@@ -924,7 +925,7 @@ function QuestionHead({ q, position, total, topics, extra }: { q: Layer2Question
   const t = topics.get(q.indicator_code);
   return (
     <div className="fu-head">
-      <span>{t ? `${t.area}: ${t.topic}` : pillarName(q.indicator_code.split('.')[0])}</span>
+      <span className="fu-topic">{t ? <><b>{t.area}</b><span>{t.topic}</span></> : <b>{pillarName(q.indicator_code.split('.')[0])}</b>}</span>
       <span className="ws-row">{extra}{position > 0 && <span>Question {position} of {total}</span>}</span>
     </div>
   );
@@ -943,11 +944,39 @@ function QuestionText({ text }: { text: string }) {
       {(intro || rest.length > 0) && (
         <div className="fu-q-rest">
           {intro && <p className="fu-q-intro">{intro}</p>}
-          {rest.map((line, i) => <p key={i}>{line}</p>)}
+          <RestLines lines={rest} />
         </div>
       )}
     </>
   );
+}
+
+/** The lines after the question (17 Dec 2026): numbered requirements as a list, each with its "(for example: …)" in
+ * lighter text; where colleges usually file them as a small note; the closing request set apart. */
+function RestLines({ lines }: { lines: string[] }) {
+  const out: ReactNode[] = [];
+  let items: string[] = [];
+  const flush = () => {
+    if (!items.length) return;
+    out.push(
+      <ol key={`ol-${out.length}`} className="fu-reqs">
+        {items.map((it, i) => {
+          const m = it.match(/^(.*?)\s*\((for example:[^)]*)\)\s*$/i);
+          return <li key={i}><span>{m ? m[1] : it}</span>{m && <small>{m[2][0].toUpperCase() + m[2].slice(1)}</small>}</li>;
+        })}
+      </ol>);
+    items = [];
+  };
+  lines.forEach((line, i) => {
+    const n = line.match(/^\s*\d+[.)]\s+(.*)$/);
+    if (n) { items.push(n[1]); return; }
+    flush();
+    if (!line.trim()) return;
+    const cls = /^colleges usually file/i.test(line) ? 'fu-note' : /^if you have documents/i.test(line) ? 'fu-ask' : undefined;
+    out.push(<p key={`p-${i}`} className={cls}>{line}</p>);
+  });
+  flush();
+  return <>{out}</>;
 }
 
 /** An answered question, read only: after finishing, every question is shown this way (merged design, 27 Nov). */

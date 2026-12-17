@@ -96,7 +96,7 @@ export const PAGE_META: Record<PageKey, [eyebrow: string, title: string, text: s
   admin: ['Administration', 'Platform settings', 'Configure organisations, security, integrations, terminology and audit controls.'],
   help: ['Support', 'Help and support', 'Get assistance with onboarding, evidence, assessment and transformation delivery.'],
   guide: ['Getting started', 'Setup guide', 'Follow the steps from institution set-up to reports; each step reads its state from the real records.'],
-  processing: ['Assessment', 'Processing control', 'Import from Google Drive, watch processing, keep the search index current and see what the AI work cost.'],
+  processing: ['Assessment', 'Processing control', 'Watch processing, keep the search index current and see what the AI work cost.'],
   verification: ['Evidence intelligence', 'Verification and corrections', 'See what the rules verified, answer the guided review questions and decide proposed corrections.'],
   aiqif: ['Evidence intelligence', 'AI-QIF tagging', 'Confirm which AI-QIF indicators each fact supports, and settle the expert queue.'],
   baseline: ['Assessment', 'Baseline approval', 'Approve, provisionally approve or return the baseline score that the transformation is measured from.'],

@@ -78,7 +78,7 @@ export const PAGE_ROLES = {
   help: 'all',
   // --- A2 architecture screens (menus added on top of the roadmap's; none of the screens above changed) ---
   guide: STAFF, // Institution › Setup checklist (auth/guide-*)
-  processing: STAFF, // Documents › Processing (sprint-monitor: Drive import, processing summary, search index, AI usage
+  processing: STAFF, // Documents › Processing (sprint-monitor: processing summary, search index, AI usage
   verification: STAFF, // Documents › Verification (sprint-facts: verification, guided review, corrections
   aiqif: STAFF, // Documents › AI-QIF mapping (sprint-facts: AI-QIF indicator tags (expert queue: Super Admin)
   baseline: STAFF, // Assessment › Baseline approval (baseline-approval)
