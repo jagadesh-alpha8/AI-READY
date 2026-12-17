@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
+import { isAxiosError } from 'axios';
 import { Link, useSearchParams } from 'react-router-dom';
 import { RequireSprint } from '../components/RequireSprint';
 import { ErrorState, Loading, Notice } from '../components/ui';
 import { StatusKey } from './StatusKey';
-import { useResource } from '../hooks/useResource';
+import { usePolling, useResource } from '../hooks/useResource';
 import { pathOf } from '../navigation';
 import { getReadinessPlan, resetReadinessPace, setReadinessPace } from '../services/assessments';
 import { getTransformationPlan, writeTransformationPlan } from '../services/capability';
@@ -39,7 +40,11 @@ function Body({ sprint }: { sprint: Sprint }) {
   const working = useResource<ReadinessPlan>(() => getReadinessPlan(sprint.id), `readiness-plan:${sprint.id}`);
   const [params] = useSearchParams();
   const [selected, setSelected] = useState<PaceName | null>(null);
-  const [data, setData] = useState<TransformationPlanResponse | null>(null);
+  const preview = useResource<TransformationPlanResponse>(
+    () => getTransformationPlan(sprint.id, runId, selected || undefined),
+    `plan:${sprint.id}:${runId}:${selected}`, !!runId,
+  );
+  const data = preview.data?.run_id === runId ? preview.data : null;
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState<string | null>(null);
@@ -52,31 +57,26 @@ function Body({ sprint }: { sprint: Sprint }) {
   // ?task=2-1 opens pillar 2, scrolls to its task 1 and opens its "How to do it" (3.8).
   const focus = params.get('task') || '';
 
-  const load = useCallback(async (pace: PaceName | null, write: boolean | 'retry') => {
-    if (!runId) return;
+  // Previewing and polling never request paid work.
+  usePolling(preview.refetch, data?.status === 'writing' || data?.status === 'waiting', POLL_MS);
+  const generate = async () => {
+    setBusy(true);
     setError(null);
     try {
-      const read = (await getTransformationPlan(sprint.id, runId, pace || undefined)).data;
-      // The first look at a time scale asks for the plan to be written; it is written once for every time scale.
-      // A failed plan is written again only from "Try again" (write === 'retry'), never by a click on a time scale.
-      const needs = (write && (read.status === 'not_started' || read.status === 'waiting' || read.status === 'unavailable'))
-        || (write === 'retry' && read.status === 'failed');
-      setData(needs ? (await writeTransformationPlan(sprint.id, runId, pace || undefined)).data : read);
-    } catch (e) { setError(errorMessage(e)); }
-  }, [sprint.id, runId]);
+      await writeTransformationPlan(sprint.id, runId, selected || undefined);
+      await preview.refetch();
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
 
-  useEffect(() => { void load(null, false); }, [load]);
   // On opening: the college's own plan, or, before a choice, the short-term plan (C3).
   const shortest = data?.durations.length ? [...data.durations].sort((a, b) => a.months - b.months)[0].pace : null;
   useEffect(() => {
     if (!selected && data && !working.loading) setSelected(chosen || shortest);
   }, [data, chosen, shortest, selected, working.loading]);
-  useEffect(() => { if (selected) void load(selected, true); }, [selected, load]);
-  useEffect(() => {
-    if (!selected || !data || !['writing', 'waiting'].includes(data.status)) return undefined;
-    const timer = window.setTimeout(() => void load(selected, data.status === 'waiting'), POLL_MS);
-    return () => window.clearTimeout(timer);
-  }, [data, selected, load]);
   // A link to a task opens the college's own plan (or the one on show) at that task.
   useEffect(() => { if (focus && chosen && selected !== chosen) setSelected(chosen); }, [focus]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -88,7 +88,14 @@ function Body({ sprint }: { sprint: Sprint }) {
       setSaved(pace);
       setAsking(null);
       setCompare(false);
-    } catch (e) { setError(errorMessage(e)); } finally { setBusy(false); }
+    } catch (e) {
+      if (isAxiosError(e) && e.response?.data?.code === 'pace_locked') {
+        setAsking(null);
+        setSelected(null);
+        await working.refetch();
+      }
+      setError(errorMessage(e));
+    } finally { setBusy(false); }
   };
   const resetPace = async () => {
     setError(null);
@@ -101,7 +108,9 @@ function Body({ sprint }: { sprint: Sprint }) {
   if (cap.loading) return <Loading label="Loading your plan…" />;
   if (cap.error) return <ErrorState error={cap.error} onRetry={() => void cap.runs.refetch()} />;
   if (!view || !runId) return <NoResult cap={cap}>Your plan appears once the assessment has run.</NoResult>;
-  if (!data) return error ? <ErrorState error={error} onRetry={() => void load(selected, false)} /> : <Loading label="Loading your plan…" />;
+  if (working.error) return <ErrorState error={working.error} onRetry={working.refetch} />;
+  if (preview.error) return <ErrorState error={preview.error} onRetry={preview.refetch} />;
+  if (!data) return <Loading label="Loading your plan…" />;
 
   const pv = view.run.next_steps?.presentation;
   const plan = data.plan && selected && data.plan.pace === selected ? data.plan : null;
@@ -121,6 +130,7 @@ function Body({ sprint }: { sprint: Sprint }) {
 
       {pv && <WhereToStart v={pv} plan={plan} word={shownInfo.word} durations={data.durations} goTask={goTask} />}
 
+      <WritingStatus data={data} staff={staff} busy={busy} onGenerate={generate} />
       <section className="plan-block" aria-label="The time scale">
         {chosenPlan && chosenInfo ? (
           // State B: chosen. One block; the three cards fold away behind "Compare" (C2).
@@ -168,7 +178,6 @@ function Body({ sprint }: { sprint: Sprint }) {
 
       {selected && (
         <section className="plan-block" aria-label="The full plan">
-          <WritingStatus data={data} onRetry={() => void load(selected, 'retry')} />
           {/* State C: looking at a time scale that is not the college's plan (Plan-5). */}
           {looking && (
             <div className="pace-looking" role="status">
@@ -269,15 +278,16 @@ function WhereToStart({ v, plan, word, durations, goTask }: {
     return p && i >= 0 ? `${p.number}-${i + 1}` : '';
   };
   const line = (code: string, lead: string | undefined, comes?: { word: string } | null) => {
-    if (!plan) return lead ? <small className="first-lead">Suggested lead: {asName(lead)}</small> : null;
+    const leadChip = lead ? <small className="first-lead-chip"><span>Suggested lead</span>{asName(lead)}</small> : null;
+    if (!plan) return leadChip && <span className="first-line">{leadChip}</span>;
     const anchor = taskOf(code);
     // Plan-6: say when the step comes, from the server's time_scale on the step (4 Dec 2026).
     if (!anchor) return <small className="first-lead muted">Not in the {word} plan. {comes && comes.word !== word
       ? `This step belongs to the ${comes.word} plan.` : 'This step comes in a longer time scale.'}</small>;
     return (
       <span className="first-line">
-        {lead && <small>Suggested lead: {asName(lead)}</small>}
-        <Link to={goTask(anchor)}>See this task in the plan</Link>
+        {leadChip}
+        <Link to={goTask(anchor)}>See this task in the plan <span aria-hidden="true">→</span></Link>
       </span>
     );
   };
@@ -290,25 +300,30 @@ function WhereToStart({ v, plan, word, durations, goTask }: {
     <section className="plan-block where-start" aria-label="Where to start">
       <div className="v6-kicker">Where to start</div>
       <h2 className="v6-h">{count === 9 ? 'Nine first steps' : `${count} first steps`}, one in each area.{priorities.length ? ` ${['', 'One', 'Two', 'Three'][priorities.length] || priorities.length} of them ${priorities.length === 1 ? 'is a priority' : 'are priorities'}.` : ''}</h2>
-      <p className="muted">The {priorities.length === 1 ? 'priority is the largest gap' : 'priorities are the largest gaps'} in what has been set up: written rules, a named office, a first version. Each first step is also the first task of its area in the full plan below.</p>
-      <div className="first-list">
+      <p className="muted">{priorities.length ? `The ${priorities.length === 1 ? 'priority is the largest gap' : 'priorities are the largest gaps'} in what has been set up: written rules, a named office, a first version. ` : ''}Each first step is also the first task of its area in the full plan below.</p>
+      {priorities.length > 0 && <div className="first-list">
         {priorities.map((p, i) => (
           <div key={p.area_code} className="first-row prio">
-            <b className="n">{i + 1}</b>
-            <div className="what">{p.title ? <><p className="t">{p.title}</p><p>{p.text}</p></> : <p className="t">{p.text}</p>}
-              <small>Area {v.cards.find((c) => c.code === p.area_code)?.number ?? ''} · {p.area}</small></div>
+            <b className="n" aria-label={`Priority ${i + 1}`}>{i + 1}</b>
+            <div className="what">
+              <span className="first-area"><b>Area {v.cards.find((c) => c.code === p.area_code)?.number ?? ''}</b>{p.area}</span>
+              {p.title ? <><p className="t">{p.title}</p><p>{p.text}</p></> : <p className="t">{p.text}</p>}</div>
             <div className="step-panel"><div className="v6-kicker g">First step</div><p>{stop(p.step!.title)}</p>{line(p.area_code, p.step!.lead, p.step!.time_scale)}</div>
           </div>
         ))}
-        {others.length > 0 && <div className="first-divider v6-kicker">First step in the other {others.length === 6 ? 'six' : others.length} areas</div>}
-        {others.map((c) => (
-          <div key={c.code} className="first-row">
-            <b className="n small">{c.number}</b>
-            <div className="what"><p className="t">{c.name}</p></div>
-            <div><p>{stop(c.step!.title)}</p>{line(c.code, c.step!.lead, c.step!.time_scale)}</div>
-          </div>
-        ))}
-      </div>
+      </div>}
+      {others.length > 0 && priorities.length > 0 && <div className="first-divider v6-kicker">First step in the other {others.length === 6 ? 'six' : others.length} areas</div>}
+      {others.length > 0 && (
+        <div className="first-grid">
+          {others.map((c) => (
+            <div key={c.code} className="first-card">
+              <span className="first-area"><b>Area {c.number}</b>{c.name}</span>
+              <p>{stop(c.step!.title)}</p>
+              {line(c.code, c.step!.lead, c.step!.time_scale)}
+            </div>
+          ))}
+        </div>
+      )}
       {next && reaching && e?.next_from != null && (
         <p className="muted where-bridge">Reaching the next rating tier, {next} ({e.next_from} out of 100), takes more than these
           {count === 9 ? ' nine' : ''} steps: {reaching.practices} requirements across the areas need to be in place. That is the {scaleOf(reaching.months, reaching.label).word} plan.</p>
@@ -326,24 +341,31 @@ export function RecordsNote() {
   );
 }
 
-function WritingStatus({ data, onRetry }: { data: TransformationPlanResponse; onRetry: () => void }) {
-  if (data.status === 'writing' || data.status === 'waiting') {
-    return (
-      <Notice tone="info">
-        Writing your plan for every area. This takes a few minutes, and happens once: every time scale then reads the
-        same plan. You can leave this page and come back. Until then, each requirement is shown in its plain form.
-      </Notice>
-    );
+function WritingStatus({ data, staff, busy, onGenerate }: {
+  data: TransformationPlanResponse; staff: boolean; busy: boolean; onGenerate: () => void;
+}) {
+  if (data.status === 'written') return null;
+  if (data.status === 'writing') {
+    return <Notice tone="info">InGage is preparing the plan for all three time scales. You can preview the outline below.</Notice>;
   }
-  if (data.status === 'failed') {
-    return (
-      <Notice tone="error">
-        The plan could not be written{data.job?.detail ? `: ${data.job.detail}` : ''}. Each requirement is shown in its plain form.{' '}
-        <button className="text-btn" onClick={onRetry}>Try again</button>
-      </Notice>
-    );
+  if (!staff) {
+    return <Notice tone="info">You can compare the outlines now. Once InGage prepares the plan, reopen this page to choose a time scale.</Notice>;
   }
-  return null;
+  if (data.status === 'waiting') {
+    return <Notice tone="info">Another assessment job is running. You can generate the plan after it finishes.</Notice>;
+  }
+  const plain = data.status === 'unavailable';
+  const failed = data.status === 'failed';
+  return (
+    <Notice tone={failed ? 'error' : 'info'}>
+      {failed && <p>Plan preparation stopped. {data.job?.detail}</p>}
+      {plain ? 'AI writing is off. Save the outline so the college can choose a time scale.'
+        : 'Generating the plan uses AI credits for all three time scales, including any missing next steps.'}{' '}
+      <button className="primary-action" disabled={busy} onClick={onGenerate}>
+        {busy ? 'Starting…' : plain ? 'Save outline' : failed ? 'Retry plan generation' : 'Generate plan'}
+      </button>
+    </Notice>
+  );
 }
 
 /** {indicator code: {F|A|O: the level's requirements' statuses, in the rubric's order}} from the result view. */

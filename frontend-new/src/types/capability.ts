@@ -36,8 +36,9 @@ export interface Published {
   stage: 'provisional' | 'final';
   provisional_run_id: string | null;
   published_at: string;
-  published_by: string | null;
-  note: string;
+  /** Staff only (workflow audit, 17 Dec 2026): a college login does not receive who published it or the note. */
+  published_by?: string | null;
+  note?: string;
 }
 
 export interface PublicationHistoryItem { run_id: string | null; withdrawn: boolean; at: string; by: string | null; note: string }

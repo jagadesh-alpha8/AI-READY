@@ -202,7 +202,8 @@ export function CapabilityEvidence({ run }: { run: Run }) {
 
 /** Run status and the explicit "start a new run" control (uses model credits; CanManageSprint). */
 export function CapabilityRunControl({ sprintId, cap }: { sprintId: string; cap: Cap }) {
-  const { can } = useAccess();
+  const { can, staff } = useAccess();
+  const runs = staff && can('sprint.manage');   // starting and cancelling a run is InGage's (finding 2)
   const [confirming, setConfirming] = useState(false);
   const [key] = useState(newKey);
   const [msg, setMsg] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
@@ -230,10 +231,10 @@ export function CapabilityRunControl({ sprintId, cap }: { sprintId: string; cap:
         <Notice tone="info">{conflictText} <Link to={pathOf('gaps')}>Settle them</Link></Notice>
       )}
       <div className="button-row">
-        {can('sprint.manage') && (
+        {runs && (
           <button className="primary-action" disabled={!cap.enabled || cap.running} onClick={() => setConfirming(true)}>Start new assessment</button>
         )}
-        {can('sprint.manage') && cap.running && newest && (
+        {runs && cap.running && newest && (
           <button className="secondary-button" onClick={async () => {
             try { await cancelRun(sprintId, newest.id); await cap.runs.refetch(); setMsg({ tone: 'success', text: 'Run cancelled.' }); }
             catch (e) { setMsg({ tone: 'error', text: errorMessage(e) }); }

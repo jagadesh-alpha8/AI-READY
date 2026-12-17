@@ -1,17 +1,18 @@
-import { useState, type FormEvent } from 'react';
+import { useState, type FormEvent, type ReactNode } from 'react';
 import { RequireSprint } from '../components/RequireSprint';
-import { Dummy, ErrorState, Loading, Notice, PageHeading, Panel, Pill, Table } from '../components/ui';
+import { ActionDialog, Dummy, ErrorState, Loading, Notice, PageHeading, Panel, Pill, Table } from '../components/ui';
 import { useAccess } from '../hooks/useAccess';
 import { useResource } from '../hooks/useResource';
 import { getCollegeProfile } from '../services/assessments';
 import { previewApplicability } from '../services/benchmarks';
-import { getInstitution, listDepartments, listSystems, updateInstitution } from '../services/institutions';
+import { createDepartment, getInstitution, listDepartments, listSystems, updateInstitution } from '../services/institutions';
 import type { ApplicabilityPreview, CollegeProfile, Department, InstitutionDetail, InstitutionSystem, Sprint } from '../types/api';
+import { departmentFields, departmentPayload } from '../utils/departmentForm';
 import { errorMessage } from '../utils/errors';
 import { date, humanize } from '../utils/format';
 
 export function Profile() {
-  return <RequireSprint>{(sprint) => <ProfileBody sprint={sprint} />}</RequireSprint>;
+  return <RequireSprint>{(sprint) => <ProfileBody key={sprint.institution_id} sprint={sprint} />}</RequireSprint>;
 }
 
 function ProfileBody({ sprint }: { sprint: Sprint }) {
@@ -23,7 +24,11 @@ function ProfileBody({ sprint }: { sprint: Sprint }) {
   const profile = useResource<CollegeProfile>(() => getCollegeProfile(id), id);
   const applicability = useResource<ApplicabilityPreview>(() => previewApplicability(id), id, staff);
   const [editing, setEditing] = useState(false);
-  const [saved, setSaved] = useState(false);
+  const [addingDepartment, setAddingDepartment] = useState(false);
+  const [saved, setSaved] = useState('');
+  const addDepartment = can('institution.edit') && (
+    <button type="button" className="secondary-button" onClick={() => setAddingDepartment(true)}>Add department</button>
+  );
 
   if (inst.loading) return <Loading label="Loading the institution profile…" />;
   if (inst.error) return <ErrorState error={inst.error} onRetry={() => void inst.refetch()} />;
@@ -31,11 +36,21 @@ function ProfileBody({ sprint }: { sprint: Sprint }) {
   return (
     <>
       <PageHeading page="profile" actions={can('institution.edit') && !editing && <button className="primary-action" onClick={() => setEditing(true)}>Edit profile</button>} />
-      {saved && <Notice tone="success" onClose={() => setSaved(false)}>Institution profile saved.</Notice>}
-      {editing && <EditForm inst={i} onCancel={() => setEditing(false)} onSaved={(d) => { inst.setData(d); setEditing(false); setSaved(true); }} />}
+      {saved && <Notice tone="success" onClose={() => setSaved('')}>{saved}</Notice>}
+      {editing && <EditForm inst={i} onCancel={() => setEditing(false)} onSaved={() => { void inst.refetch(); setEditing(false); setSaved('Institution profile saved.'); }} />}
+      {addingDepartment && (
+        <ActionDialog title="Add department" fields={departmentFields()} confirmLabel="Add department"
+          description="Department counts are separate from the institution totals in Edit profile."
+          onClose={() => setAddingDepartment(false)}
+          onSubmit={async (values) => {
+            await createDepartment(id, departmentPayload(values));
+            await Promise.all([inst.refetch(), depts.refetch()]);
+            setSaved('Department added.');
+          }} />
+      )}
       {/* What the profile is for, in one sentence (Institution-1, 4 Dec 2026). */}
       <p className="muted profile-lead">These details describe the institution. They do not change the result, which is read from the documents alone.</p>
-      {staff ? <StaffProfile i={i} sprint={sprint} depts={depts.data || []} systems={systems} profile={profile} applicability={applicability.data} /> : (
+      {staff ? <StaffProfile i={i} addDepartment={addDepartment} sprint={sprint} depts={depts.data || []} systems={systems} profile={profile} applicability={applicability.data} /> : (
         // A college sees only what is known, and only what the form can fill (Institution-1, -4, -5); never the
         // team's working notes on the assessment, or the staff-only benchmark profile (Institution-2, -3).
         <div className="feature-grid profile-known">
@@ -49,8 +64,8 @@ function ProfileBody({ sprint }: { sprint: Sprint }) {
             {i.current_ai_usage ? <p>{i.current_ai_usage}</p>
               : <p className="muted">Not described yet.{can('institution.edit') ? ' Add it with Edit profile.' : ''}</p>}
           </Panel>
-          {(i.student_count != null || i.faculty_count != null || i.department_count > 0 || i.program_count > 0 || i.leaders.length > 0) && (
-            <Panel title="People and programmes">
+          {(addDepartment || i.student_count != null || i.faculty_count != null || i.department_count > 0 || i.program_count > 0 || i.leaders.length > 0) && (
+            <Panel title="People and programmes" actions={addDepartment}>
               <Known rows={[
                 ['Leaders', i.leaders.map((l) => `${l.name} (${l.role})`).join(', ')],
                 ['Students', i.student_count != null ? String(i.student_count) : ''],
@@ -84,8 +99,8 @@ function Known({ rows }: { rows: [string, string | null | undefined][] }) {
 }
 
 /** The staff view of the profile: every card, including the benchmark profile and the assessment's working notes. */
-function StaffProfile({ i, sprint, depts, systems, profile, applicability }: {
-  i: InstitutionDetail; sprint: Sprint; depts: Department[];
+function StaffProfile({ i, addDepartment, sprint, depts, systems, profile, applicability }: {
+  i: InstitutionDetail; addDepartment: ReactNode; sprint: Sprint; depts: Department[];
   systems: { loading: boolean; data: InstitutionSystem[] | null };
   profile: { loading: boolean; error: unknown; data: CollegeProfile | null };
   applicability: ApplicabilityPreview | null;
@@ -103,7 +118,7 @@ function StaffProfile({ i, sprint, depts, systems, profile, applicability }: {
           <dt>Leaders</dt><dd>{i.leaders.length ? i.leaders.map((l) => `${l.name} (${l.role})`).join(', ') : '—'}</dd>
         </dl>
       </Panel>
-      <Panel title="Academic portfolio" sub="Programmes, departments and student counts">
+      <Panel title="Academic portfolio" actions={addDepartment} sub="Programmes, departments, students and faculty">
         <dl className="kv">
           <dt>Students</dt><dd>{i.student_count ?? '—'}</dd>
           <dt>Faculty</dt><dd>{i.faculty_count ?? '—'}</dd>
@@ -111,7 +126,7 @@ function StaffProfile({ i, sprint, depts, systems, profile, applicability }: {
           <dt>Programmes</dt><dd>{i.program_count}</dd>
         </dl>
         {depts.length > 0 && (
-          <ul className="plain-list">{depts.slice(0, 6).map((d) => <li key={d.id}>{d.name} · {d.program_count} programmes</li>)}</ul>
+          <ul className="plain-list">{depts.map((d) => <li key={d.id}>{d.name} · {d.program_count} programmes</li>)}</ul>
         )}
       </Panel>
       <Panel title="Regulatory applicability" sub="Benchmark profile used by assessments">
@@ -157,9 +172,10 @@ function StaffProfile({ i, sprint, depts, systems, profile, applicability }: {
   );
 }
 
-function EditForm({ inst, onCancel, onSaved }: { inst: InstitutionDetail; onCancel: () => void; onSaved: (d: InstitutionDetail) => void }) {
+function EditForm({ inst, onCancel, onSaved }: { inst: InstitutionDetail; onCancel: () => void; onSaved: () => void }) {
   const [form, setForm] = useState({
     name: inst.name, institution_type: inst.institution_type, affiliation: inst.university_affiliation,
+    student_count: String(inst.student_count ?? ''), faculty_count: String(inst.faculty_count ?? ''),
     city: inst.city, state: inst.state, accreditation_details: inst.accreditation_details, current_ai_usage: inst.current_ai_usage,
   });
   const [busy, setBusy] = useState(false);
@@ -169,7 +185,14 @@ function EditForm({ inst, onCancel, onSaved }: { inst: InstitutionDetail; onCanc
     e.preventDefault();
     setBusy(true);
     setError('');
-    try { onSaved((await updateInstitution(inst.id, form)).data); } catch (err) { setError(errorMessage(err)); } finally { setBusy(false); }
+    try {
+      await updateInstitution(inst.id, {
+        ...form,
+        student_count: form.student_count === '' ? null : Number(form.student_count),
+        faculty_count: form.faculty_count === '' ? null : Number(form.faculty_count),
+      });
+      onSaved();
+    } catch (err) { setError(errorMessage(err)); } finally { setBusy(false); }
   };
   return (
     <Panel title="Edit institution profile">
@@ -179,6 +202,8 @@ function EditForm({ inst, onCancel, onSaved }: { inst: InstitutionDetail; onCanc
         <label className="field"><span>Affiliation</span><input value={form.affiliation} onChange={set('affiliation')} /></label>
         <label className="field"><span>City</span><input value={form.city} onChange={set('city')} /></label>
         <label className="field"><span>State</span><input value={form.state} onChange={set('state')} /></label>
+        <label className="field"><span>Student count</span><input type="number" min={0} max={2147483647} step={1} value={form.student_count} onChange={set('student_count')} /></label>
+        <label className="field"><span>Faculty count</span><input type="number" min={0} max={2147483647} step={1} value={form.faculty_count} onChange={set('faculty_count')} /></label>
         <label className="field span-2"><span>Accreditation</span><input value={form.accreditation_details} onChange={set('accreditation_details')} /></label>
         <label className="field span-2"><span>Current AI use</span><textarea rows={2} value={form.current_ai_usage} onChange={set('current_ai_usage')} /></label>
         {error && <div className="span-2"><Notice tone="error">{error}</Notice></div>}

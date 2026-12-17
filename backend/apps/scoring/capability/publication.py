@@ -48,6 +48,24 @@ def is_staff(user):
     return bool(getattr(user, 'is_cross_institution', False))
 
 
+#: Shown when a college login asks for something only InGage staff do (workflow audit, 17 Dec 2026, finding 2).
+STAFF_ONLY = 'Only InGage staff can do this. Please contact your InGage team.'
+
+
+def require_staff(user):
+    """Refuse anyone but InGage staff (PermissionDenied): starting or cancelling an assessment run or a background
+    job uses or stops paid work, which InGage decides."""
+    if not is_staff(user):
+        raise PermissionDenied(STAFF_ONLY)
+
+
+def college_may_start(operation, options):
+    """The one background job a college starts itself: finishing its follow-up questions (rejudge with close), which
+    creates the final result. Everything else is staff's (the role matrix, 17 Dec 2026)."""
+    return operation == 'rejudge' and isinstance(options, dict) and options.get('close') is True and \
+        set(options) <= {'close', 'publish'}
+
+
 # ------------------------------------------------------------------ the published result
 
 def current(sprint_id):
@@ -78,6 +96,29 @@ def describe(row):
     return {'run_id': str(row.run_id), 'stage': stage, 'provisional_run_id': provisional,
             'published_at': row.created_at, 'published_by': (user.get_full_name() or user.email) if user else None,
             'note': row.note}
+
+
+#: What a college login may read of a run in the run list and detail (workflow audit, 17 Dec 2026, finding 1):
+#: no costs, request counts, heartbeats or method versions, which are InGage's.
+COLLEGE_RUN_FIELDS = ('id', 'status', 'completed_indicators', 'stage', 'provisional_run_id', 'total_indicators',
+                      'created_at', 'stalled', 'reference_period')
+#: The internal run fields summary() adds that a college never receives.
+STAFF_RUN_FIELDS = ('requests_reserved', 'reserved_cost_usd', 'heartbeat_at', 'rubric_version', 'current_rubric_version',
+                    'current_assessment_protocol', 'assessment_protocol_current', 'refines_run_id')
+#: A second-layer job's cost, which stays with staff.
+STAFF_JOB_FIELDS = ('requests_reserved', 'usd_reserved')
+
+
+def for_college(published):
+    """The current publication as a college sees it: which result and when, never staff's note or who published it."""
+    if published is None:
+        return None
+    return {k: published[k] for k in ('run_id', 'stage', 'provisional_run_id', 'published_at')}
+
+
+def strip_staff_fields(body, fields):
+    """`body` without the named keys (a new dict)."""
+    return {k: v for k, v in body.items() if k not in fields}
 
 
 def visible_run_ids(sprint_id):

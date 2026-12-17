@@ -7,6 +7,7 @@ Who may do what:
                                                                college's members except viewers
   read the plan                                             -> staff, and the college (only finalized cycles have one)
 """
+from django.db import transaction
 from django.shortcuts import get_object_or_404
 from rest_framework import serializers, status
 from rest_framework.permissions import IsAuthenticated
@@ -276,11 +277,15 @@ class ReadinessPlanView(APIView):
         from . import readiness_plan
         return Response(readiness_plan.payload(self._sprint(request, sprint_id), request.user))
 
+    @transaction.atomic
     def patch(self, request, sprint_id):
         from . import readiness_plan
         if not readiness_plan.can_edit(request.user):
             return Response({'detail': 'Viewers cannot change the plan.'}, status=status.HTTP_403_FORBIDDEN)
+        from apps.sprints.models import Sprint
         sprint = self._sprint(request, sprint_id)
+        # A first choice has no plan row to lock. Publication uses the same sprint lock.
+        Sprint.objects.select_for_update().get(pk=sprint.pk)
         pace = request.data.get('pace')
         run_id = request.data.get('run_id')
         published = readiness_plan._published(sprint.pk)
@@ -295,8 +300,7 @@ class ReadinessPlanView(APIView):
         if existing is None:
             # Made now, from this choice: its time scale is chosen and fixed from today.
             if readiness_plan.ensure_plan(sprint, request.user, pace=pace) is None:
-                return _err('The goals are made from the transformation plan written for the published result: open a '
-                            'time scale on "Choose a pace" first.')
+                return _err('InGage staff must prepare the plan for the published result before you choose a time scale.')
             return Response(readiness_plan.payload(sprint, request.user))
         try:
             readiness_plan.set_pace(existing, request.user, pace)

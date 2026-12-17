@@ -76,9 +76,11 @@ function GoalsBody({ sprint }: { sprint: Sprint }) {
     return (
       <>
         <PageHeading page="goals" />
-        <Empty title={data.reason === 'not_written' || data.reason === 'not_chosen' ? 'Choose a time scale first' : 'Your goals appear once your result is published'}
+        <Empty title={data.reason === 'not_written' ? 'Plan pending' : data.reason === 'not_chosen' ? 'Choose a time scale first' : 'Your goals appear once your result is published'}
           action={data.reason === 'not_published' ? undefined : <PageLink to="plan">Open your plan</PageLink>}>
-          {data.reason === 'not_written' || data.reason === 'not_chosen'
+          {data.reason === 'not_written'
+            ? (data.staff ? 'Open Your plan to prepare the plan for this result.' : 'InGage needs to prepare your plan before you can choose a time scale.')
+            : data.reason === 'not_chosen'
             ? 'Your goals are made from your transformation plan. Look at the three time scales under Your plan, then choose one. The choice decides which tasks are in your plan and stays fixed until the next assessment.'
             : data.reason === 'unreadable'
               ? 'The published result could not be read. InGage staff have been shown this message too.'

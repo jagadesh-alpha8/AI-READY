@@ -89,7 +89,7 @@ def assessment_stage(run, event):
     held = result.get('depth_reserve') or {}
     up_to = held.get('evidence_score') if held.get('held_points') else None
     if final:
-        note = f'{STAGE_ONE}. The final AI-READY Score has been published (run {final}).'
+        note = f'{STAGE_ONE}. The final AI-READY Score has been created (run {final}).'   # created; published by staff (finding 5)
     else:
         note = (f'{STAGE_ONE}: what the documents show before the follow-up questions.'
                 + (f' Follow-up answers backed by documents can raise it to {up_to:g}.' if up_to else '')

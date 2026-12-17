@@ -20,7 +20,4 @@
   .ws .timeline.setup-timeline li::before { display: none; }
 }
 
-/* Checklist rows that are still loading or could not be checked: neither done nor a warning. */
-.check-item.setup-check-loading i, .check-item.setup-check-unknown i { background: var(--line); color: var(--muted); }
-.setup-check-note { display: block; color: var(--muted); font-size: 12px; }
 .setup-field-error { margin: -4px 0 0; color: var(--danger); font-size: 13px; }

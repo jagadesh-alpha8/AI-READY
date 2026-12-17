@@ -108,17 +108,3 @@ export function decisionsBreakdown(d: Decisions): string {
     part(d.missing_documents, 'missing document', 'missing documents'), part(d.other_gaps, 'other gap', 'other gaps')]
     .filter(Boolean).join(' · ') || 'Nothing open';
 }
-
-// -- Checklist ---------------------------------------------------------------------------------------------------
-
-/** A checklist item: done, not done, still loading, or unknown (its data could not be loaded). */
-export type CheckState = 'done' | 'todo' | 'loading' | 'unknown';
-
-export function checkState(loading: boolean, failed: boolean, done: boolean | null): CheckState {
-  if (failed) return 'unknown';
-  if (loading || done === null) return 'loading';
-  return done ? 'done' : 'todo';
-}
-
-/** Scope counts only with real text: spaces and line breaks alone are not a scope. */
-export const hasScope = (text: string | null | undefined) => !!text && text.trim().length > 0;

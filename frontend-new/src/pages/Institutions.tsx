@@ -14,6 +14,7 @@ import type {
   CoordinatorStatus, DashboardData, Department, Institution, InstitutionDetail, InstitutionLeader, InstitutionSystem,
 } from '../types/api';
 import type { InstitutionDeletionPreview } from '../types/workflow';
+import { departmentFields, departmentPayload } from '../utils/departmentForm';
 import { humanize, num, rows } from '../utils/format';
 
 export function Institutions() {
@@ -82,13 +83,7 @@ function Manage({ id, onChanged, onGone }: { id: string; onChanged: () => void; 
       { name: 'name', label: 'Coordinator name', required: true, initial: coord.data?.name || '' },
       { name: 'email', label: 'Email (a new email sends a new invitation)', type: 'email', required: true, initial: coord.data?.email || '' },
     ];
-    if (e.kind === 'dept') return [
-      { name: 'name', label: 'Department', required: true, initial: e.item?.name || '' },
-      { name: 'head_name', label: 'Head', initial: e.item?.head_name || '' },
-      { name: 'faculty_count', label: 'Faculty', type: 'number', initial: String(e.item?.faculty_count ?? '') },
-      { name: 'student_count', label: 'Students', type: 'number', initial: String(e.item?.student_count ?? '') },
-      { name: 'program_count', label: 'Programmes', type: 'number', initial: String(e.item?.program_count ?? '') },
-    ];
+    if (e.kind === 'dept') return departmentFields(e.item);
     if (e.kind === 'system') return [
       { name: 'name', label: 'System', required: true, initial: e.item?.name || '' },
       { name: 'tag', label: 'Tag', type: 'select', initial: e.item?.tag || '', options: [{ value: 'legacy', label: 'Legacy' }, { value: 'manual', label: 'Manual' }] },
@@ -102,11 +97,10 @@ function Manage({ id, onChanged, onGone }: { id: string; onChanged: () => void; 
     return e.preview.can_delete ? [{ name: 'confirm', label: `Type the name to confirm: ${e.preview.institution_name}`, required: true }] : [];
   };
 
-  const n = (v: string) => (v === '' ? undefined : Number(v));
   const submit = async (e: Edit, v: Record<string, string>) => {
     if (e.kind === 'coordinator') { await setCoordinator(id, v.name, v.email); await coord.refetch(); onChanged(); return setMsg({ tone: 'success', text: 'Coordinator saved.' }); }
     if (e.kind === 'dept') {
-      const body = { name: v.name, head_name: v.head_name, faculty_count: n(v.faculty_count), student_count: n(v.student_count), program_count: n(v.program_count) };
+      const body = departmentPayload(v);
       if (e.item) await updateDepartment(id, e.item.id, body); else await createDepartment(id, body);
       await depts.refetch(); return setMsg({ tone: 'success', text: 'Department saved.' });
     }

@@ -3,6 +3,7 @@ import logging
 from datetime import timedelta
 
 from django.conf import settings
+from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import serializers
@@ -68,6 +69,12 @@ def summary(execution, view=None):
             'refines_run_id': view.refines_run_id or None}
 
 
+def _for(user, body):
+    """A run summary as this login may read it: a college never gets what the run cost (workflow audit, 17 Dec 2026)."""
+    from .publication import STAFF_RUN_FIELDS, is_staff, strip_staff_fields
+    return body if is_staff(user) else strip_staff_fields(body, STAFF_RUN_FIELDS)
+
+
 def _scope(run_id):
     from .run_view import inputs_part
     return (inputs_part(run_id, 'scope') or {}).get('scope')
@@ -82,25 +89,36 @@ class CapabilityRunsView(APIView):
     permission_classes = [CanManageSprint]
 
     def get(self, request, sprint_id):
+        from .publication import COLLEGE_RUN_FIELDS, automatic, current, describe, for_college, is_staff, visible_run_ids
         sprint = get_authorized_sprint(request.user, sprint_id)
+        staff = is_staff(request.user)
         # Never the run's inputs (every frozen page's text) or its events: the list reads the display copies.
         rows = (CapabilityExecution.objects.filter(sprint=sprint).select_related('run', 'run__view')
                 .defer('run__inputs').order_by('-created_at', '-run_id'))
+        if not staff:
+            # A college login lists the runs still going (progress, no score) and the completed runs published to it,
+            # never the others, nor what a run cost (workflow audit, 17 Dec 2026, finding 1).
+            rows = rows.filter(~Q(status='completed') | Q(run_id__in=visible_run_ids(sprint.pk)))
         paginator = DefaultPageNumberPagination()
         page = paginator.paginate_queryset(rows, request, view=self)
-        response = paginator.get_paginated_response([summary(row) for row in page])
+        listed = [summary(row) for row in page]
+        if not staff:
+            listed = [{k: item[k] for k in COLLEGE_RUN_FIELDS} for item in listed]
+        response = paginator.get_paginated_response(listed)
         response.data['enabled'] = settings.CAPABILITY_ASSESSMENT_ENABLED
         # The result the college sees (publication.py), wherever it sits in the list: the screens show this run, not
-        # the newest completed one.
-        from .publication import automatic, current, describe
-        response.data['published'] = describe(current(sprint.pk))
+        # the newest completed one. Staff's note and who published it stay with staff.
+        published = describe(current(sprint.pk))
+        response.data['published'] = published if staff else for_college(published)
         response.data['auto_publish'] = automatic()   # results publish themselves once their reports are ready
         # The review questions' count is its own call now (ReviewStatusView): it rebuilt the whole review queue,
         # which re-reads every page of the sprint, on every run-list call.
         return response
 
     def post(self, request, sprint_id):
+        from .publication import require_staff
         sprint = get_authorized_sprint(request.user, sprint_id)
+        require_staff(request.user)   # an assessment run is paid work InGage starts (workflow audit, finding 2)
         serializer = StartSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         key = request.headers.get('Idempotency-Key', '')
@@ -111,7 +129,7 @@ class CapabilityRunsView(APIView):
         execution.refresh_from_db()
         # The run's resolved scope (who and which period it assesses, the identity decision) stays in this answer;
         # only the list leaves it out.
-        return Response({**summary(execution), 'scope': _scope(execution.run_id), 'reused': not created},
+        return Response({**_for(request.user, summary(execution)), 'scope': _scope(execution.run_id), 'reused': not created},
                         status=202 if created else 200)
 
 
@@ -162,6 +180,9 @@ class RunView(APIView):
             # A run still going (or stopped) has no published result: its judgments so far are for staff only. The
             # screens show progress from completed_indicators, never these (audit, 26 Nov).
             body['partial_decisions'] = []
+        if not staff:
+            from .publication import STAFF_RUN_FIELDS, strip_staff_fields
+            body = strip_staff_fields(body, STAFF_RUN_FIELDS)   # what the run cost and its method versions
         return Response({**body, 'version': version}, headers=headers)
 
     def light(self, execution, view):
@@ -264,10 +285,12 @@ class ReviewStatusView(APIView):
 
 class CancelRunView(RunView):
     def post(self, request, sprint_id, run_id):
+        from .publication import require_staff
         execution = self.authorized(request, sprint_id, run_id)
+        require_staff(request.user)
         changed = finish(execution.run_id, 'cancelled', 'cancelled_by_user')
         execution.refresh_from_db()
-        return Response({**summary(execution), 'scope': _scope(execution.run_id), 'changed': changed,
+        return Response({**_for(request.user, summary(execution)), 'scope': _scope(execution.run_id), 'changed': changed,
                          'note': 'An in-flight provider request may finish and be billed. No further requests will start.'})
 
 

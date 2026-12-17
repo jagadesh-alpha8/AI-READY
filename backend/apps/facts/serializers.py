@@ -84,6 +84,7 @@ class ExtractedFactSerializer(serializers.ModelSerializer):
     aiqif_mappings = FactAIQIFMappingSerializer(many=True, read_only=True)
     #: True when the system confirmed it (confidence above FACT_AUTO_CONFIRM_MIN_CONFIDENCE), not a person.
     auto_confirmed = serializers.SerializerMethodField()
+    decided_by = serializers.SerializerMethodField()
     #: The gaps whose "Upload Evidence" supplied this fact's document (the original gap).
     evidence_for_gaps = serializers.SerializerMethodField()
     # The fact's unresolved evidence request (apps/facts/evidence_requests.py), or null.
@@ -114,7 +115,7 @@ class ExtractedFactSerializer(serializers.ModelSerializer):
             'act_blocked_reason',
             'value_origin', 'original_value', 'original_source_page', 'original_source_snippet', 'derivation',
             'scope', 'verification', 'pending_correction', 'source_review_required',
-            'reviewed_by', 'reviewed_at', 'created_at', 'updated_at',
+            'reviewed_by', 'decided_by', 'reviewed_at', 'created_at', 'updated_at',
         ]
         read_only_fields = fields
 
@@ -177,6 +178,18 @@ class ExtractedFactSerializer(serializers.ModelSerializer):
     def get_auto_confirmed(self, obj):
         from .auto_confirm import is_auto_confirmed
         return is_auto_confirmed(obj)
+
+    def get_decided_by(self, obj):
+        """Who made the fact's current review decision, by its source (workflow audit, 17 Dec 2026, finding 11): an
+        automatic confirmation is recorded against the system account, which is not a person who approved it.
+        {'source': 'rule' | 'precedent' | 'person', 'name': the person's name, '' for the rules}, or None."""
+        from .auto_confirm import AUTO_CONFIRM_EMAIL
+        if not obj.reviewed_by_id:
+            return None
+        user = obj.reviewed_by
+        if getattr(user, 'email', None) == AUTO_CONFIRM_EMAIL:
+            return {'source': 'precedent' if obj.automation_decision == 'precedent' else 'rule', 'name': ''}
+        return {'source': 'person', 'name': user.get_full_name() or user.email}
 
     def get_open_evidence_request(self, obj):
         from datetime import date

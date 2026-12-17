@@ -119,6 +119,20 @@ def job_policy(operation, budget):
             'depth_prompt_version': DEPTH_PROMPTS}
 
 
+def depth_unjudged(run):
+    """True when a checked depth answer is newer than the last completed depth judgment, so closing the follow-up stage
+    is refused until "Judge evidence depth" runs again (workflow audit, 17 Dec 2026, finding 4: the screens show it)."""
+    run_ref = str(getattr(run, 'pk', run))
+    latest_answer = DepthResponse.objects.filter(question__run_ref=run_ref, question__kind=DepthQuestion.Kind.DEPTH,
+                                                 status=DepthResponse.Status.CHECKED).aggregate(
+        latest=Max('created_at'))['latest']
+    if latest_answer is None:
+        return False
+    judged = SecondLayerJob.objects.filter(run_id=run_ref, operation='depth', status='completed').aggregate(
+        latest=Max('finished_at'))['latest']
+    return judged is None or judged < latest_answer
+
+
 def clean_options(operation, options):
     if operation not in OPERATIONS:
         raise ValidationError({'operation': f'One of: {", ".join(OPERATIONS)}.'})
@@ -189,12 +203,7 @@ def preflight(run, operation, options):
         if waiting(run_ref):
             raise ValidationError('Some answers or documents are still being checked; close the follow-up stage once '
                                   'the checks have finished.')
-        latest_answer = DepthResponse.objects.filter(question__run_ref=run_ref, question__kind=DepthQuestion.Kind.DEPTH,
-                                                     status=DepthResponse.Status.CHECKED).aggregate(
-            latest=Max('created_at'))['latest']
-        judged = SecondLayerJob.objects.filter(run=run, operation='depth', status='completed').aggregate(
-            latest=Max('finished_at'))['latest']
-        if latest_answer is not None and (judged is None or judged < latest_answer):
+        if depth_unjudged(run):
             raise ValidationError('Some depth answers have not been judged yet; run "Judge evidence depth" before '
                                   'closing the follow-up stage.')
     elif operation in WRITING_FOR_RESULT:
@@ -539,6 +548,13 @@ def run_next_steps(job, meter):
         record_result(job.pk, {'run_id': str(target_run.pk), 'calls': written['calls'],
                                'written': len(written['actions']), 'fallbacks': len(written['fallbacks']),
                                'problems': {k: len(v) for k, v in written['errors'].items()}})
+
+        # Only an explicit staff request for this plan authorizes the second job.
+        if job.idempotency_key == f'steps-for-plan-{target_run.pk}':
+            from .publication import is_staff
+            if is_staff(job.requested_by):
+                start(run=job.run, operation='plan', user=job.requested_by,
+                      key=f'plan-after-steps-{job.pk}', options=job.options)
 
 
 def run_plan(job, meter):

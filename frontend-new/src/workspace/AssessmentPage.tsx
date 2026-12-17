@@ -94,7 +94,8 @@ function AssessmentBody({ sprint }: { sprint: Sprint }) {
   ];
 
   const level = hasResult ? levelFor(score) : null;
-  const canRun = can('sprint.manage') && cap.enabled && !cap.running;
+  // Only InGage staff start an assessment run: it is paid work (workflow audit, 17 Dec 2026, finding 2).
+  const canRun = staff && can('sprint.manage') && cap.enabled && !cap.running;
   const disagreeText = disagree ? `${disagree} fact${disagree === 1 ? '' : 's'} where the documents disagree ${disagree === 1 ? 'is' : 'are'} not settled yet. ` +
     'The assessment reads the documents as they are now, so settle them first if you can. ' : '';
 
@@ -166,7 +167,8 @@ function AssessmentBody({ sprint }: { sprint: Sprint }) {
               {failed && <Notice tone="error">The last attempt could not finish, so nothing was published. You can run it again.</Notice>}
               {disagree > 0 && <Notice tone="info">{disagreeText}<Link to={pathOf('gaps')}>Settle them</Link></Notice>}
               {canRun ? <button className="primary-action" style={{ marginTop: 16 }} disabled={processed === 0} onClick={() => { setKey(newKey()); setConfirming(true); }}>Run the assessment</button>
-                : !cap.enabled ? <p className="muted" style={{ marginTop: 12 }}>Assessments are switched off on this server for now.</p> : null}
+                : !cap.enabled ? <p className="muted" style={{ marginTop: 12 }}>Assessments are switched off on this server for now.</p>
+                : !staff ? <p className="muted" style={{ marginTop: 12 }}>Your InGage team starts the assessment once your documents have been read. Your result appears here when it is ready.</p> : null}
               {processed === 0 && <p className="muted" style={{ marginTop: 10 }}>No documents have been read yet.</p>}
             </>
           )}

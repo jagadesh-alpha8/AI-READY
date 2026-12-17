@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { RequireSprint } from '../components/RequireSprint';
 import { Empty, ErrorState, Loading, Notice, PageHeading, PageLink, Panel, Pill, Stat, Table, Tabs } from '../components/ui';
@@ -93,7 +93,7 @@ function Body({ sprint, only }: { sprint: Sprint; only?: Tab }) {
         )
       ) : tab === 'line2'
         ? <LineTwo sprint={sprint} run={cap.run.data} runId={cap.provisionalId} onFinal={() => void cap.runs.refetch()}
-          autoPublish={cap.runs.data ? !!cap.runs.data.auto_publish : null} />
+          autoPublish={cap.runs.data ? !!cap.runs.data.auto_publish : null} publishedRunId={cap.runs.data?.published?.run_id ?? null} />
         : <AdditionalEvidence sprint={sprint} run={cap.run.data} runId={cap.provisionalId} closed={cap.stage === 'final'} />)}
     </>
   );
@@ -445,8 +445,8 @@ function ReviewItem({ sprint, item, position, total, openRequest, onSkip, onDone
 
 // --- line 2: follow-up and "nothing found" questions after the provisional score ---------------------------------
 
-function LineTwo({ sprint, run, runId, onFinal, autoPublish }: {
-  sprint: Sprint; run: Run; runId: string; onFinal: () => void; autoPublish: boolean | null;
+function LineTwo({ sprint, run, runId, onFinal, autoPublish, publishedRunId = null }: {
+  sprint: Sprint; run: Run; runId: string; onFinal: () => void; autoPublish: boolean | null; publishedRunId?: string | null;
 }) {
   const { staff } = useAccess();
   const next = useResource<Layer2Questions>(() => getNextQuestion(sprint.id, runId), `l2:${runId}`);
@@ -485,8 +485,15 @@ function LineTwo({ sprint, run, runId, onFinal, autoPublish }: {
         if (fresh.some((f) => f.status === 'checked')) refresh();
       });
   }, pending.length > 0, 8000);
-  // The questions are planned by themselves once the Stage 1 result is published: wait for them.
-  usePolling(() => void next.refetch(), !!next.data && !next.data.progress?.questions && !next.data.progress?.final_run_id, 10000);
+  // The questions are planned by themselves once the Stage 1 result is published: wait for them, refreshing the list
+  // too, so it is never left empty beside a progress count that has questions (workflow audit, 17 Dec 2026, finding 7).
+  usePolling(refresh, !!next.data && !next.data.progress?.questions && !next.data.progress?.final_run_id, 10000);
+  // The list came from before the questions were planned (another session planned them, or the two calls crossed):
+  // fetch it again whenever the progress counts more questions than the list holds.
+  const counted = next.data?.progress?.questions ?? 0;
+  const held = (listed.data?.questions || []).filter((q) => q.status !== 'linked').length;
+  const stale = counted > 0 && !listed.loading && held < counted;
+  useEffect(() => { if (stale) void listed.refetch(); }, [stale, counted]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   if (next.loading && !next.data) return <Loading />;
   if (next.error) return <ErrorState error={next.error} onRetry={() => void next.refetch()} />;
@@ -506,10 +513,16 @@ function LineTwo({ sprint, run, runId, onFinal, autoPublish }: {
   return (
     <>
       {msg && <Notice tone={msg.tone} onClose={() => setMsg(null)}>{msg.text}</Notice>}
+      {/* Closing creates the final result; the college sees it only once it is published (workflow audit, 17 Dec
+          2026, finding 5): until the published run is the final run, say so. */}
       {closed && p?.final_run_id && (
-        staff
-          ? <Notice tone="success">The follow-up stage is closed and the {FINAL_SCORE} has been published (run {p.final_run_id.slice(0, 8)}). Reports, recommendations and plan comparison now use it.</Notice>
-          : <Notice tone="success">The follow-up questions are closed and your final result is out. It is on your Overview, and your answers stay under Your answers.</Notice>
+        publishedRunId === p.final_run_id
+          ? (staff
+            ? <Notice tone="success">The follow-up stage is closed and the {FINAL_SCORE} is published (run {p.final_run_id.slice(0, 8)}). Reports, recommendations and plan comparison now use it.</Notice>
+            : <Notice tone="success">The follow-up questions are closed and your final result is out. It is on your Overview, and your answers stay under Your answers.</Notice>)
+          : (staff
+            ? <Notice tone="info"><b>Awaiting publication.</b> The follow-up stage is closed and the {FINAL_SCORE} has been created (run {p.final_run_id.slice(0, 8)}), but the college still sees the Stage 1 result. {autoPublish ? 'It publishes itself once its reports are written; ' : ''}You can publish it on Run and publish. <PageLink to="assessment" className="link-button">Go to Run and publish</PageLink></Notice>
+            : <Notice tone="info">The follow-up questions are closed. Your final result is being prepared and appears on your Overview once InGage publishes it. Your answers stay under Your answers.</Notice>)
       )}
       {/* The rules open, once each, above the first question (Assessment-2, 4 Dec 2026): they were folded into one
           line whose first sentence then came again inside. */}
@@ -559,6 +572,9 @@ function LineTwo({ sprint, run, runId, onFinal, autoPublish }: {
               <AnsweredQuestion q={selected} position={at + 1} total={all.length} found={practices} topics={topics} closed={closed}
                 onPrevious={at > 0 ? () => openQuestion(all[at - 1].id) : undefined}
                 onNext={!closed && next.data?.next ? clearAsked : at < all.length - 1 ? () => openQuestion(all[at + 1].id) : undefined} />
+            ) : !closed && (p?.open ?? 0) > 0 ? (
+              // Open questions remain but the list does not hold them yet: never "All questions answered" (finding 7).
+              <Loading label="Loading your questions…" />
             ) : (
               <Empty title="All questions answered" action={<PageLink to="areas" className="primary-action">See your nine areas</PageLink>}>
                 {p?.checks_waiting ? `${p.checks_waiting} answer(s) are still being checked against the documents.` : 'Every question has an answer.'}
@@ -599,7 +615,7 @@ const OPERATION_LABEL: Record<SecondLayerOperation, string> = {
   questions: 'Planning follow-up questions',
   checks: 'Checking answers and additional evidence',
   depth: 'Judging how deep the credited evidence goes',
-  rejudge: 'Publishing the final result',
+  rejudge: 'Closing follow-up and creating the final result',
   explain: 'Writing score explanations',
   next_steps: 'Writing next steps',
 };
@@ -678,18 +694,18 @@ function SecondLayerJobs({ sprint, runId, progress, onChange, onFinal, autoPubli
           // The college is not told about the background jobs (they run by themselves), only that its result is in.
           if (!staff) {
             if (j.operation === 'rejudge') setMsg(j.status === 'completed'
-              ? { tone: 'success', text: `Your ${FINAL_SCORE} is being prepared. It appears here once its report is written.` }
+              ? { tone: 'success', text: `Your ${FINAL_SCORE} is being prepared. It appears on your Overview once InGage publishes it.` }
               : { tone: 'error', text: 'Finishing did not go through. Please try again, or tell your InGage contact.' });
             continue;
           }
           setMsg(j.status === 'completed'
-            ? { tone: 'success', text: `${jobLabel(j)}: ${j.operation === 'explain' ? explainOutcome(j.result) : 'done'}.${j.final_run_id ? ' The final result is published; its explanations start by themselves.' : ''}` }
+            ? { tone: 'success', text: `${jobLabel(j)}: ${j.operation === 'explain' ? explainOutcome(j.result) : 'done'}.${j.final_run_id ? ` The final result is created; its explanations start by themselves. ${autoPublish ? 'It publishes itself once its reports are written.' : 'Publish it on Run and publish when it is ready.'}` : ''}` }
             : { tone: 'error', text: `${jobLabel(j)}: ${jobOutcome(j)}` });
         }
       }
       jobs.setData(data);
     }).catch(() => undefined);
-  }, !!active || checking, 5000);
+  }, !!active || checking || !!progress?.depth_waiting, 5000);
 
   const start = async (operation: SecondLayerOperation, options: Record<string, boolean> = {}) => {
     setBusy(operation);
@@ -719,29 +735,32 @@ function SecondLayerJobs({ sprint, runId, progress, onChange, onFinal, autoPubli
   const closed = !!p?.final_run_id;
   // The college can stop whenever it likes (the questionnaire notice says so): publishing closes the follow-up stage
   // once no answer is still waiting for its check. Unanswered questions earn nothing.
-  const canPublish = !!p && !closed && !p.checks_waiting && hasQuestions;
+  // Closing also waits for InGage's depth check of the latest checked answers (workflow audit, 17 Dec 2026, finding 4).
+  const depthWaiting = !!p?.depth_waiting && !closed;
+  const canPublish = !!p && !closed && !p.checks_waiting && !depthWaiting && hasQuestions;
   const budget = jobs.data?.budget;
   const disabled = !jobs.data?.enabled || !!active || !!busy;
   // Final results are explained automatically; the provisional run's explanations are written on request.
   const explained = list.some((j) => j.operation === 'explain' && !j.options?.final && j.status === 'completed');
 
   return (
-    <Panel title={DEMO_MODE ? 'Your final result' : 'Follow-up questions and final result'} sub={DEMO_MODE ? `Publishing gives your ${FINAL_SCORE} and its rating tier, and closes the follow-up questions.` : "Background jobs on the Stage 1 result; each uses model credits from this assessment's budget"}
+    <Panel title={DEMO_MODE ? 'Your final result' : 'Follow-up questions and final result'} sub={DEMO_MODE ? `Closing the follow-up questions creates your ${FINAL_SCORE} and its rating tier; it reaches the college once published.` : "Background jobs on the Stage 1 result; each uses model credits from this assessment's budget"}
       actions={manage && (
         <div className="row-actions">
           {!closed && !hasQuestions && <button className="primary-action" disabled={disabled} onClick={() => void start('questions')}>{busy === 'questions' ? 'Starting…' : 'Plan follow-up questions'}</button>}
           {!DEMO_MODE && !closed && hasQuestions && !p?.answered && <button className="secondary-button" disabled={disabled} onClick={() => setConfirmReplace(true)}>Plan again</button>}
-          {!closed && hasQuestions && <button className="secondary-button" disabled={disabled} title="Needed before closing whenever an answer about credited evidence has been checked"
+          {!closed && hasQuestions && <button className={depthWaiting ? 'primary-action' : 'secondary-button'} disabled={disabled} title="Needed before closing whenever an answer about credited evidence has been checked"
             onClick={() => void start('depth')}>{busy === 'depth' ? 'Starting…' : DEMO_MODE ? 'Check how far the evidence goes' : 'Judge evidence depth'}</button>}
           {!(DEMO_MODE && (closed || explained)) && <button className="secondary-button" disabled={disabled} title="One model call per area (about 9), checked against this run's record"
             onClick={() => void start('explain')}>{busy === 'explain' ? 'Starting…' : DEMO_MODE ? 'Explain the Stage 1 result' : explained ? 'Write explanations again' : 'Write explanations'}</button>}
           {!DEMO_MODE && <button className="secondary-button" disabled={disabled} title="One model call per first step (at most six), checked against this run's record; written once, never on a reload"
             onClick={() => void start('next_steps')}>{busy === 'next_steps' ? 'Starting…' : 'Write next steps'}</button>}
           {canPublish && <button className="primary-action" disabled={disabled} title="Closes the follow-up stage: after this no answer or document can change the final result"
-            onClick={() => setConfirmPublish(true)}>{busy === 'rejudge' ? 'Starting…' : 'Finish and publish the final result'}</button>}
+            onClick={() => setConfirmPublish(true)}>{busy === 'rejudge' ? 'Starting…' : 'Close follow-up and create final result'}</button>}
         </div>
       )}>
       {msg && <Notice tone={msg.tone} onClose={() => setMsg(null)}>{msg.text}</Notice>}
+      {depthWaiting && !active && <Notice tone="info">The college has answers about credited evidence that were checked after the last depth check. Run “{DEMO_MODE ? 'Check how far the evidence goes' : 'Judge evidence depth'}” before finishing; until then the college sees “Awaiting InGage review”.</Notice>}
       <FollowUpStatus progress={p} jobs={list} autoPublish={autoPublish} />
       {!jobs.data?.enabled && <Notice tone="info">{DEMO_MODE ? 'Answer checking is switched off on this server for now, so answers stay unchecked until it is on.' : 'Second-layer jobs are switched off on this server (SECOND_LAYER_JOBS_ENABLED). Answers stay unchecked until they are on.'}</Notice>}
       {confirmReplace && (
@@ -753,17 +772,18 @@ function SecondLayerJobs({ sprint, runId, progress, onChange, onFinal, autoPubli
       )}
       {confirmPublish && (
         <Notice tone="info">
-          Publish the {FINAL_SCORE}? This closes the follow-up stage: no more answers or documents can be added, and
-          unanswered questions earn nothing.
+          Close the follow-up stage and create the {FINAL_SCORE}? No more answers or documents can be added, and
+          unanswered questions earn nothing. The college sees the final result once it is published
+          {autoPublish ? ' (automatically, once its reports are written)' : ' on Run and publish'}.
           {!!p?.to_check && <strong> {p.to_check} question{p.to_check === 1 ? ' is' : 's are'} still marked “I need to check”.</strong>}{' '}
-          <button className="link-button" onClick={() => { setConfirmPublish(false); void start('rejudge', { close: true }); }}>Yes, publish</button>{' '}
+          <button className="link-button" onClick={() => { setConfirmPublish(false); void start('rejudge', { close: true }); }}>Yes, close and create it</button>{' '}
           <button className="link-button" onClick={() => setConfirmPublish(false)}>No</button>
         </Notice>
       )}
       {active ? (
         <div className="condition">
           <div><Pill status="pending" label={active.status === 'queued' ? 'Queued' : 'Running'} /> <b>{jobLabel(active)}</b> · started {dateTime(active.started_at || active.created_at)}</div>
-          <p className="muted">{active.requests_reserved} model request(s) reserved so far (${active.usd_reserved}).</p>
+          {staff && active.usd_reserved != null && <p className="muted">{active.requests_reserved} model request(s) reserved so far (${active.usd_reserved}).</p>}
           {manage && <div className="button-row"><button className="secondary-button" disabled={busy === 'cancel'} onClick={() => void cancel(active)}>Cancel this job</button></div>}
         </div>
       ) : checking && (
@@ -772,19 +792,19 @@ function SecondLayerJobs({ sprint, runId, progress, onChange, onFinal, autoPubli
           {manage && <div className="button-row"><button className="secondary-button" disabled={disabled} onClick={() => void start('checks')}>{busy === 'checks' ? 'Starting…' : 'Check answers now'}</button></div>}
         </div>
       )}
-      {!closed && !!p?.checks_waiting && <p className="muted">“Finish and publish the final result” appears once every answer has been checked.</p>}
+      {!closed && !!p?.checks_waiting && <p className="muted">“Close follow-up and create final result” appears once every answer has been checked.</p>}
       {!DEMO_MODE && budget && <p className="muted">Budget: {budget.requests_reserved} of {budget.max_http_calls} requests and ${Number(budget.usd_reserved).toFixed(2)} of ${Number(budget.max_cost_usd).toFixed(2)} reserved.</p>}
       {!DEMO_MODE && list.length > 0 && (
         <details>
           <summary>Job history ({list.length})</summary>
-          <Table columns={['Job', 'Started', 'Status', 'Outcome', 'Reserved']}>
+          <Table columns={staff ? ['Job', 'Started', 'Status', 'Outcome', 'Reserved'] : ['Job', 'Started', 'Status', 'Outcome']}>
             {list.map((j) => (
               <tr key={j.id}>
                 <td><b>{jobLabel(j)}</b><small className="cell-sub">{j.id.slice(0, 8)}</small></td>
                 <td>{dateTime(j.created_at)}</td>
                 <td><Pill status={isActiveJob(j) ? 'pending' : j.status === 'completed' ? 'completed' : j.status === 'cancelled' ? 'neutral' : 'failed'} label={j.status} /></td>
                 <td>{jobOutcome(j)}</td>
-                <td>{j.requests_reserved} · ${j.usd_reserved}</td>
+                {staff && <td>{j.requests_reserved} · ${j.usd_reserved}</td>}
               </tr>
             ))}
           </Table>
@@ -823,11 +843,13 @@ function CollegeFinish({ progress: p, active, enabled, busy, msg, onClear, onFin
   if (!p?.questions || p.final_run_id) return msg ? <Notice tone={msg.tone} onClose={onClear}>{msg.text}</Notice> : null;
   const working = !!active || !!p.checks_waiting;
   const finishing = active?.operation === 'rejudge' || busy === 'rejudge';
+  // InGage checks how far the latest answers' evidence goes before the stage can close (audit finding 4).
+  const review = !working && !!p.depth_waiting;
   return (
     <Panel title="Finish the follow-up questions" sub={`When you have answered what you can, finish to get your ${FINAL_SCORE} and its rating tier.`}
       actions={manage && !finishing && (
-        <button className="primary-action" disabled={working || !!busy || !enabled} onClick={() => setConfirm(true)}
-          title={working ? 'Available once your latest answers have been checked' : undefined}>Finish and get the final result</button>
+        <button className="primary-action" disabled={working || review || !!busy || !enabled} onClick={() => setConfirm(true)}
+          title={working ? 'Available once your latest answers have been checked' : review ? 'Available once InGage has reviewed your latest answers' : undefined}>Finish and get the final result</button>
       )}>
       {msg && <Notice tone={msg.tone} onClose={onClear}>{msg.text}</Notice>}
       {confirm && (
@@ -841,6 +863,7 @@ function CollegeFinish({ progress: p, active, enabled, busy, msg, onClear, onFin
       <p className="muted">
         {finishing ? `Your ${FINAL_SCORE} is being prepared. This page updates when it is ready.`
           : working ? 'Your latest answers are being checked against the documents you attached. You can keep answering meanwhile.'
+          : review ? 'Awaiting InGage review: InGage is checking how far the evidence in your latest answers goes. You can finish once that is done, and you can keep answering meanwhile.'
           : 'You can stop whenever you like. Answers backed by a document can raise your score; unanswered questions earn nothing back.'}
       </p>
     </Panel>
@@ -1136,7 +1159,7 @@ function AdditionalEvidence({ sprint, run, runId, closed }: { sprint: Sprint; ru
     <>
       {msg && <Notice tone={msg.tone} onClose={() => setMsg(null)}>{msg.text}</Notice>}
       {closed && (
-        <Notice tone="info">The follow-up stage is closed and the {FINAL_SCORE} has been published, so no more documents can be added to this assessment. New evidence needs a new assessment.</Notice>
+        <Notice tone="info">The follow-up stage is closed, so no more documents can be added to this assessment. New evidence needs a new assessment.</Notice>
       )}
       {can('sprint.manage') && !closed && (
         // One name for the form, plain words, and what happens after sending (Assessment-5, -6, -7; 4 Dec 2026).

@@ -33,7 +33,8 @@ class SettingsCheckTests(APITestCase):
         DocumentPage.objects.create(document=doc, page_number=1, text='Institutional evidence for 2025-26.')
         with patch('apps.scoring.capability.execution.dispatch'):
             with self.captureOnCommitCallbacks(execute=True):
-                started = self.client.post(f'/api/v1/sprints/{self.sprint.pk}/capability-runs',
+                from .role_fixtures import operator_client
+                started = operator_client().post(f'/api/v1/sprints/{self.sprint.pk}/capability-runs',
                                            {'population': 'All', 'reference_period': '2025-26'}, format='json',
                                            HTTP_IDEMPOTENCY_KEY='run')
         self.assertEqual(started.status_code, 202, started.data)

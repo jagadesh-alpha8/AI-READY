@@ -492,14 +492,16 @@ class SecondLayerAPITests(APITestCase):
         user = User.objects.create_user(username='coordinator', email='coord@example.com',
                                         role=User.Role.IQAC_COORDINATOR, institution=institution)
         self.client.force_authenticate(user)
+        from .role_fixtures import operator_client
+        self.operator = operator_client()   # starting runs and jobs is staff's (finding 2)
         self.doc = Document.objects.create(sprint=self.sprint, document_type='naac_ssr')
         DocumentPage.objects.create(document=self.doc, page_number=1, text='Institutional evidence for 2025-26.')
         self.foreign = Document.objects.create(sprint=other, document_type='naac_ssr')
         base = f'/api/v1/sprints/{self.sprint.pk}/capability-runs'
         with patch('apps.scoring.capability.execution.dispatch'):
             with self.captureOnCommitCallbacks(execute=True):
-                started = self.client.post(base, {'population': 'All', 'reference_period': '2025-26'}, format='json',
-                                           HTTP_IDEMPOTENCY_KEY='layer2')
+                started = self.operator.post(base, {'population': 'All', 'reference_period': '2025-26'},
+                                             format='json', HTTP_IDEMPOTENCY_KEY='layer2')
         self.assertEqual(started.status_code, 202, started.data)
         self.execution = CapabilityExecution.objects.get(run_id=started.data['id'])
         self.url = f'{base}/{self.execution.run_id}'

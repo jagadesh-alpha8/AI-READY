@@ -68,6 +68,8 @@ class ProductFlowTests(APITestCase):
         self.user = User.objects.create_user(username='coordinator', email='coord@example.com',
                                              role=User.Role.IQAC_COORDINATOR, institution=self.institution)
         self.client.force_authenticate(self.user)
+        from .role_fixtures import operator_client
+        self.operator = operator_client()   # starting runs and jobs is staff's (finding 2)
         from .publication_fixtures import every_result_published
         every_result_published(self)
         ssr = Document.objects.create(sprint=self.sprint, document_type='naac_ssr', status='processed')
@@ -247,7 +249,7 @@ class ProductFlowTests(APITestCase):
     def assess(self):
         with patch('apps.scoring.capability.execution.dispatch'):
             with self.captureOnCommitCallbacks(execute=True):
-                started = self.client.post(self.base, {'population': 'All faculty and students',
+                started = self.operator.post(self.base, {'population': 'All faculty and students',
                                                        'reference_period': '2024-25'}, format='json',
                                            HTTP_IDEMPOTENCY_KEY='provisional')
         self.assertEqual(started.status_code, 202, started.data)
@@ -263,7 +265,8 @@ class ProductFlowTests(APITestCase):
         headers = {'HTTP_IDEMPOTENCY_KEY': key} if key else {}
         with patch(f'{JOBS}.dispatch', side_effect=lambda job_id, task_id: self.queued.append(job_id)):
             with self.captureOnCommitCallbacks(execute=True):
-                response = self.client.post(url, body, format='json', **headers)
+                from .role_fixtures import client_for
+                response = client_for(self, url, body).post(url, body, format='json', **headers)
         if expect is not None:
             self.assertEqual(response.status_code, expect, response.data)
         return response
@@ -566,7 +569,7 @@ class ProductFlowTests(APITestCase):
         self.assertIn('no answer changed the Stage 1 result', stage['note'])
         old = self.reports(provisional)['assessment_stage']
         self.assertEqual(old['final_run_id'], str(final.pk))
-        self.assertIn('has been published', old['note'])
+        self.assertIn('has been created', old['note'])
 
     # ---------------------------------------------------------------- follow-up outcomes (21 Nov)
 
@@ -709,7 +712,7 @@ class ProductFlowTests(APITestCase):
         self.sdk.chat.completions.create.side_effect = ProviderUnavailable(kind='server_error')
         with patch('apps.scoring.capability.execution.dispatch'):
             with self.captureOnCommitCallbacks(execute=True):
-                started = self.client.post(self.base, {'population': 'All faculty and students',
+                started = self.operator.post(self.base, {'population': 'All faculty and students',
                                                        'reference_period': '2024-25'}, format='json',
                                            HTTP_IDEMPOTENCY_KEY='outage')
         self.assertEqual(started.status_code, 202, started.data)

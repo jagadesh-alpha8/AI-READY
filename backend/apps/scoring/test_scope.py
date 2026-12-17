@@ -74,13 +74,15 @@ class ScopeAPITests(APITestCase):
         self.sprint = Sprint.objects.create(institution=self.institution)
         self.user = User.objects.create_user(username='scope', email='scope@example.com', role=User.Role.IQAC_COORDINATOR, institution=self.institution)
         self.client.force_authenticate(self.user)
+        from .role_fixtures import operator_client
+        self.operator = operator_client()   # starting a run is staff's (finding 2)
         doc = Document.objects.create(sprint=self.sprint, document_type='naac_ssr')
         self.page = DocumentPage.objects.create(document=doc, page_number=1, text='Programme: BBA\nAcademic year: 2018-19')
         self.url = f'/api/v1/sprints/{self.sprint.pk}/capability-runs'
 
     def post(self, body, key='scope1'):
         with patch('apps.scoring.capability.execution.dispatch'):
-            return self.client.post(self.url, body, format='json', HTTP_IDEMPOTENCY_KEY=key)
+            return self.operator.post(self.url, body, format='json', HTTP_IDEMPOTENCY_KEY=key)
 
     def test_default_retry_does_not_resolve_again_after_evidence_changes(self):
         response = self.post({})
@@ -123,7 +125,7 @@ class ScopeAPITests(APITestCase):
         execution.save()
         other = Sprint.objects.create(institution=self.institution)
         url = f'/api/v1/sprints/{other.pk}/capability-runs'
-        response = self.client.post(url, {'scope_mode': 'custom', 'population': 'All', 'reference_period': '2025',
+        response = self.operator.post(url, {'scope_mode': 'custom', 'population': 'All', 'reference_period': '2025',
             'refines_run_id': first.data['id']}, format='json', HTTP_IDEMPOTENCY_KEY='foreign')
         self.assertEqual(response.status_code, 400)
 
@@ -131,7 +133,7 @@ class ScopeAPITests(APITestCase):
         self.page.text = 'Self Study Report of Synthetic University\nReporting period: 2023-24'
         self.page.save()
         with patch('apps.scoring.capability.execution.dispatch') as send:
-            response = self.client.post(self.url, {}, format='json', HTTP_IDEMPOTENCY_KEY='identity')
+            response = self.operator.post(self.url, {}, format='json', HTTP_IDEMPOTENCY_KEY='identity')
         self.assertEqual(response.status_code, 400)
         self.assertEqual(response.data['code'], 'source_identity_confirmation_required')
         self.assertEqual(response.data['source_institutions'], ['Synthetic University'])

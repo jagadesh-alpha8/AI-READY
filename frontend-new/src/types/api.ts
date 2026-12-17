@@ -262,6 +262,8 @@ export interface Fact {
   verification?: { status: string; status_label: string; risk_level?: string; automation_decision?: string } | null;
   can_act?: boolean | null;
   act_blocked_reason?: string;
+  /** Who made the current review decision, by its source (workflow audit, finding 11); null when undecided. */
+  decided_by?: { source: 'rule' | 'precedent' | 'person' | string; name: string } | null;
   reviewed_at: string | null;
 }
 
