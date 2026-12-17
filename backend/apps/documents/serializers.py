@@ -162,6 +162,7 @@ class DriveImportJobCreateSerializer(serializers.Serializer):
     URL is at least parseable to a folder ID up front (400 immediately)
     rather than only discovering a bad link once the Celery task runs."""
     drive_url = serializers.CharField(max_length=500)
+    use_oauth = serializers.BooleanField(default=False)
 
     def validate_drive_url(self, value):
         try:

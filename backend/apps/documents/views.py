@@ -1,5 +1,6 @@
 import logging
 import os
+import uuid
 
 from celery.exceptions import Retry as CeleryRetry
 from django.http import FileResponse
@@ -19,7 +20,7 @@ from apps.accounts.models import User
 from apps.accounts.permissions import CanContribute, IsInstitutionMember
 from apps.sprints.access import get_authorized_sprint
 
-from .models import Document, DriveImportJob
+from .models import Document, DriveImportJob, DriveConnection
 from .serializers import (
     DocumentCategoryConfirmSerializer,
     DocumentSerializer,
@@ -107,27 +108,46 @@ class SprintDriveImportJobListCreateView(generics.ListCreateAPIView):
 
         job = DriveImportJob.objects.create(
             sprint=sprint, drive_url=body.validated_data['drive_url'], created_by=request.user,
+            connection_id=_connection(request) if body.validated_data['use_oauth'] else None,
+            celery_task_id=str(uuid.uuid4()),
         )
-        try:
-            result = run_drive_import_job.delay(str(job.id))
-            job.celery_task_id = result.id
-            job.save(update_fields=['celery_task_id'])
-            # With CELERY_TASK_ALWAYS_EAGER, the line above just ran the task
-            # inline against a separately-fetched row -- reload so the
-            # response reflects what actually happened.
-            job.refresh_from_db()
-        except CeleryRetry:
-            # Only reachable with CELERY_TASK_ALWAYS_EAGER (tests), where
-            # .delay() runs the task inline and it already recorded the
-            # retry before raising this.
-            job.refresh_from_db()
-        except Exception as exc:
-            logger.error('documents.drive_import.dispatch.broker_unreachable job_id=%s error=%s', job.id, exc)
-            job.status = DriveImportJob.Status.FAILED
-            job.error_message = f'Could not reach the Celery broker: {exc}'
-            job.completed_at = timezone.now()
-            job.save(update_fields=['status', 'error_message', 'completed_at', 'updated_at'])
-        return Response(DriveImportJobSerializer(job).data, status=201)
+        return _dispatch(job)
+
+
+def _connection(request):
+    from .drive_oauth import configured
+    link = DriveConnection.objects.filter(user=request.user).first()
+    if not configured() or not link:
+        raise DRFValidationError({'detail': 'Connect Google Drive first.'})
+    return link.pk
+
+
+def _dispatch(job):
+    try:
+        run_drive_import_job.apply_async(args=[str(job.id)], task_id=job.celery_task_id)
+    except CeleryRetry:
+        pass  # Eager tests have already persisted the retry state.
+    except Exception:
+        logger.error('documents.drive_import.dispatch.failed job_id=%s', job.id)
+        DriveImportJob.objects.filter(pk=job.pk, status='pending', celery_task_id=job.celery_task_id).update(
+            status='failed', error_message='Could not queue Drive import.', completed_at=timezone.now())
+    job.refresh_from_db()
+    return Response(DriveImportJobSerializer(job).data, status=201)
+
+
+class SprintDriveImportJobResumeView(APIView):
+    permission_classes = [CanContribute]
+
+    def post(self, request, sprint_id, job_id):
+        get_authorized_sprint(request.user, sprint_id)
+        job = get_object_or_404(DriveImportJob, pk=job_id, sprint_id=sprint_id, created_by=request.user)
+        changed = DriveImportJob.objects.filter(pk=job.pk, status__in=['cancelled', 'failed']).update(
+            status='pending', connection_id=_connection(request), completed_at=None,
+            error_message='', celery_task_id=str(uuid.uuid4()), updated_at=timezone.now())
+        if not changed:
+            raise DRFValidationError({'detail': 'Only stopped or failed imports can resume.'})
+        job.refresh_from_db()
+        return _dispatch(job)
 
 
 class SprintDriveImportJobStopView(APIView):

@@ -47,6 +47,19 @@ def parse_drive_folder_id(url):
     )
 
 
+def _drive_get(url, params, timeout):
+    from .drive_oauth import DriveBearer
+    credential = params['key']
+    if not isinstance(credential, DriveBearer):
+        return requests.get(url, params=params, timeout=timeout)
+    params = {k: v for k, v in params.items() if k != 'key'}
+    response = requests.get(url, params=params, headers=credential.headers(), timeout=timeout)
+    if response.status_code == 401:
+        from .drive_oauth import RECONNECT
+        raise PermanentDriveImportError(RECONNECT)
+    return response
+
+
 def _list_one_folder(folder_id, folder_path, api_key, max_files, *, require_complete=False):
     """One folder's immediate contents, paging until exhausted or `max_files`.
 
@@ -74,9 +87,9 @@ def _list_one_folder(folder_id, folder_path, api_key, max_files, *, require_comp
         if page_token:
             params['pageToken'] = page_token
         try:
-            resp = requests.get(f'{DRIVE_API_BASE}/files', params=params, timeout=_LIST_TIMEOUT)
+            resp = _drive_get(f'{DRIVE_API_BASE}/files', params=params, timeout=_LIST_TIMEOUT)
         except requests.RequestException as exc:
-            raise RecoverableDriveImportError(f'Network error listing Drive folder: {exc}') from exc
+            raise RecoverableDriveImportError('Network error listing Drive folder.') from exc
 
         _raise_for_drive_status(resp, context='listing the folder')
         payload = resp.json()
@@ -160,9 +173,9 @@ def list_drive_folder_files(
             break
 
         scan_limit = max_files + 1 if require_complete else max_files
-        if len(current) == 1:
-            results = [_list_one_folder(current[0][0], current[0][1], api_key, scan_limit,
-                                        require_complete=require_complete)]
+        if len(current) == 1 or max_workers == 1:
+            results = [_list_one_folder(fid, path, api_key, scan_limit, require_complete=require_complete)
+                       for fid, path in current]
         else:
             with ThreadPoolExecutor(max_workers=min(max_workers, len(current))) as pool:
                 # `map` yields in submission order, so the walk stays
@@ -234,9 +247,9 @@ def download_drive_file(file_meta, api_key):
     for attempt in range(1, _DOWNLOAD_ATTEMPTS + 1):
         try:
             try:
-                resp = requests.get(url, params=params, timeout=_DOWNLOAD_TIMEOUT)
+                resp = _drive_get(url, params=params, timeout=_DOWNLOAD_TIMEOUT)
             except requests.RequestException as exc:
-                raise RecoverableDriveImportError(f"Network error downloading '{name}': {exc}") from exc
+                raise RecoverableDriveImportError(f"Network error downloading '{name}'.") from exc
             _raise_for_drive_status(resp, context=f"downloading '{name}'")
             return resp.content, out_name, out_mime
         except RecoverableDriveImportError:

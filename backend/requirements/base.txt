@@ -28,6 +28,7 @@ pymupdf==1.28.2
 # Page images for OCR (pdf_reader); used to arrive only as a PaddleOCR dependency.
 numpy>=1.26
 requests>=2.31.0
+cryptography>=44
 # Benchmark library: daily watcher (HTML parsing) and the Source Register /
 # Source Pack workbook imports (apps.benchmarks.services.*_import).
 beautifulsoup4>=4.12

@@ -27,8 +27,13 @@ export const confirmDocumentCategory = (id: string, category: string | null) =>
 
 // --- Google Drive import (public link-shared folder) ---
 export const listDriveImports = (sprintId: string) => http.get<DriveImportJob[]>(`/sprints/${sprintId}/drive-import-jobs`);
-export const startDriveImport = (sprintId: string, driveUrl: string) =>
-  http.post<DriveImportJob>(`/sprints/${sprintId}/drive-import-jobs`, { drive_url: driveUrl });
+export const startDriveImport = (sprintId: string, driveUrl: string, useOAuth = false) =>
+  http.post<DriveImportJob>(`/sprints/${sprintId}/drive-import-jobs`, { drive_url: driveUrl, use_oauth: useOAuth });
+export const driveConnection = () => http.get<{ enabled: boolean; connected: boolean }>('/drive/oauth');
+export const connectDrive = () => http.post<{ url: string }>('/drive/oauth');
+export const disconnectDrive = () => http.delete('/drive/oauth');
+export const resumeDriveImport = (sprintId: string, jobId: string) =>
+  http.post<DriveImportJob>(`/sprints/${sprintId}/drive-import-jobs/${jobId}/resume`);
 export const stopDriveImport = (sprintId: string, jobId: string) =>
   http.post<DriveImportJob>(`/sprints/${sprintId}/drive-import-jobs/${jobId}/stop`);
 

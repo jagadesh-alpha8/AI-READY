@@ -271,6 +271,44 @@ def _etags(header):
     return tags
 
 
+class SprintResultView(APIView):
+    """Staff's cross-institution table. Read the usual result without scheduling report preparation."""
+    permission_classes = [IsInGageStaff]
+
+    def get(self, request, sprint_id):
+        from apps.scoring.models import SecondLayerJob
+        from .layer2_service import progress
+        from .publication import published_run_id, readiness
+        from .run_view import ensure
+
+        sprint = get_authorized_sprint(request.user, sprint_id)
+        published = published_run_id(sprint.pk)
+        runs = sprint.capability_executions.order_by('-created_at', '-run_id')
+        completed = runs.filter(status='completed')
+        execution = get_object_or_404(completed, run_id=published) if published else completed.first()
+        if not execution:
+            return Response({'stage': None, 'status': runs.values_list('status', flat=True).first()})
+
+        view = ensure(execution.run_id)
+        result = (view.assessment or {}).get('result') if view.verified else None
+        ref = view.provisional_run_id if view.stage == 'final' else str(execution.run_id)
+        follow_up = None
+        if ref:
+            counts = progress(str(ref))
+            job = (SecondLayerJob.objects.filter(run_id=ref, operation=SecondLayerJob.Operation.QUESTIONS)
+                   .values('status', 'result').first())
+            follow_up = {'answered': counts['answered'], 'questions': counts['questions'],
+                         'closed': counts['closed'] or view.stage == 'final',
+                         'planning': job['status'] if job else None,
+                         'planned': (job['result'] or {}).get('questions') if job else None}
+        return Response({
+            'stage': 'final' if view.stage == 'final' else 'provisional',
+            'published': bool(published), 'ready': readiness(execution)['ready'], 'follow_up': follow_up,
+            'result': {k: result.get(k) for k in ('score', 'exact_score', 'lower', 'upper', 'aggregation',
+                                                 'condition_decision_coverage')} if result else None,
+        })
+
+
 class ReviewStatusView(APIView):
     """How many of line 1's review questions (before a run) still await an answer. Its own call: building the review
     queue re-reads every page of the sprint, and it ran on every run-list call (issue 60)."""

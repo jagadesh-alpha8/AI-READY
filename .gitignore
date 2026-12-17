@@ -20,3 +20,9 @@ backups/
 docker-compose.override.yml
 nginx-routers.conf
 .env.before-*
+
+# Local OAuth credentials and private environment/database snapshots
+client_secret_*.json
+google-drive-oauth.json
+.env.bak*
+db.sqlite3.bak*

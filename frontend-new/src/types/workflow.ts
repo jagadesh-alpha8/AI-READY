@@ -46,6 +46,7 @@ export interface LeaderPayload { name?: string; role?: string; email?: string }
 export type DriveJobStatus = 'pending' | 'scanning' | 'downloading' | 'completed' | 'failed' | 'cancelled';
 
 export interface DriveImportJob {
+  created_by: string | null;
   id: string;
   drive_url: string;
   status: DriveJobStatus;

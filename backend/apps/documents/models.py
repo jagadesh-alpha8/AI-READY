@@ -119,7 +119,16 @@ class Document(models.Model):
         return self.category_confirmed_at is not None
 
 
+class DriveConnection(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    encrypted_refresh = models.TextField(editable=False)
+
+
 class DriveImportJob(models.Model):
+    # Keep the binding even when disconnected. Never silently fall back to a public key.
+    connection_id = models.UUIDField(null=True, editable=False)
+
     class Status(models.TextChoices):
         PENDING = 'pending', 'Pending'
         SCANNING = 'scanning', 'Scanning'

@@ -5,8 +5,11 @@ from django.conf.urls.static import static
 from drf_spectacular.views import SpectacularAPIView, SpectacularRedocView, SpectacularSwaggerView
 
 from config.security import HealthView
+from apps.documents.drive_oauth import ConnectionView, callback
 
 urlpatterns = [
+    path('api/v1/drive/oauth', ConnectionView.as_view()),
+    path('api/v1/drive/oauth/callback/', callback),
     path('admin/', admin.site.urls),
     path('api/v1/health', HealthView.as_view(), name='health'),
 
