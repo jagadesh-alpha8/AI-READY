@@ -619,6 +619,9 @@ AI_VISION_DPI = int(os.getenv('AI_VISION_DPI', '150'))
 # download its contents. Deliberately left unset-safe here, same reasoning
 # as AI_API_KEY above -- the Celery task raises a clear, job-level
 # error_message if it's missing when actually used.
+GOOGLE_DRIVE_CLIENT_ID = os.getenv('GOOGLE_DRIVE_CLIENT_ID', '')
+GOOGLE_DRIVE_CLIENT_SECRET = os.getenv('GOOGLE_DRIVE_CLIENT_SECRET', '')
+GOOGLE_DRIVE_REDIRECT_URI = os.getenv('GOOGLE_DRIVE_REDIRECT_URI', '')
 GOOGLE_DRIVE_API_KEY = os.getenv('GOOGLE_DRIVE_API_KEY', '')
 
 # Hard cap on how many files one drive-import job will list/consider, so a
@@ -632,12 +635,8 @@ GOOGLE_DRIVE_IMPORT_MAX_FOLDERS = int(os.getenv('GOOGLE_DRIVE_IMPORT_MAX_FOLDERS
 # Retry policy for transient Drive API failures (network hiccups, 5xx),
 # mirrors EXTRACTION_MAX_RETRIES/EXTRACTION_RETRY_BACKOFF_SECONDS but kept as
 # its own knob since it's an unrelated task/queue.
-# How many Drive requests may be in flight at once -- folders during the
-# scan, files during the download. Both phases were strictly serial, which is
-# what made a large shared folder take minutes: the wall clock was the SUM of
-# every round trip. Kept modest because this runs against a single API key
-# whose quota is shared by every import.
-GOOGLE_DRIVE_IMPORT_CONCURRENCY = int(os.getenv('GOOGLE_DRIVE_IMPORT_CONCURRENCY', 6))
+# Parallel folder listings only. File downloads are paced and sequential.
+GOOGLE_DRIVE_IMPORT_CONCURRENCY = int(os.getenv('GOOGLE_DRIVE_IMPORT_CONCURRENCY', 2))
 GOOGLE_DRIVE_IMPORT_MAX_RETRIES = int(os.getenv('GOOGLE_DRIVE_IMPORT_MAX_RETRIES', 3))
 GOOGLE_DRIVE_IMPORT_RETRY_BACKOFF_SECONDS = int(os.getenv('GOOGLE_DRIVE_IMPORT_RETRY_BACKOFF_SECONDS', 15))
 

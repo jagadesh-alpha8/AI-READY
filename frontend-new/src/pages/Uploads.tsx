@@ -10,7 +10,7 @@ import {
 import type { ExtractionJob, Sprint, SprintDocument } from '../types/api';
 import { errorMessage } from '../utils/errors';
 import { useJourney } from '../workspace/journey';
-import { DriveImportButton, DriveImportDialog, DriveImportList, useDriveImports } from '../components/DriveImport';
+import { DriveImportButton, DriveImportDialog, DriveImportList, useDriveConnection, useDriveImports } from '../components/DriveImport';
 
 /** The evidence-pack checklist slugs the backend classifies against (apps.documents.constants.DRIVE_IMPORT_CHECKLIST),
  * with the server's own labels, so the menu and the table name a type the same way (Documents-13, 4 Dec 2026). */
@@ -55,6 +55,7 @@ function UploadsBody({ sprint }: { sprint: Sprint }) {
   const input = useRef<HTMLInputElement>(null);
   const [editing, setEditing] = useState<{ doc: SprintDocument; kind: 'edit' | 'category' | 'delete' } | null>(null);
   const typeOptions = DOCUMENT_TYPES.map((t) => ({ value: t.type, label: t.label }));
+  const google = useDriveConnection();
   const drive = useDriveImports(sprint.id, () => void docs.refetch());
   const [importing, setImporting] = useState(false);
 
@@ -140,8 +141,8 @@ function UploadsBody({ sprint }: { sprint: Sprint }) {
                   <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /><path d="M12 11v5M9.5 13.5 12 16l2.5-2.5" /></svg>
                 </div>
                 <strong>Import from Google Drive</strong>
-                <span>A folder shared as "Anyone with the link can view". Files already here are skipped.</span>
-                <div className="upload-controls"><DriveImportButton primary label="Paste folder link" onOpen={() => setImporting(true)} /></div>
+                <span>{google.connected ? 'Google Drive connected. Paste a folder your account can read.' : 'Use a public folder link or connect your account for private folders.'}</span>
+                <div className="upload-controls"><DriveImportButton primary label="Paste folder link" onOpen={() => setImporting(true)} />{google.controls}</div>
               </div>
             </div>
           ) : <p className="muted">Your role can view documents but not upload.</p>}
@@ -155,7 +156,7 @@ function UploadsBody({ sprint }: { sprint: Sprint }) {
           </div>
         </Panel>
       </div>
-      <DriveImportList sprintId={sprint.id} drive={drive} />
+      <DriveImportList connected={google.connected} sprintId={sprint.id} drive={drive} />
       {active.length > 0 && (
         <Panel title="Processing now" sub={`${active.length} document(s) in the pipeline`}>
           {active.map((j) => (
@@ -251,7 +252,7 @@ function UploadsBody({ sprint }: { sprint: Sprint }) {
           onClose={() => setEditing(null)} />
       )}
       {importing && (
-        <DriveImportDialog sprintId={sprint.id} onClose={() => setImporting(false)}
+        <DriveImportDialog connected={google.connected} sprintId={sprint.id} onClose={() => setImporting(false)}
           onStarted={() => { void drive.refetch(); setMsg({ tone: 'success', text: 'Google Drive import started. Its files appear in the list below as they arrive; then press Process.' }); }} />
       )}
     </>

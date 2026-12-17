@@ -1117,21 +1117,34 @@ class DriveImportTaskTests(APITestCase):
 
     @patch('apps.documents.drive_import._sleep')
     @patch('apps.documents.drive_import.requests.get')
-    def test_a_file_blocked_on_every_try_is_skipped_with_googles_reason(self, mock_get, _sleep):
-        listing = _make_fake_drive_get(files=[
-            {'id': 'f1', 'name': 'NAAC_SSR_2024.pdf', 'mimeType': 'application/pdf'}])
+    def test_block_reschedules_and_resumes_without_redownloading_saved_files(self, mock_get, _sleep):
+        from .tasks import run_drive_import_job
+        files = [{'id': key, 'name': key + '.pdf', 'mimeType': 'application/pdf'}
+                 for key in ('first', 'blocked', 'last')]
+        listing = _make_fake_drive_get(files=files, downloads={'first': b'%PDF-1.4 first'})
 
         def fake_get(url, params=None, timeout=None):
-            if url == f'{DRIVE_API_BASE}/files':
-                return listing(url, params=params, timeout=timeout)
-            return _FakeDriveResponse(403, text=_SORRY_PAGE)
+            if url.endswith('/blocked'):
+                return _FakeDriveResponse(403, text=_SORRY_PAGE)
+            return listing(url, params=params, timeout=timeout)
+
         mock_get.side_effect = fake_get
         response = self._start_import()
         job = DriveImportJob.objects.get(id=response.data['id'])
-        self.assertEqual((job.status, job.files_imported), (DriveImportJob.Status.COMPLETED, 0))
-        reason = job.results['skipped_files'][0]['reason']
-        self.assertTrue(reason.startswith('Google is temporarily blocking requests from this network'), reason)
-        self.assertEqual(_sleep.call_count, 2)  # tried 3 times
+        self.assertEqual((job.status, job.files_imported), (DriveImportJob.Status.SCANNING, 1))
+        self.assertIn('automated traffic', job.error_message)
+        self.assertEqual(_sleep.call_count, 2)
+        saved = Document.objects.get(sprint=self.sprint)
+        mock_get.reset_mock()
+        mock_get.side_effect = _make_fake_drive_get(files=files, downloads={
+            'blocked': b'%PDF-1.4 second', 'last': b'%PDF-1.4 last'})
+        run_drive_import_job.run(str(job.pk))
+        job.refresh_from_db()
+        self.assertEqual((job.status, job.files_imported), (DriveImportJob.Status.COMPLETED, 3))
+        self.assertEqual(job.results['progress']['processed'], 3)
+        self.assertEqual(job.results['skipped_files'], [])
+        self.assertEqual(mock_get.call_count, 3)
+        self.assertTrue(Document.objects.filter(pk=saved.pk, checksum=saved.checksum).exists())
 
 
 _SORRY_PAGE = ('<html><head><title>Sorry...</title></head><body><h1>We\'re sorry...</h1><p>... but your computer '
@@ -1271,6 +1284,63 @@ class DriveImportJobEndpointTests(APITestCase):
     def _auth(self, user):
         login = self.client.post('/api/v1/auth/login/', {'email': user.email, 'password': PASSWORD})
         self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {login.data["access_token"]}')
+
+    @override_settings(GOOGLE_DRIVE_CLIENT_ID='client', GOOGLE_DRIVE_CLIENT_SECRET='secret',
+                       GOOGLE_DRIVE_REDIRECT_URI='https://example.org/api/v1/drive/oauth/callback/',
+                       CELERY_TASK_ALWAYS_EAGER=True, CELERY_TASK_EAGER_PROPAGATES=True,
+                       GOOGLE_DRIVE_API_KEY='')
+    @patch('apps.documents.drive_oauth.requests.post')
+    @patch('apps.documents.drive_import.requests.get')
+    def test_oauth_state_and_resume(self, get, post):
+        from urllib.parse import parse_qs, urlsplit
+        from .drive_oauth import SCOPE
+        from .models import DriveConnection
+        self._auth(self.user)
+        url = '/api/v1/drive/oauth'
+        callback = url + '/callback/'
+        self.client.post(url)
+        self.assertEqual(self.client.get(callback, {'state': 'wrong', 'code': 'test'}).status_code, 400)
+        post.assert_not_called()
+        params = parse_qs(urlsplit(self.client.post(url).data['url']).query)
+        self.assertEqual(params['code_challenge_method'], ['S256'])
+        post.return_value.status_code = 200
+        post.return_value.json.return_value = {'refresh_token': 'refresh-example', 'scope': SCOPE}
+        self.assertEqual(self.client.get(callback, {'state': params['state'][0], 'code': 'test'}).status_code, 200)
+        self.assertNotIn('refresh-example', DriveConnection.objects.get().encrypted_refresh)
+        post.return_value.json.return_value = {'access_token': 'short', 'expires_in': 3600}
+        job = DriveImportJob.objects.create(
+            drive_url='https://drive.google.com/drive/folders/abc123folder', sprint=self.sprint,
+            created_by=self.user, status='cancelled', files_imported=1,
+            results={'progress': {'processed': 1}, 'additional_files': [{'drive_file_id': 'saved'}],
+                     'skipped_files': []})
+        get.side_effect = [_FakeDriveResponse(json_data={'files': [
+            {'id': k, 'name': k + '.pdf', 'mimeType': 'application/pdf'} for k in ('saved', 'new')]}),
+            _FakeDriveResponse(content=b'%PDF-1.4 equipment')]
+        resume = f'/api/v1/sprints/{self.sprint.id}/drive-import-jobs/{job.id}/resume'
+        self.assertEqual(self.client.post(resume).status_code, 201)
+        job.refresh_from_db()
+        self.assertEqual((job.status, job.files_imported), ('completed', 2))
+        self.assertEqual(get.call_count, 2)
+        for call in get.call_args_list:
+            self.assertEqual(call.kwargs['headers']['Authorization'], 'Bearer short')
+            self.assertNotIn('key', call.kwargs['params'])
+        self.assertTrue(get.call_args.args[0].endswith('/new'))
+        self.assertEqual(self.client.post(resume).status_code, 400)
+        self.assertEqual(self.client.delete(url).status_code, 204)
+        self.assertFalse(DriveConnection.objects.exists())
+
+    def test_resume_only_available_to_original_uploader_with_connection(self):
+        self._auth(self.user)
+        job = DriveImportJob.objects.create(
+            sprint=self.sprint, created_by=self.outsider, status='cancelled',
+            drive_url='https://drive.google.com/drive/folders/abc123folder')
+        url = f'/api/v1/sprints/{self.sprint.id}/drive-import-jobs/{job.id}/resume'
+        self.assertEqual(self.client.post(url).status_code, 404)
+        job.created_by = self.user
+        job.save()
+        self.assertEqual(self.client.post(url).status_code, 400)
+        job.refresh_from_db()
+        self.assertEqual(job.status, 'cancelled')
 
     def test_invalid_drive_url_rejected_with_400(self):
         self._auth(self.user)

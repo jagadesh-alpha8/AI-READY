@@ -6,6 +6,7 @@ from apps.documents.views import (
     SprintDocumentUploadView,
     SprintDriveImportJobListCreateView,
     SprintDriveImportJobStopView,
+    SprintDriveImportJobResumeView,
 )
 from apps.extraction.views import SprintAIUsageView, SprintExtractionJobListCreateView, SprintProcessingSummaryView
 from apps.facts.evidence_views import SprintEvidenceAssigneesView, SprintEvidenceRequestListView
@@ -96,6 +97,8 @@ urlpatterns = [
         SprintExtractionJobListCreateView.as_view(),
         name='sprint-extraction-jobs-slash',
     ),
+    path('/<uuid:sprint_id>/drive-import-jobs/<uuid:job_id>/resume',
+         SprintDriveImportJobResumeView.as_view()),
     path(
         '/<uuid:sprint_id>/drive-import-jobs',
         SprintDriveImportJobListCreateView.as_view(),

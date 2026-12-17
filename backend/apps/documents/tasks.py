@@ -1,7 +1,5 @@
 import logging
-from collections import deque
-from concurrent.futures import ThreadPoolExecutor
-from itertools import islice
+from time import sleep
 
 from celery import shared_task
 from django.conf import settings
@@ -40,7 +38,11 @@ def run_drive_import_job(self, job_id):
         logger.error('documents.drive_import.missing_job job_id=%s', job_id)
         return None
 
-    if not settings.GOOGLE_DRIVE_API_KEY:
+    from .drive_oauth import DriveBearer, RECONNECT
+    if job.celery_task_id and self.request.id and job.celery_task_id != self.request.id:
+        return None
+    credential = DriveBearer(job) if job.connection_id else settings.GOOGLE_DRIVE_API_KEY
+    if not credential:
         _fail(
             job,
             'Google Drive is not configured on the server (GOOGLE_DRIVE_API_KEY is unset). '
@@ -61,9 +63,10 @@ def run_drive_import_job(self, job_id):
         # is imported, not just one per checklist slot, so there is no early
         # stop once the checklist fills up.
         files = list_drive_folder_files(
-            folder_id, settings.GOOGLE_DRIVE_API_KEY, settings.GOOGLE_DRIVE_IMPORT_MAX_FILES,
+            folder_id, credential, settings.GOOGLE_DRIVE_IMPORT_MAX_FILES,
             max_folders=settings.GOOGLE_DRIVE_IMPORT_MAX_FOLDERS,
-            max_workers=settings.GOOGLE_DRIVE_IMPORT_CONCURRENCY,
+            # OAuth checks the account binding in the worker's DB connection.
+            max_workers=1 if job.connection_id else max(1, min(2, settings.GOOGLE_DRIVE_IMPORT_CONCURRENCY)),
             require_complete=True,
         )
     except PermanentDriveImportError as exc:
@@ -109,23 +112,43 @@ def run_drive_import_job(self, job_id):
     progress = {'processed': 0, 'total': len(importable), 'current_file': ''}
     results.update(additional_files=additional, skipped_files=skipped, progress=progress)
 
-    # Files are handled one at a time, in listing order: each one is
-    # downloaded, saved as a Document, and the job's progress is written
-    # straight away -- so the Upload Data Pack page (which polls the job)
-    # shows every document in the records table as soon as it lands, instead
-    # of all at once at the end. Downloads still prefetch concurrently in the
-    # background; only the save-and-report step is sequential.
+    # A retry rescans the folder. Keep successful records and final validation
+    # decisions, but put transient download failures back into the queue.
+    if (job.results or {}).get('progress'):
+        results = job.results
+        additional = results['additional_files']
+        imported = job.files_imported
+        done = {row['drive_file_id'] for row in additional}
+        done.update(row['drive_file_id'] for row in results.values()
+                    if isinstance(row, dict) and row.get('document_id'))
+        for row in results['skipped_files']:
+            if row.get('reason_code') in ('validation_rejected', 'permanent_download_failure'):
+                skipped.append(row)
+                done.add(row['drive_file_id'])
+        results.update(skipped_files=skipped, progress=progress)
+        progress['processed'] = sum(entry['id'] in done for entry in importable)
+        importable = [entry for entry in importable if entry['id'] not in done]
+        slot_by_file_id = {key: slot for key, slot in slot_by_file_id.items()
+                           if not results.get(slot, {}).get('document_id')}
+        DriveImportJob.objects.filter(pk=job.pk, celery_task_id=job.celery_task_id).update(
+            results=results, updated_at=timezone.now())
+
     cancelled = False
-    for entry, outcome in _iter_downloads(importable):
+    for entry, outcome in _iter_downloads(importable, credential):
         # Checked before every file: a Stop click lands between two files,
         # keeping everything imported so far and importing nothing more.
         if _is_cancelled(job):
             cancelled = True
             break
         progress['current_file'] = _display_name(entry)
+        if isinstance(outcome, RecoverableDriveImportError):
+            return _handle_recoverable(self, job, outcome)
+        if isinstance(outcome, PermanentDriveImportError) and str(outcome) == RECONNECT:
+            _fail(job, RECONNECT)
+            return None
         if isinstance(outcome, Exception):
             skipped.append({**_source_identity(entry), 'filename': _display_name(entry),
-                            'reason': str(outcome), 'reason_code': 'download_failed'})
+                            'reason': str(outcome), 'reason_code': 'permanent_download_failure'})
             _save_progress(job, results, imported, progress)
             continue
         content, filename, mime_type = outcome
@@ -168,7 +191,8 @@ def run_drive_import_job(self, job_id):
     progress['current_file'] = ''
     job.results = results
     job.files_imported = imported
-    job.save(update_fields=['results', 'files_imported', 'updated_at'])
+    type(job).objects.filter(pk=job.pk, celery_task_id=job.celery_task_id).update(
+        results=results, files_imported=imported, updated_at=timezone.now())
     if cancelled or not _set_status(job, DriveImportJob.Status.COMPLETED, completed_at=timezone.now()):
         logger.info('documents.drive_import.cancelled job_id=%s imported=%d', job.id, imported)
     else:
@@ -185,7 +209,7 @@ def _set_status(job, status, **fields):
     """
     from .models import DriveImportJob
 
-    updated = DriveImportJob.objects.filter(id=job.id).exclude(
+    updated = DriveImportJob.objects.filter(id=job.id, celery_task_id=job.celery_task_id).exclude(
         status=DriveImportJob.Status.CANCELLED,
     ).update(status=status, updated_at=timezone.now(), **fields)
     if not updated:
@@ -200,7 +224,9 @@ def _set_status(job, status, **fields):
 def _is_cancelled(job):
     from .models import DriveImportJob
 
-    return DriveImportJob.objects.filter(id=job.id, status=DriveImportJob.Status.CANCELLED).exists()
+    return not DriveImportJob.objects.filter(
+        id=job.id, celery_task_id=job.celery_task_id, status=DriveImportJob.Status.DOWNLOADING,
+    ).exists()
 
 
 def _claim_slots(files):
@@ -243,56 +269,27 @@ def _save_progress(job, results, imported, progress):
     progress['processed'] += 1
     job.results = results
     job.files_imported = imported
-    job.save(update_fields=['results', 'files_imported', 'updated_at'])
+    type(job).objects.filter(pk=job.pk, celery_task_id=job.celery_task_id).update(
+        results=results, files_imported=imported, updated_at=timezone.now())
 
 
-def _iter_downloads(entries):
-    """Yield `(entry, (content, filename, mime_type) | Exception)` in listing
-    order, one file at a time, as soon as each is ready.
-
-    Downloads run concurrently in the background, but results are handed back
-    strictly in order, so the caller can save each document the moment its
-    bytes arrive. A failure is yielded rather than raised, because one bad
-    export must not fail every other file in the folder.
-    """
-    if not entries:
-        return
-
-    api_key = settings.GOOGLE_DRIVE_API_KEY
-    workers = min(settings.GOOGLE_DRIVE_IMPORT_CONCURRENCY, len(entries))
-
-    def fetch(entry):
+def _iter_downloads(entries, credential):
+    """Pace large imports and stop issuing requests on a temporary block."""
+    for index, entry in enumerate(entries):
+        if index:
+            sleep(2)
         try:
-            return entry, download_drive_file(entry, api_key)
+            outcome = download_drive_file(entry, credential)
         except (PermanentDriveImportError, RecoverableDriveImportError) as exc:
-            return entry, exc
-
-    if workers <= 1:
-        yield from (fetch(entry) for entry in entries)
-        return
-
-    # A bounded prefetch window (at most `workers` downloads in flight) rather
-    # than `pool.map`, which submits every file up front: when the caller
-    # stops early (user pressed Stop), only the in-flight handful is wasted,
-    # and the rest are never fetched.
-    pool = ThreadPoolExecutor(max_workers=workers)
-    remaining = iter(entries)
-    pending = deque(pool.submit(fetch, entry) for entry in islice(remaining, workers))
-    try:
-        while pending:
-            result = pending.popleft().result()
-            nxt = next(remaining, None)
-            if nxt is not None:
-                pending.append(pool.submit(fetch, nxt))
-            yield result
-    finally:
-        pool.shutdown(wait=False, cancel_futures=True)
+            outcome = exc
+        yield entry, outcome
 
 
 def _handle_recoverable(task, job, exc):
     from .models import DriveImportJob
 
-    max_retries = settings.GOOGLE_DRIVE_IMPORT_MAX_RETRIES
+    blocked = 'automated traffic' in str(exc) or 'rate-limiting' in str(exc)
+    max_retries = 48 if blocked else settings.GOOGLE_DRIVE_IMPORT_MAX_RETRIES
     attempt = task.request.retries + 1
 
     if attempt > max_retries:
@@ -300,15 +297,16 @@ def _handle_recoverable(task, job, exc):
         _fail(job, f'Failed after {max_retries} retries: {exc}')
         return None
 
-    # SCANNING doubles as the pre-download retry state -- DriveImportJob has
-    # no separate RETRYING status (unlike ExtractionJob's 6-value enum),
-    # since a retry here is always still pre-download.
-    if not _set_status(job, DriveImportJob.Status.SCANNING, error_message=str(exc)):
+    delay = settings.GOOGLE_DRIVE_IMPORT_RETRY_BACKOFF_SECONDS
+    if blocked:
+        delay = max(delay, 300)
+    countdown = min(1800, delay * (2 ** min(task.request.retries, 8)))
+    message = f'{str(exc).split(" Wait a few minutes")[0]} Automatic retry in {countdown} seconds.'
+    if not _set_status(job, DriveImportJob.Status.SCANNING, error_message=message):
         return None
-    logger.warning('documents.drive_import.retrying job_id=%s attempt=%d error=%s', job.id, attempt, exc)
-
-    countdown = settings.GOOGLE_DRIVE_IMPORT_RETRY_BACKOFF_SECONDS * (2 ** task.request.retries)
-    raise task.retry(exc=exc, countdown=countdown)
+    logger.warning('documents.drive_import.retrying job_id=%s attempt=%d delay=%d',
+                   job.id, attempt, countdown)
+    raise task.retry(exc=exc, countdown=countdown, max_retries=max_retries)
 
 
 def _fail(job, message):
