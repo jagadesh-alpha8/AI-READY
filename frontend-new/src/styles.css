@@ -52,10 +52,11 @@
   --halo-w: 4px;
   --shadow: 0 1px 3px rgba(12,67,32,.08), 0 10px 24px rgba(12,67,32,.06);
   --sidebar-width: 264px;
-  /* Typography: Museo Sans is the primary typeface, Calibri the secondary. Both are licensed fonts, so they are
-     used when installed or provided (e.g. an Adobe Fonts kit for "museo-sans"); otherwise the stack falls back. */
-  --font-heading: "museo-sans", "Museo Sans", "Museo Sans Rounded", Calibri, "DM Sans", Arial, sans-serif;
-  --font-body: Calibri, "museo-sans", "Museo Sans", "DM Sans", "Segoe UI", Arial, sans-serif;
+  /* Typography (17 Dec 2026): Source Serif 4 for all interface text (chosen over Inter the same day), loaded in index.html.
+     Museo Sans and Calibri were dropped: they were never loaded, so each computer showed a different face. */
+  --font-sans: 'Source Serif 4', Georgia, 'Times New Roman', serif;
+  --font-heading: var(--font-sans);
+  --font-body: var(--font-sans);
   /* Alignment system: every page edge uses --gutter, every gap the 8 / 12 / 16 / 24 scale,
      every button, input and pill the same --control height so they line up in a row. */
   --gutter: 28px;
@@ -484,7 +485,7 @@ a.feature-card:hover, a.feature-card:focus-visible, .sequence-card:hover, .seque
 .auth-intro { min-width: 0; }
 .auth-logo { height: 40px; width: auto; display: block; margin-bottom: 28px; }
 .auth-intro h1 { font-family: var(--font-heading); font-size: 36px; line-height: 1.2; color: var(--ingage-dark-green, var(--on-brand)); margin: 0 0 12px; max-width: 18ch; }
-.auth-lead { color: var(--muted); font-size: 17px; line-height: 1.55; margin: 0 0 28px; max-width: 52ch; }
+.auth-lead { color: var(--muted); font-size: 18px; line-height: 1.55; margin: 0 0 28px; max-width: 52ch; }
 
 /* The five journey steps: numbered olive circles joined by a green line (with its halo). */
 .auth-steps { list-style: none; margin: 0 0 28px; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; position: relative; }
@@ -502,7 +503,7 @@ a.feature-card:hover, a.feature-card:focus-visible, .sequence-card:hover, .seque
 
 .auth-card-col { min-width: 0; }
 .auth-card { background: var(--surface); border: 1px solid var(--line); border-top: 4px solid var(--brand); padding: 32px; box-shadow: inset 0 var(--halo-w) 0 var(--halo), var(--shadow); }
-.auth-card h2 { font-family: var(--font-heading); font-size: 26px; line-height: 1.25; margin: 0 0 6px; color: var(--ink); }
+.auth-card h2 { font-family: var(--font-heading); font-size: 28px; line-height: 1.25; margin: 0 0 6px; color: var(--ink); }
 .auth-card p { color: var(--muted); font-size: 15px; margin: 0 0 12px; }
 .auth-card-lead { margin-bottom: 20px !important; }
 .auth-card form { display: grid; gap: 14px; margin: 16px 0 8px; }
@@ -648,7 +649,7 @@ a.feature-card:hover, a.feature-card:focus-visible, .sequence-card:hover, .seque
 
 /* ===================================================================================================================
    Workspace design (Harsha's "AI READY · Campus workspace" preview, 23 Nov 2026): the same InGage greens on a calmer
-   canvas, DM Sans, thin borders, small radii, tinted active states. A layer over the design system above, so every
+   canvas, Source Serif 4, thin borders, small radii, tinted active states. A layer over the design system above, so every
    page takes it without its markup changing. The overview's own layout (.ws-*) follows the preview's overview.
    =================================================================================================================== */
 :root {
@@ -667,8 +668,8 @@ a.feature-card:hover, a.feature-card:focus-visible, .sequence-card:hover, .seque
   --sidebar-width: 232px;
   --sidebar-text: #535353;
   --sidebar-muted: #919a93;
-  --font-heading: "DM Sans", Arial, sans-serif;
-  --font-body: "DM Sans", Arial, sans-serif;
+  --font-heading: var(--font-sans);
+  --font-body: var(--font-sans);
   --radius: 6px;
   --ws-tint: #edf4df;
   --ws-amber: #996217;
@@ -684,18 +685,18 @@ h3 { font-weight: 650; }
 .product-brand div { margin-top: 0; gap: 0; }
 .product-brand .brand-plate, .sidebar .brand-plate { height: auto; padding: 0; background: transparent; }
 .product-brand .brand-logo { height: 30px; }
-.product-brand strong { font-size: 19px; font-weight: 700; color: var(--primary); }
-.product-brand span { font-size: 10px; text-transform: uppercase; font-weight: 500; color: var(--muted); letter-spacing: .02em; }
+.product-brand strong { font-size: 20px; font-weight: 700; color: var(--primary); }
+.product-brand span { font-size: 12px; text-transform: uppercase; font-weight: 500; color: var(--muted); letter-spacing: .02em; }
 .nav-group { margin-bottom: 18px; }
-.nav-label { font-size: 11px; font-weight: 650; color: #919a93; padding: 0 14px 10px; letter-spacing: .02em; }
+.nav-label { font-size: 12px; font-weight: 650; color: #919a93; padding: 0 14px 10px; letter-spacing: .02em; }
 .nav-item { min-height: 44px; border-left: 0; border-radius: 5px; padding: 0 14px; font-size: 14px; gap: 12px; margin-bottom: 4px; }
 .nav-item.active { background: var(--ws-tint); color: var(--primary); box-shadow: none; font-weight: 650; }
-.nav-badge { border-radius: 4px; background: #f0e7da; color: var(--ws-amber); font-size: 11px; height: 20px; }
+.nav-badge { border-radius: 4px; background: #f0e7da; color: var(--ws-amber); font-size: 12px; height: 20px; }
 .sidebar-footer { padding-top: 18px; }
 .help-link { font-size: 14px; color: var(--muted); }
-.user-chip > span { border-radius: 50%; background: #e7ede8; color: var(--primary); font-size: 11px; }
+.user-chip > span { border-radius: 50%; background: #e7ede8; color: var(--primary); font-size: 12px; }
 .user-chip strong { font-size: 13px; }
-.user-chip small { font-size: 11px; }
+.user-chip small { font-size: 12px; }
 .sign-out { border-radius: 5px; font-size: 12px; }
 
 /* Header and journey */
@@ -712,7 +713,7 @@ h3 { font-weight: 650; }
 .journey-step { padding: 12px 20px; min-height: 64px; border-right: 1px solid var(--line); font-size: 13px; gap: 10px; color: var(--ink); }
 .journey-step:last-child { border-right: 0; }
 .journey-step:not(:last-child)::after { display: none; }
-.journey-step span { width: 24px; height: 24px; flex: 0 0 24px; font-size: 11px; border: 1px solid #dce3dc; color: var(--muted); box-shadow: none; font-weight: 600; }
+.journey-step span { width: 24px; height: 24px; flex: 0 0 24px; font-size: 12px; border: 1px solid #dce3dc; color: var(--muted); box-shadow: none; font-weight: 600; }
 .journey-step.done span { background: var(--primary); color: #fff; border-color: var(--primary); box-shadow: none; }
 .journey-step.current { background: #f3f8ec; font-weight: 600; }
 .journey-step.current span { background: var(--brand); color: var(--primary); border-color: var(--brand); box-shadow: none; }
@@ -734,13 +735,13 @@ h3 { font-weight: 650; }
 .stat-card { border-left: 1px solid var(--line); border-bottom: 1px solid var(--line); min-height: 110px; padding: 20px 22px; }
 .stat-card label { font-size: 12px; font-weight: 500; text-transform: none; letter-spacing: 0; }
 .stat-card strong { font-size: 28px; font-weight: 550; color: var(--primary); }
-.stat-card small { font-size: 11px; }
+.stat-card small { font-size: 12px; }
 .notice { border-radius: 5px; border: 1px solid #dce5d5; font-size: 14px; }
 .notice-info { background: #f4f8ed; border-color: #dce5d5; }
 .page-heading { border-bottom: 0; padding-bottom: 0; margin-bottom: 26px; align-items: center; }
 .page-heading p { font-size: 14px; }
-.eyebrow { font-size: 11px; font-weight: 650; color: var(--muted); letter-spacing: .02em; margin-bottom: 8px; }
-table th { font-size: 11px; font-weight: 550; color: var(--muted); background: #fafbf9; text-transform: none; letter-spacing: 0; }
+.eyebrow { font-size: 12px; font-weight: 650; color: var(--muted); letter-spacing: .02em; margin-bottom: 8px; }
+table th { font-size: 12px; font-weight: 550; color: var(--muted); background: #fafbf9; text-transform: none; letter-spacing: 0; }
 .upload-zone { border-radius: 6px; border-color: #b9c9b0; background: #fafcf7; }
 
 /* The overview, in the preview's layout */
@@ -751,31 +752,31 @@ table th { font-size: 11px; font-weight: 550; color: var(--muted); background: #
 .ws-standing { padding: 26px; background: #fff; border: 1px solid var(--line); border-radius: 7px; display: flex; flex-direction: column; gap: 20px; }
 .ws-standing-top { display: flex; justify-content: space-between; gap: 12px; align-items: center; }
 .ws-standing-top h2 { font-size: 18px; margin: 0; }
-.ws-tag { font-size: 11px; padding: 5px 8px; border-radius: 4px; line-height: 1.2; white-space: nowrap; background: #edf2ed; color: var(--primary); }
+.ws-tag { font-size: 12px; padding: 5px 8px; border-radius: 4px; line-height: 1.2; white-space: nowrap; background: #edf2ed; color: var(--primary); }
 .ws-tag.amber { background: #fbf2e3; color: var(--ws-amber); }
 .ws-standing-body { display: grid; grid-template-columns: 190px 1fr; gap: 18px; align-items: center; }
 .ws-ring { width: 174px; height: 174px; border-radius: 50%; display: grid; place-items: center; }
 .ws-ring-inner { width: 152px; height: 152px; background: #fff; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
 .ws-ring-inner b { font-size: 44px; line-height: 1.15; font-weight: 550; color: var(--primary); }
-.ws-ring-inner small { font-size: 11px; color: var(--muted); }
-.ws-ring-inner span { font-size: 11px; margin-top: 10px; color: var(--muted); max-width: 120px; }
-.ws-copy h3 { font-size: 19px; margin: 0 0 8px; max-width: 320px; }
+.ws-ring-inner small { font-size: 12px; color: var(--muted); }
+.ws-ring-inner span { font-size: 12px; margin-top: 10px; color: var(--muted); max-width: 120px; }
+.ws-copy h3 { font-size: 20px; margin: 0 0 8px; max-width: 320px; }
 .ws-copy p { font-size: 13px; color: var(--muted); max-width: 340px; margin: 0; line-height: 1.6; }
 .ws-text-link { display: inline-flex; margin-top: 16px; color: var(--primary); font-size: 13px; font-weight: 600; text-decoration: none; }
 .ws-meta { display: flex; border-top: 1px solid var(--line); padding-top: 18px; gap: 25px; }
 .ws-meta div { flex: 1; }
-.ws-meta small { display: block; font-size: 11px; margin-bottom: 5px; color: var(--muted); }
-.ws-meta strong { font-size: 17px; font-weight: 600; }
+.ws-meta small { display: block; font-size: 12px; margin-bottom: 5px; color: var(--muted); }
+.ws-meta strong { font-size: 18px; font-weight: 600; }
 .ws-meter { height: 4px; background: #edf0ec; border-radius: 2px; overflow: hidden; margin-top: 8px; }
 .ws-meter i { height: 100%; display: block; background: var(--brand); border-radius: 2px; }
 .ws-next { background: var(--primary); color: #fff; padding: 26px; border-radius: 7px; display: flex; flex-direction: column; }
 .ws-next .eyebrow { color: #bed2b3; }
-.ws-next h2 { font-size: 23px; font-weight: 500; line-height: 1.35; margin: 6px 0 14px; max-width: 280px; color: #fff; }
+.ws-next h2 { font-size: 24px; font-weight: 500; line-height: 1.35; margin: 6px 0 14px; max-width: 280px; color: #fff; }
 .ws-next p { color: #c4d4c8; font-size: 13px; margin: 0; line-height: 1.6; }
 .ws-next .ws-olive { align-self: flex-start; margin-top: 22px; background: var(--brand); color: var(--primary); border-radius: 5px; padding: 9px 14px; font-size: 13px; font-weight: 600; text-decoration: none; }
 .ws-mini { display: flex; gap: 22px; margin-top: auto; padding-top: 22px; border-top: 1px solid #ffffff23; }
-.ws-mini b { font-size: 21px; display: block; font-weight: 500; }
-.ws-mini small { color: #b5cbbc; font-size: 11px; }
+.ws-mini b { font-size: 22px; display: block; font-weight: 500; }
+.ws-mini small { color: #b5cbbc; font-size: 12px; }
 .ws-surface { background: #fff; border: 1px solid var(--line); border-radius: 6px; padding: 24px; }
 .ws-section-head { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 20px; }
 .ws-section-head h2 { font-size: 18px; margin: 0; }
@@ -825,3 +826,8 @@ table th { font-size: 11px; font-weight: 550; color: var(--muted); background: #
 .assigned-upload { min-height: 0; padding: 20px; }
 .assigned-upload strong { margin: 0 0 4px; }
 .assigned-upload .upload-controls { justify-content: flex-start; align-items: center; margin-top: 12px; }
+
+/* Typography (17 Dec 2026): one face, Source Serif 4, across the platform; smooth rendering and figures that line up
+   in tables and statistics. */
+body, .ws { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeLegibility; font-optical-sizing: auto; }
+table, .stat-grid, .ws-stat, .ae-stat, .ws .score, .tabular { font-variant-numeric: tabular-nums; }

@@ -11,12 +11,8 @@ import type { CapabilityPage, Job, Run } from '../types/capability';
 import { isActive, scoreLabel } from '../utils/capability';
 import { dateTime } from '../utils/format';
 
-/** Every capability run of the sprint, any completed run's result, and its assessment evidence (the frozen excerpts). */
+/** Every capability run of the sprint, any completed run's result, and the evidence it cited (AssessmentEvidence). */
 export function RunHistory({ sprint }: { sprint: Sprint }) {
-  return <SprintHistory key={sprint.id} sprint={sprint} />;
-}
-
-function SprintHistory({ sprint }: { sprint: Sprint }) {
   const { can } = useAccess();
   const [page, setPage] = useState(1);
   const runs = useResource<CapabilityPage<Job>>(() => listRuns(sprint.id, page), `runs:${sprint.id}:${page}`);
@@ -68,7 +64,7 @@ function SprintHistory({ sprint }: { sprint: Sprint }) {
           </>
         )}
 
-      {runId && (run.error ? <ErrorState error={run.error} /> : !r || r.id !== runId ? <Loading label="Loading the run…" /> : r.assessment && (
+      {runId && (run.loading && !r ? <Loading label="Loading the run…" /> : run.error ? <ErrorState error={run.error} /> : r?.assessment && (
         <>
           <h2 className="section-title">Run {r.id.slice(0, 8)} · {scoreLabel(r.assessment.result)}</h2>
           {r.diagnostics?.explanation && <Notice tone="info">{r.diagnostics.explanation}</Notice>}
@@ -79,9 +75,7 @@ function SprintHistory({ sprint }: { sprint: Sprint }) {
           </div>
           <CapabilityStanding result={r.assessment.result} run={r} />
           <CapabilityEvidence run={r} />
-          {/* Was "Frozen source excerpts" (16 Dec 2026): the same frozen records and excerpts, by requirement, with
-              document names, filters and search. Its Requirement filter replaces the Condition dropdown. */}
-          {r.status === 'completed' && <AssessmentEvidence sprintId={sprint.id} runId={r.id} />}
+          <AssessmentEvidence sprintId={sprint.id} runId={r.id} />
         </>
       ))}
     </>

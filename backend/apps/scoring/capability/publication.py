@@ -33,6 +33,11 @@ NOT_PUBLISHED = 'This result has not been published to your institution yet.'
 READINESS_CACHE_SECONDS = 7 * 24 * 3600
 THIN_STEPS = 3   # this many "start" steps (nothing in the documents to build on) earns staff a warning
 AUTO_NOTE = 'Published automatically: its reports passed the draft checks.'
+#: Results whose run started before this moment (17 Dec 2026) keep the report text they have: text written by an
+#: earlier version of the explanations or next steps is accepted for opening and downloading their reports, so a
+#: published result from before today's versions is not held back. Text never written still holds them. Newer runs
+#: get the full check, and automatic publishing and writing always use the full check (`legacy` in readiness()).
+LEGACY_TEXT_BEFORE = '2026-12-17T00:00:00+00:00'
 
 
 class PublicationError(ValueError):
@@ -165,10 +170,18 @@ def readiness(execution):
     return out
 
 
+def _legacy(execution):
+    from django.utils.dateparse import parse_datetime
+    cutoff = parse_datetime(getattr(settings, 'CAPABILITY_LEGACY_TEXT_BEFORE', '') or LEGACY_TEXT_BEFORE)
+    return bool(cutoff and execution.created_at and execution.created_at < cutoff)
+
+
 def _readiness(execution, view):
     from . import explanations, next_steps
     from .run_view import explanation_row, inputs_part, plan
     reasons, warnings = [], []
+    legacy = _legacy(execution)
+    accepted = []   # an older version's text accepted for a result from before LEGACY_TEXT_BEFORE
 
     row = explanation_row(execution.run_id, view.event_id)
     written = (row or {}).get('payload') or None
@@ -177,8 +190,8 @@ def _readiness(execution, view):
     if not written:
         reasons.append('The score explanations have not been written.')
     elif written.get('version') != explanations.VERSION:
-        reasons.append(f"The score explanations were written by an earlier version ({written.get('version')}); "
-                       'write them again.')
+        (accepted if legacy else reasons).append(
+            f"The score explanations were written by an earlier version ({written.get('version')}); write them again.")
     else:
         exp['areas_on_plain_wording'] = sorted(code for code, entry in (written.get('areas') or {}).items()
                                                if (entry or {}).get('fallback') and not entry.get('from_evidence'))
@@ -248,15 +261,26 @@ def _readiness(execution, view):
     if actions and steps is None:
         reasons.append('The next steps have not been written.')
     elif actions and steps.get('version') != next_steps.VERSION:
-        reasons.append(f"The next steps were written by an earlier version ({steps.get('version')}); write them "
-                       'again.')
+        (accepted if legacy else reasons).append(
+            f"The next steps were written by an earlier version ({steps.get('version')}); write them again.")
     elif unwritten:
         # A warning since 1 Dec 2026: a step that could not be written is built from the results (what to put in
         # place, what it builds on, who leads it, when it is complete), which is true if plain.
         n = len(unwritten)
         warnings.append(f"{n} of the {len(actions)} next steps {'were' if n != 1 else 'was'} built from the results "
                         'rather than written.')
-    return {'ready': not reasons, 'reasons': reasons, 'warnings': warnings, 'explanations': exp, 'next_steps': st}
+    if accepted and not reasons:
+        # Ready for opening and downloading; `legacy` keeps automatic publishing and writing on the full check.
+        warnings.append('Accepted because this result is from before 17 Dec 2026: ' + ' '.join(accepted))
+        return {'ready': True, 'legacy': True, 'reasons': [], 'warnings': warnings, 'explanations': exp,
+                'next_steps': st}
+    return {'ready': not reasons, 'reasons': reasons + accepted, 'warnings': warnings, 'explanations': exp,
+            'next_steps': st}
+
+
+def strictly_ready(state):
+    """Ready by the full check (current versions), as automatic publishing and writing require."""
+    return bool(state.get('ready')) and not state.get('legacy')
 
 
 # ------------------------------------------------------------------ publishing by itself
@@ -279,7 +303,7 @@ def publish_if_ready(run_id):
         return None
     execution = (CapabilityExecution.objects.filter(run_id=run_id).select_related('sprint', 'run')
                  .defer('run__inputs').first())
-    if execution is None or execution.status != 'completed' or not readiness(execution)['ready']:
+    if execution is None or execution.status != 'completed' or not strictly_ready(readiness(execution)):
         return None
     now = current(execution.sprint_id)
     if now is not None:
@@ -328,7 +352,7 @@ def _keep_going(provisional_run):
     if execution is None or execution.status != 'completed':
         return None
     state = readiness(execution)
-    if state['ready']:
+    if strictly_ready(state):
         row = publish_if_ready(target)
         if target == str(provisional_run.pk):
             return _follow_up(provisional_run, execution) or row

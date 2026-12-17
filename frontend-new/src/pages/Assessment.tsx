@@ -4,6 +4,8 @@ import { ErrorState, Notice, PageHeading, PageLink } from '../components/ui';
 import { CapabilityRunControl } from '../components/Capability';
 import { DEMO_MODE } from '../config/env';
 import { RunHistory } from '../components/RunHistory';
+import { PublishPanel } from '../workspace/PublishPanel';
+import { useAccess } from '../hooks/useAccess';
 import { useCapability } from '../hooks/useCapability';
 import { useResource } from '../hooks/useResource';
 import { getReviewStatus } from '../services/capability';
@@ -17,10 +19,12 @@ export function Assessment() {
 /**
  * Assessment › Run and publish: the capability assessment (start a run, its runs, publication). The legacy audit CRI
  * (POST /sprints/{id}/score, its area bars and controls) is no longer shown here (16 Dec 2026): it confused people next
- * to the current result. The backend and its data are unchanged.
+ * to the current result. The backend and its data are unchanged. Staff get the same "What the college sees" panel as
+ * the demo page (workspace/AssessmentPage.tsx), to write report text, publish and withdraw (17 Dec 2026).
  */
 function AssessmentBody({ sprint }: { sprint: Sprint }) {
   const cap = useCapability(sprint.id);
+  const { staff } = useAccess();
   const reviewStatus = useResource(() => getReviewStatus(sprint.id), `review-status:${sprint.id}`);
 
   return (
@@ -42,6 +46,7 @@ function AssessmentBody({ sprint }: { sprint: Sprint }) {
           questions are on the <PageLink to="questionnaire" className="link-button">Questionnaire</PageLink>.
         </Notice>
       )}
+      {staff && <PublishPanel sprintId={sprint.id} cap={cap} />}
       {!DEMO_MODE && <RunHistory sprint={sprint} />}
     </>
   );

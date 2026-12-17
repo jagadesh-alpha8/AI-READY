@@ -1,18 +1,16 @@
 import { RequireSprint } from '../components/RequireSprint';
-import { ActionDialog, Empty, ErrorState, KeyValues, Loading, Notice, PageHeading, Panel, Pill, Stat, Table } from '../components/ui';
-import { useState } from 'react';
+import { Empty, ErrorState, KeyValues, Loading, Notice, PageHeading, Panel, Pill, Stat, Table } from '../components/ui';
 import { useAccess } from '../hooks/useAccess';
-import { usePolling, useResource } from '../hooks/useResource';
+import { useResource } from '../hooks/useResource';
 import { useRunner } from '../hooks/useRunner';
-import { getExtractionJob, listDriveImports, listExtractionJobs, startDriveImport, stopDriveImport } from '../services/documents';
+import { getExtractionJob, listExtractionJobs } from '../services/documents';
 import { buildVectorIndex, getVectorIndexStatus } from '../services/evidenceSearch';
 import { getProcessingSummary, getSprintAIUsage } from '../services/sprints';
 import type { ExtractionJob, Page, ProcessingSummary, Sprint } from '../types/api';
-import type { DriveImportJob, SprintAIUsage, VectorIndexRow } from '../types/workflow';
+import type { SprintAIUsage, VectorIndexRow } from '../types/workflow';
 import { statusOf } from '../utils/errors';
 import { dateTime, humanize, num, rows } from '../utils/format';
 
-const DRIVE_ACTIVE = new Set(['pending', 'scanning', 'downloading']);
 
 export function ProcessingControl() {
   return <RequireSprint>{(sprint) => <Body sprint={sprint} />}</RequireSprint>;
@@ -21,15 +19,10 @@ export function ProcessingControl() {
 function Body({ sprint }: { sprint: Sprint }) {
   const { can } = useAccess();
   const summary = useResource<ProcessingSummary>(() => getProcessingSummary(sprint.id), `ps:${sprint.id}`);
-  const drive = useResource<DriveImportJob[]>(() => listDriveImports(sprint.id), `drive:${sprint.id}`);
   const jobs = useResource<ExtractionJob[]>(() => listExtractionJobs(sprint.id), `jobs:${sprint.id}`);
   const index = useResource<VectorIndexRow[] | Page<VectorIndexRow>>(() => getVectorIndexStatus(sprint.id), `vi:${sprint.id}`);
   const usage = useResource<SprintAIUsage>(() => getSprintAIUsage(sprint.id), `usage:${sprint.id}`, can('ai.usage'));
   const { busy, msg, setMsg, run } = useRunner();
-  const [importing, setImporting] = useState(false);
-
-  const driveActive = (drive.data || []).some((j) => DRIVE_ACTIVE.has(j.status));
-  usePolling(() => { void drive.refetch(); void summary.refetch(); }, driveActive);
 
   const refreshJob = (id: string) => run(`job:${id}`, async () => {
     const res = await getExtractionJob(id);
@@ -41,9 +34,8 @@ function Body({ sprint }: { sprint: Sprint }) {
 
   return (
     <>
-      <PageHeading page="processing" actions={can('documents.contribute') && (
-        <button className="primary-action" onClick={() => setImporting(true)}>Import from Google Drive</button>
-      )} />
+      {/* Import from Google Drive moved to Documents, beside the manual upload (17 Dec 2026). */}
+      <PageHeading page="processing" />
       {msg && <Notice tone={msg.tone} onClose={() => setMsg(null)}>{msg.text}</Notice>}
 
       <Panel title="Processing summary" sub={summary.data?.description} actions={summary.data && <Pill status={summary.data.complete ? 'active' : 'pending'} label={summary.data.complete ? 'Complete' : 'In progress'} />}>
@@ -52,26 +44,6 @@ function Body({ sprint }: { sprint: Sprint }) {
             {Object.entries(summary.data!.counts).map(([k, v]) => <Stat key={k} label={humanize(k)} value={v} />)}
           </div>
         )}
-      </Panel>
-
-      <Panel title="Google Drive imports" sub="A link-shared folder is scanned and its files are added to this sprint">
-        {drive.loading && !drive.data ? <Loading /> : drive.error ? <ErrorState error={drive.error} onRetry={() => void drive.refetch()} /> :
-          !drive.data?.length ? <p className="muted">No Drive imports yet.</p> : (
-            <Table columns={['Folder', 'Started', 'Scanned', 'Imported', 'Status', '']}>
-              {drive.data.map((j) => (
-                <tr key={j.id}>
-                  <td className="source-cell"><span className="clamp-2" title={j.drive_url}>{j.drive_url}</span>{j.error_message && <small className="cell-sub">{j.error_message}</small>}</td>
-                  <td>{dateTime(j.created_at)}</td>
-                  <td>{j.files_scanned}{j.scan_limit_reached && <small className="cell-sub">Scan limit reached</small>}</td>
-                  <td>{j.files_imported}</td>
-                  <td><Pill status={j.status} /></td>
-                  <td>{DRIVE_ACTIVE.has(j.status) && can('documents.contribute') && (
-                    <button className="secondary-button" disabled={!!busy} onClick={() => void run(`stop:${j.id}`, async () => { await stopDriveImport(sprint.id, j.id); await drive.refetch(); }, 'Import stopped.')}>Stop</button>
-                  )}</td>
-                </tr>
-              ))}
-            </Table>
-          )}
       </Panel>
 
       <Panel title="Extraction jobs" sub="One job per document; refresh a row to read its latest step">
@@ -138,13 +110,6 @@ function Body({ sprint }: { sprint: Sprint }) {
         </Panel>
       )}
 
-      {importing && (
-        <ActionDialog title="Import from Google Drive" confirmLabel="Start import"
-          description="Share the folder as 'Anyone with the link can view'. Files already in the sprint are skipped."
-          fields={[{ name: 'url', label: 'Folder link', required: true, placeholder: 'https://drive.google.com/drive/folders/…' }]}
-          onSubmit={async (v) => { await startDriveImport(sprint.id, v.url.trim()); await drive.refetch(); setMsg({ tone: 'success', text: 'Import started. This list refreshes while it runs.' }); }}
-          onClose={() => setImporting(false)} />
-      )}
     </>
   );
 }

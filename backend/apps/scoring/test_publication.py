@@ -198,6 +198,44 @@ class PublicationTests(APITestCase):
         self.assertFalse(state['ready'])
         self.assertIn('earlier version (explanations-0.2)', state['reasons'][0])
 
+    def make_older(self, run):
+        """A result from before 17 Dec 2026 (publication.LEGACY_TEXT_BEFORE)."""
+        from datetime import datetime, timezone
+        CapabilityExecution.objects.filter(run=run).update(created_at=datetime(2026, 11, 20, tzinfo=timezone.utc))
+
+    def test_an_older_result_keeps_its_earlier_text_for_downloads_only(self):
+        run = self.assess()
+        self.make_older(run)
+        self.write_text(run)
+        row = CapabilityExplanation.objects.filter(run=run).order_by('-created_at').first()
+        CapabilityExplanation.objects.create(run=run, event_id=row.event_id, version='explanations-0.2',
+                                             payload={**row.payload, 'version': 'explanations-0.2'})
+        state = self.readiness(run).data
+        self.assertTrue(state['ready'], state)
+        self.assertTrue(state['legacy'])
+        self.assertTrue(any('before 17 Dec 2026' in w for w in state['warnings']))
+        # Automatic publishing still uses the full check: it does not publish the older text by itself.
+        from .capability.publication import publish_if_ready, readiness, strictly_ready
+        self.assertFalse(strictly_ready(readiness(CapabilityExecution.objects.get(run=run))))
+        with override_settings(CAPABILITY_AUTO_PUBLISH=True):
+            self.assertIsNone(publish_if_ready(run.pk))
+        self.assertFalse(CapabilityPublication.objects.filter(run=run).exists())
+        # Published by staff, the college opens and downloads it, without the draft mark.
+        self.publish(run)
+        ready = self.report(run)
+        self.assertEqual(ready.status_code, 200)
+        self.assertNotIn('X-Report-Draft', ready)
+        self.assertEqual(self.report(run, file='pdf').status_code, 200)
+
+    def test_an_older_result_without_its_text_still_waits(self):
+        run = self.assess()
+        self.make_older(run)
+        self.publish(run)
+        state = self.readiness(run).data
+        self.assertFalse(state['ready'])
+        self.assertIn('The score explanations have not been written.', state['reasons'])
+        self.assertEqual(self.report(run).status_code, 409)
+
 
 @override_settings(**{**flow.SETTINGS, 'CAPABILITY_AUTO_PUBLISH': True})
 class AutomaticPublicationTests(APITestCase):

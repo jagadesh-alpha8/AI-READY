@@ -4,7 +4,7 @@
 .ws .college-report-card { display: flex; flex-direction: column; height: 100%; }
 .ws .college-report-card > p { flex: 1 1 auto; }
 .ws .college-report-status { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin: 4px 0 10px; }
-.ws .college-report-status small { font-size: 12.5px; line-height: 1.45; }
+.ws .college-report-status small { font-size: 13px; line-height: 1.45; }
 .ws .college-report-actions { margin-top: auto; flex-wrap: wrap; }
 .ws .college-report-actions button:disabled { opacity: .55; cursor: not-allowed; }
 .ws .college-report-error { font-size: 13px; color: var(--danger, #a83c37); }
