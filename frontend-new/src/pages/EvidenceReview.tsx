@@ -9,7 +9,7 @@ import { listEvidenceAssignees } from '../services/evidenceRequests';
 import type { EvidenceAssignee } from '../types/workflow';
 import type { Fact, FactFacets, Page, Sprint } from '../types/api';
 import { dateTime, pct, valueText } from '../utils/format';
-import { isHighRisk, REVIEW_FILTERS, type ReviewFilter } from '../utils/review';
+import { factDecidedBy, isHighRisk, REVIEW_FILTERS, type ReviewFilter } from '../utils/review';
 
 const PAGE_SIZE = 20;
 
@@ -135,7 +135,7 @@ function ReviewBody({ sprint }: { sprint: Sprint }) {
                   <td>{pct(f.confidence_score)}</td>
                   <td className="decision-cell">{status === 'extracted' ? decisionButtons(f) : <>
                     <Pill status={f.status} />
-                    {f.reviewed_at && <small className="cell-sub">{dateTime(f.reviewed_at)} · who decided is in the full fact</small>}
+                    {f.reviewed_at && <small className="cell-sub">{factDecidedBy(f) ? `By ${factDecidedBy(f)}` : 'Decided'} · {dateTime(f.reviewed_at)}</small>}
                   </>}</td>
                 </tr>
               ))}

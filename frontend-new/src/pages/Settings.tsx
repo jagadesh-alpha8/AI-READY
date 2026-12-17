@@ -13,6 +13,12 @@ import { roleLabel } from '../utils/access';
 import { errorMessage } from '../utils/errors';
 import { num } from '../utils/format';
 
+const compactTokens = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 2 });
+
+function tokenCount(count: number) {
+  return <span title={count.toLocaleString()}>{compactTokens.format(count)}</span>;
+}
+
 export function Settings() {
   const { user, can } = useAccess();
   const rubric = useResource<PillarConfig[]>(getScoringConfig, 'rubric');
@@ -55,7 +61,8 @@ export function Settings() {
             <>
               <div className="stat-grid">
                 <Stat label="AI requests" value={usage.data.calls.toLocaleString()} note={usage.data.unpriced_calls ? `${usage.data.unpriced_calls} without a price` : 'All priced'} />
-                <Stat label="Tokens" value={usage.data.total_tokens.toLocaleString()} note={`${usage.data.input_tokens.toLocaleString()} in · ${usage.data.output_tokens.toLocaleString()} out`} />
+                <Stat label="Tokens" value={tokenCount(usage.data.total_tokens)}
+                  note={<>{tokenCount(usage.data.input_tokens)} in &middot; {tokenCount(usage.data.output_tokens)} out</>} />
                 <Stat label="Cost" value={`$${Number(usage.data.cost_usd).toFixed(2)}`} note="Priced requests only" />
                 <Stat label="Billing rows" value={usage.data.rows.length} note="College × sprint × month" />
               </div>

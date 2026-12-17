@@ -3689,6 +3689,16 @@ class AutoConfirmTests(ExtractionJobTestBase):
         listed = self.client.get(f'/api/v1/sprints/{self.sprint.id}/facts/').data
         rows = {f['field_key']: f for f in (listed['results'] if isinstance(listed, dict) else listed)}
         self.assertEqual((rows['total_faculty']['auto_confirmed'], rows['rooms']['auto_confirmed']), (True, False))
+        # Decided by the rules, never by the system account as if a person approved it (workflow audit, finding 11).
+        self.assertEqual(rows['total_faculty']['decided_by'], {'source': 'rule', 'name': ''})
+        self.assertIsNone(rows['rooms']['decided_by'])
+        rooms = facts['rooms']
+        reviewer = self._make_user('reviewer@test.edu', User.Role.CONSULTANT, None)
+        self._auth(reviewer)
+        confirmed = self.client.post(f'/api/v1/facts/{rooms.id}/confirm/', {'reason': 'Checked by hand.'}, format='json')
+        self.assertEqual(confirmed.status_code, 200, confirmed.data)
+        shown = self.client.get(f'/api/v1/facts/{rooms.id}/').data['decided_by']
+        self.assertEqual(shown, {'source': 'person', 'name': reviewer.get_full_name() or reviewer.email})
         self.assertEqual(rows['total_faculty']['verification']['status'], 'verified')
         from apps.scoring.services import run_scoring_engine
         self.assertGreater(run_scoring_engine(self.sprint).evidence_count, 0)  # it counts in the CRI

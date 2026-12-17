@@ -177,7 +177,7 @@ def questionnaire_notice(run):
                       'your improvement plan more useful.'],
             # The compact re-judge description (compact.description), worded from the run's frozen settings.
             'how_we_use': _how_we_use(run),
-            **({'closed_text': 'The follow-up stage is closed and your final AI-READY Score has been published.'}
+            **({'closed_text': 'The follow-up stage is closed and your final AI-READY Score has been created. It appears on your Overview once InGage publishes it.'}
                if closed else {})}
 
 
@@ -275,11 +275,31 @@ class AdditionalEvidenceView(_RunScoped):
         return Response(serialize_additional(item), status=status.HTTP_201_CREATED)
 
 
-class JobsView(_RunScoped):
-    follows_visibility = False
+class _JobScoped(_RunScoped):
+    """The job endpoints: staff reach every run's jobs (how an unpublished result's text gets written); a college
+    login only the jobs of the result published to it (workflow audit, 17 Dec 2026, finding 2)."""
+    def execution(self, request, sprint_id, run_id):
+        from .publication import is_staff
+        self.follows_visibility = not is_staff(request.user)
+        return super().execution(request, sprint_id, run_id)
+
+
+def _job(job, user):
+    """A job as this login may read it: staff see what it cost, a college does not (workflow audit, 17 Dec 2026)."""
+    from .publication import STAFF_JOB_FIELDS, is_staff, strip_staff_fields
+    body = jobs.summary(job)
+    return body if is_staff(user) else strip_staff_fields(body, STAFF_JOB_FIELDS)
+
+
+class JobsView(_JobScoped):
     def get(self, request, sprint_id, run_id):
         execution = self.execution(request, sprint_id, run_id)
         rows = SecondLayerJob.objects.filter(run=execution.run)[:100]
+        from .publication import is_staff
+        if not is_staff(request.user):
+            # A college follows the jobs' progress, never what they cost (workflow audit, 17 Dec 2026, finding 1).
+            return Response({'enabled': jobs.enabled(), 'budget': None,
+                             'results': [_job(job, request.user) for job in rows]})
         return Response({'enabled': jobs.enabled(), 'budget': jobs.budget_summary(execution.run),
                          'results': [jobs.summary(job) for job in rows]})
 
@@ -294,26 +314,31 @@ class JobsView(_RunScoped):
         unknown = set(request.data) - {'operation', 'options'}
         if unknown:
             raise serializers.ValidationError(f'Unknown fields: {", ".join(sorted(unknown))}.')
+        from .publication import STAFF_ONLY, college_may_start, is_staff
+        if not is_staff(request.user) and not college_may_start(request.data.get('operation'), request.data.get('options')):
+            # A college finishes its follow-up questions; every other job is paid work InGage starts (finding 2).
+            from rest_framework.exceptions import PermissionDenied
+            raise PermissionDenied(STAFF_ONLY)
         job, created = jobs.start(run=execution.run, operation=request.data.get('operation'), user=request.user,
                                   key=key, options=request.data.get('options'))
         job.refresh_from_db()
-        return Response({**jobs.summary(job), 'reused': not created}, status=202 if created else 200)
+        return Response({**_job(job, request.user), 'reused': not created}, status=202 if created else 200)
 
 
-class JobView(_RunScoped):
-    follows_visibility = False
+class JobView(_JobScoped):
     def get(self, request, sprint_id, run_id, job_id):
         execution = self.execution(request, sprint_id, run_id)
-        return Response(jobs.summary(get_object_or_404(SecondLayerJob, pk=job_id, run=execution.run)))
+        return Response(_job(get_object_or_404(SecondLayerJob, pk=job_id, run=execution.run), request.user))
 
 
-class JobCancelView(_RunScoped):
-    follows_visibility = False
+class JobCancelView(_JobScoped):
     def post(self, request, sprint_id, run_id, job_id):
+        from .publication import require_staff
         execution = self.execution(request, sprint_id, run_id)
+        require_staff(request.user)   # stopping a job is staff's (finding 2)
         job = get_object_or_404(SecondLayerJob, pk=job_id, run=execution.run)
         changed = jobs.finish(job.pk, 'cancelled', 'cancelled_by_user')
         job.refresh_from_db()
-        return Response({**jobs.summary(job), 'changed': changed,
+        return Response({**_job(job, request.user), 'changed': changed,
                          'note': 'A call already in flight may finish and be billed; no further calls start and '
                                  'nothing more is saved.'})

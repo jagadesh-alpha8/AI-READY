@@ -1,5 +1,5 @@
 """The transformation plan and Goals and tasks on the product's own flow: a real run with the stand-in model, published
-by staff, a duration opened on "Choose a pace" (which writes the plan once), then Goals and tasks.
+by staff, a plan explicitly requested by staff, then Goals and tasks.
 (scoring/capability/transformation_plan.py, transformation_views.py; assessments/readiness_plan.py)"""
 from copy import deepcopy
 from datetime import date, timedelta
@@ -35,6 +35,7 @@ class TransformationPlanFlowTests(APITestCase):
                                               role=User.Role.CONSULTANT)
         self.staff_client = APIClient()
         self.staff_client.force_authenticate(self.staff)
+        self.operator = self.staff_client   # starting runs and jobs is staff's (workflow audit, finding 2)
         other = Institution.objects.create(name='Another college')
         self.outsider = APIClient()
         self.outsider.force_authenticate(User.objects.create_user(
@@ -46,7 +47,7 @@ class TransformationPlanFlowTests(APITestCase):
     def assess(self, key='provisional'):
         with patch('apps.scoring.capability.execution.dispatch'):
             with self.captureOnCommitCallbacks(execute=True):
-                started = self.client.post(self.base, {'population': 'All faculty and students',
+                started = self.staff_client.post(self.base, {'population': 'All faculty and students',
                                                        'reference_period': '2024-25'}, format='json',
                                            HTTP_IDEMPOTENCY_KEY=key)
         self.assertEqual(started.status_code, 202, started.data)
@@ -66,14 +67,11 @@ class TransformationPlanFlowTests(APITestCase):
         return f'{self.base}/{run.pk}/transformation-plan' + (f'?pace={pace}' if pace else '')
 
     def open_duration(self, run, pace='Progressive'):
-        """A click on a duration: read it, ask for the plan to be written, run the job, read it again."""
+        """College preview, one staff request, then the college reads the completed plan."""
         first = self.client.get(self.plan_url(run, pace))
         self.assertEqual(first.status_code, 200, first.data)
-        for _ in range(3):   # the screen asks while it waits: the next steps first when unwritten, then the plan
-            self.post(self.plan_url(run, pace), {}, expect=202)
-            self.run_queued()
-            if self.client.get(self.plan_url(run, pace)).data['status'] == 'written':
-                break
+        self.post(self.plan_url(run, pace), {}, expect=202)
+        self.run_queued()
         after = self.client.get(self.plan_url(run, pace))
         self.assertEqual(after.status_code, 200, after.data)
         return first.data, after.data
@@ -175,7 +173,7 @@ class TransformationPlanFlowTests(APITestCase):
         self.publish(run)
         with override_settings(SECOND_LAYER_JOBS_ENABLED=False):
             self.assertEqual(self.client.get(self.plan_url(run)).data['status'], 'unavailable')
-            r = self.client.post(self.plan_url(run, 'Gradual'), {}, format='json')
+            r = self.staff_client.post(self.plan_url(run, 'Gradual'), {}, format='json')
             self.assertEqual(r.status_code, 202, r.data)
             self.assertEqual(r.data['status'], 'written')
             self.assertTrue(r.data['plan']['written'])
@@ -183,13 +181,18 @@ class TransformationPlanFlowTests(APITestCase):
             self.assertTrue(tasks and not any(t['written'] for t in tasks))   # plain: the practices' own words
         self.assertEqual(SecondLayerJob.objects.filter(operation='plan').count(), 0)
 
-    def test_a_college_reads_and_writes_the_plan_only_for_its_published_result(self):
+    def test_college_previews_but_cannot_generate_the_plan(self):
         run = self.assess()
         self.assertEqual(self.client.get(self.plan_url(run)).status_code, 403)
         self.assertEqual(self.outsider.get(self.plan_url(run)).status_code, 403)
         self.publish(run)
         self.assertEqual(self.client.get(self.plan_url(run)).status_code, 200)
         self.assertEqual(self.client.get(self.plan_url(run, 'Fast')).status_code, 400)
+        for pace in ('Immediate', 'Progressive', 'Gradual'):
+            self.assertEqual(self.client.get(self.plan_url(run, pace)).status_code, 200)
+            self.assertEqual(self.client.post(self.plan_url(run, pace), {}, format='json').status_code, 403)
+        self.assertFalse(SecondLayerJob.objects.filter(run=run, operation__in=['plan', 'next_steps']).exists())
+        self.assertFalse(CapabilityTransformationPlan.objects.filter(run=run).exists())
 
     # ------------------------------------------------------------------ Goals and tasks
 
@@ -294,9 +297,14 @@ class TransformationPlanFlowTests(APITestCase):
         r = self.staff_client.post(self.goals_url + '/reset')
         self.assertEqual(r.status_code, 200, r.data)
         self.assertEqual((r.data['has_plan'], r.data['reason']), (False, 'not_chosen'))
+        stale = ReadinessPlan.objects.get()
         r = self.client.patch(self.goals_url, {'pace': 'Gradual'}, format='json')
         self.assertEqual(r.status_code, 200, r.data)
         self.assertEqual(r.data['pace'], 'Gradual')
+        from .readiness_plan import PaceLocked, set_pace
+        with self.assertRaises(PaceLocked):
+            set_pace(stale, self.staff, 'Immediate')
+        self.assertEqual(ReadinessPlan.objects.get().pace, 'Gradual')
         self.assertEqual(next(g for g in r.data['goals'] if g['id'] == goal['id'])['owner'], 'Ms Iyer')
         self.assertEqual(ReadinessPlan.objects.count(), 1)
         from apps.benchmarks.models import SourceAuditEvent

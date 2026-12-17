@@ -1,27 +1,25 @@
 import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useLocation } from 'react-router-dom';
 import { RequireSprint } from '../components/RequireSprint';
-import { ActionDialog, Notice, PageHeading, Panel, Pill, Stat } from '../components/ui';
+import { ActionDialog, Notice, PageHeading, Panel, Stat } from '../components/ui';
 import { useSprint } from '../context/SprintContext';
 import { useAccess } from '../hooks/useAccess';
-import { useCycle } from '../hooks/useCycle';
 import { useResource } from '../hooks/useResource';
 import { getNextQuestion, listRuns } from '../services/capability';
-import { getInstitution } from '../services/institutions';
-import { archiveSprint, deleteSprint, getSprintOverview, getWorkSummary, updateSprint } from '../services/sprints';
-import type { InstitutionDetail, Sprint, SprintOverview, WorkSummary } from '../types/api';
+import { archiveSprint, deleteSprint, getWorkSummary, updateSprint } from '../services/sprints';
+import type { Sprint, WorkSummary } from '../types/api';
 import { isActive, previewChoice, shownRun } from '../utils/capability';
 import { errorMessage } from '../utils/errors';
 import { date } from '../utils/format';
 import { JOURNEY, journeyOf, stepState } from '../utils/journeySteps';
 import {
-  checkState, datesError, decisionsBreakdown, durationText, evidenceOwners, hasScope, journeyPercent, localToday,
-  planDates, type AssigneeRow, type CheckState, type Decisions,
+  datesError, decisionsBreakdown, durationText, evidenceOwners, journeyPercent, localToday,
+  planDates, type AssigneeRow, type Decisions,
 } from '../utils/sprintSetup';
 import './SprintSetup.css';
 
 /*
- * Assessment setup (audited 16 Dec 2026). Every card, checklist item and the form belong to the selected assessment:
+ * Assessment setup (audited 16 Dec 2026). The cards and form belong to the selected assessment:
  * the body is remounted when the assessment changes, so nothing loaded or typed for one is shown or saved for another.
  * The timeline and the completion card follow the five-step journey of the rest of the site (utils/journeySteps),
  * not the stored sprint status or completion_percentage, which stay as they are.
@@ -73,10 +71,7 @@ function Retry({ onClick }: { onClick: () => void }) {
 function SprintBody({ sprint, onDeleted }: { sprint: Sprint; onDeleted: (code: string) => void }) {
   const { can } = useAccess();
   const { reload } = useSprint();
-  const overview = useResource<SprintOverview>(() => getSprintOverview(sprint.id), `setup-overview:${sprint.id}`);
   const work = useResource<SetupWork>(() => getWorkSummary(sprint.id), `setup-work:${sprint.id}`);
-  const inst = useResource<InstitutionDetail>(() => getInstitution(sprint.institution_id), `setup-inst:${sprint.institution_id}`);
-  const { detail: cycle, cyclesState } = useCycle(sprint.institution_id);
   const [msg, setMsg] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
   const [confirm, setConfirm] = useState<'archive' | 'delete' | null>(null);
   const journey = useSetupJourney(sprint);
@@ -92,12 +87,6 @@ function SprintBody({ sprint, onDeleted }: { sprint: Sprint; onDeleted: (code: s
   const workCard = (value: (w: SetupWork) => ReactNode) => (work.error ? '—' : work.data ? value(work.data) : '…');
   const workNote = (note: (w: SetupWork) => ReactNode) => (work.error
     ? <>Could not load. <Retry onClick={() => void work.refetch()} /></> : work.data ? note(work.data) : 'Loading…');
-
-  // Checklist: each item from its own source; loading and failures are shown as such, never as "not done".
-  const coordinator = inst.data?.coordinator;
-  const cycleFailed = !!cyclesState.error || !!cycle.error;
-  const cycleLoading = cyclesState.loading || cycle.loading;
-  const release = cycle.data?.release_label || '';
 
   return (
     <>
@@ -145,69 +134,28 @@ function SprintBody({ sprint, onDeleted }: { sprint: Sprint; onDeleted: (code: s
             ? <>{decisionsBreakdown(decisions)}{decisions.overdue ? ` · ${decisions.overdue} overdue` : ''}</>
             : `Records, not de-duplicated: ${w.totals.pending_facts} facts, ${w.totals.open_gaps} gaps · ${w.totals.overdue} overdue`))} />
       </div>
-      <div className="content-grid">
-        <Panel title="Sprint timeline" sub="Set up, documents, Stage 1 result, follow-up questions and the final result">
-          <ol className="timeline setup-timeline" aria-busy={journey.loading}>
-            {JOURNEY.map((s, i) => {
-              const state = journey.loading || journey.failed ? 'todo' : stepState(i, journey.current);
-              return (
-                <li key={s.label} className={state === 'todo' ? '' : state} aria-current={state === 'current' ? 'step' : undefined}>
-                  <span aria-hidden="true">{state === 'done' ? '✓' : i + 1}</span>{s.label}
-                  <em className="sr-only">{state === 'done' ? ', done' : state === 'current' ? ', current step' : ''}</em>
-                </li>
-              );
-            })}
-          </ol>
-          {journey.failed && <p className="muted">The steps could not be checked. <Retry onClick={journey.retry} /></p>}
-          {journey.shown.preview && <p className="muted">This shows the result you are looking at, which the college can't see yet: its step is not counted as done.</p>}
-          <p className="muted">Start {date(sprint.start_date)} · Target {date(sprint.target_completion_date)}</p>
-          {can('sprint.manage') && !archived && (
-            <DatesForm sprint={sprint}
-              onDone={async () => { await reload(); setMsg({ tone: 'success', text: 'Sprint plan saved.' }); }}
-              onError={(t) => setMsg({ tone: 'error', text: `The sprint plan was not saved: ${t}` })} />
-          )}
-        </Panel>
-        <Panel title="Readiness checklist" sub="Getting ready for baseline review. This is separate from the assessment's progress above.">
-          <div className="check-list">
-            <SetupCheck state={checkState(false, false, hasScope(sprint.description))}>Scope recorded for the sprint</SetupCheck>
-            <SetupCheck state={checkState(cycleLoading, cycleFailed, cycleLoading ? null : !!release)}>
-              Benchmark release on the college's newest assessment cycle{release && ` (${release})`}
-              <small className="setup-check-note">Cycles belong to the college, not to this sprint.</small>
-            </SetupCheck>
-            <SetupCheck state={checkState(inst.loading, !!inst.error, inst.data ? coordinator?.state === 'active' : null)}>
-              IQAC Coordinator invited and active{coordinator && coordinator.state !== 'active' && ` (${coordinator.state_label})`}
-              {inst.data && !coordinator && <small className="setup-check-note">No coordinator yet.</small>}
-            </SetupCheck>
-            <SetupCheck state={checkState(overview.loading, !!overview.error, overview.data ? overview.data.documents.total > 0 : null)}>
-              Evidence collection started{overview.data && ` (${overview.data.documents.total} document${overview.data.documents.total === 1 ? '' : 's'} in this sprint)`}
-            </SetupCheck>
-            <SetupCheck state={checkState(false, false, plan.state === 'ok')}>Start and target dates planned</SetupCheck>
-            <SetupCheck state={checkState(work.loading, !!work.error, work.data ? work.data.ready_for_baseline_review : null)}>Ready for baseline review</SetupCheck>
-          </div>
-          {(inst.error || overview.error || cycleFailed) && (
-            <p className="muted">Some items could not be checked.{' '}
-              <Retry onClick={() => { if (inst.error) void inst.refetch(); if (overview.error) void overview.refetch(); if (cyclesState.error) void cyclesState.refetch(); if (cycle.error) void cycle.refetch(); }} /></p>
-          )}
-          {work.data && work.data.blockers.length > 0 && (
-            <ul className="plain-list muted">{work.data.blockers.map((b) => <li key={b}>{b}</li>)}</ul>
-          )}
-          <p className="muted"><Pill tone={allDone ? 'good' : 'neutral'} label={journey.loading ? 'Checking…' : journey.failed ? 'Unknown' : allDone ? 'Final result' : JOURNEY[journey.current].label} /> {sprint.sprint_code}</p>
-        </Panel>
-      </div>
+      <Panel title="Sprint timeline" sub="Set up, documents, Stage 1 result, follow-up questions and the final result">
+        <ol className="timeline setup-timeline" aria-busy={journey.loading}>
+          {JOURNEY.map((s, i) => {
+            const state = journey.loading || journey.failed ? 'todo' : stepState(i, journey.current);
+            return (
+              <li key={s.label} className={state === 'todo' ? '' : state} aria-current={state === 'current' ? 'step' : undefined}>
+                <span aria-hidden="true">{state === 'done' ? '✓' : i + 1}</span>{s.label}
+                <em className="sr-only">{state === 'done' ? ', done' : state === 'current' ? ', current step' : ''}</em>
+              </li>
+            );
+          })}
+        </ol>
+        {journey.failed && <p className="muted">The steps could not be checked. <Retry onClick={journey.retry} /></p>}
+        {journey.shown.preview && <p className="muted">This shows the result you are looking at, which the college can't see yet: its step is not counted as done.</p>}
+        <p className="muted">{sprint.sprint_code} · Start {date(sprint.start_date)} · Target {date(sprint.target_completion_date)}</p>
+        {can('sprint.manage') && !archived && (
+          <DatesForm sprint={sprint}
+            onDone={async () => { await reload(); setMsg({ tone: 'success', text: 'Sprint plan saved.' }); }}
+            onError={(t) => setMsg({ tone: 'error', text: `The sprint plan was not saved: ${t}` })} />
+        )}
+      </Panel>
     </>
-  );
-}
-
-const CHECK_MARK: Record<CheckState, string> = { done: '✓', todo: '', loading: '…', unknown: '?' };
-const CHECK_SR: Record<CheckState, string> = { done: ' (done)', todo: ' (not done)', loading: ' (checking)', unknown: ' (could not be checked)' };
-
-/** A checklist row with four states (components/ui CheckItem has two). */
-function SetupCheck({ state, children }: { state: CheckState; children: ReactNode }) {
-  return (
-    <div className={`check-item ${state === 'done' ? 'done' : 'todo'} setup-check-${state}`}>
-      <i aria-hidden="true">{CHECK_MARK[state]}</i>
-      <span>{children}<span className="sr-only">{CHECK_SR[state]}</span></span>
-    </div>
   );
 }
 

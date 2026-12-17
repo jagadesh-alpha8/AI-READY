@@ -275,7 +275,17 @@ def progress(run_ref):
                                         .exclude(follow_up_text='').filter(follow_ups__isnull=True).count(),
             # Open questions marked "I need to check": closing doesn't wait for them, but the screen warns.
             'to_check': questions.filter(status=DepthQuestion.Status.OPEN, to_check=True).count(),
-            'final_run_id': final_run_id(run_ref), 'closed': stage_closed(run_ref)}
+            'final_run_id': final_run_id(run_ref), 'closed': stage_closed(run_ref),
+            # Checked depth answers InGage has not judged yet: finishing waits for that review (audit finding 4).
+            'depth_waiting': _depth_waiting(run_ref)}
+
+
+def _depth_waiting(run_ref):
+    from .second_layer_jobs import depth_unjudged
+    try:
+        return depth_unjudged(run_ref)
+    except (ValueError, TypeError):   # a run reference that is not a run id (an export): nothing to judge here
+        return False
 
 
 def mark_to_check(question, to_check=True, *, user=None):
@@ -306,7 +316,7 @@ def final_run_id(run_ref):
     return str(final) if final else None
 
 
-CLOSED = ('The follow-up stage is closed: the final AI-READY Score has been published, so answers and evidence can no '
+CLOSED = ('The follow-up stage is closed: the final AI-READY Score has been created, so answers and evidence can no '
           'longer change it.')
 
 

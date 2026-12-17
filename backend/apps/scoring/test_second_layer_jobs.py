@@ -40,6 +40,8 @@ class SecondLayerJobTests(APITestCase):
         self.user = User.objects.create_user(username='coordinator', email='coord@example.com',
                                              role=User.Role.IQAC_COORDINATOR, institution=self.institution)
         self.client.force_authenticate(self.user)
+        from .role_fixtures import operator_client
+        self.operator = operator_client()   # starting runs and jobs is staff's (finding 2)
         # These tests are about the jobs and answers, so the run counts as published to the college; the rule that a
         # college answers only on a published result is tested in test_publication.py.
         visible = patch('apps.scoring.capability.publication.require_visible', lambda user, execution: None)
@@ -50,8 +52,8 @@ class SecondLayerJobTests(APITestCase):
         base = f'/api/v1/sprints/{self.sprint.pk}/capability-runs'
         with patch('apps.scoring.capability.execution.dispatch'):
             with self.captureOnCommitCallbacks(execute=True):
-                started = self.client.post(base, {'population': 'All', 'reference_period': '2025-26'},
-                                           format='json', HTTP_IDEMPOTENCY_KEY='provisional')
+                started = self.operator.post(base, {'population': 'All', 'reference_period': '2025-26'},
+                                             format='json', HTTP_IDEMPOTENCY_KEY='provisional')
         self.assertEqual(started.status_code, 202, started.data)
         self.run = CapabilityRun.objects.get(pk=started.data['id'])
         CapabilityExecution.objects.filter(run=self.run).update(status='completed')
@@ -99,8 +101,9 @@ class SecondLayerJobTests(APITestCase):
         body = {'operation': operation} if options is None else {'operation': operation, 'options': options}
         with patch(f'{JOBS}.dispatch') as send:
             with self.captureOnCommitCallbacks(execute=True):
-                response = self.client.post(f'{self.url}/second-layer/jobs', body, format='json',
-                                            HTTP_IDEMPOTENCY_KEY=key)
+                from .role_fixtures import client_for
+                response = client_for(self, f'{self.url}/second-layer/jobs', body).post(
+                    f'{self.url}/second-layer/jobs', body, format='json', HTTP_IDEMPOTENCY_KEY=key)
         self.assertEqual(response.status_code, expect, response.data)
         if expect == 202:
             send.assert_called_once()
@@ -200,7 +203,13 @@ class SecondLayerJobTests(APITestCase):
         self.assertEqual(kinds[-1], 'terminal')
         self.assertTrue(AIUsage.objects.filter(capability_run=self.run, stage='capability_second_layer').exists())
         shown = self.client.get(f'{self.url}/second-layer/jobs')
-        self.assertEqual(shown.data['budget']['requests_reserved'], 37)
+        self.assertIsNone(shown.data['budget'])   # a college login never sees the cost (workflow audit, 17 Dec 2026)
+        from rest_framework.test import APIClient
+        from apps.accounts.models import User
+        staff = APIClient()
+        staff.force_authenticate(User.objects.create_user(username='jobs-staff', email='jobs-staff@example.com',
+                                                          role=User.Role.CONSULTANT))
+        self.assertEqual(staff.get(f'{self.url}/second-layer/jobs').data['budget']['requests_reserved'], 37)
         self.assertEqual(shown.data['results'][0]['status'], 'completed')
         # Planning again is refused unless replace is asked for.
         self.post_job('questions', key='job-2', expect=400)
@@ -237,19 +246,19 @@ class SecondLayerJobTests(APITestCase):
 
     def test_one_active_job_per_run_and_idempotent_keys(self):
         job = self.post_job('questions')
-        again = self.client.post(f'{self.url}/second-layer/jobs', {'operation': 'questions'}, format='json',
+        again = self.operator.post(f'{self.url}/second-layer/jobs', {'operation': 'questions'}, format='json',
                                  HTTP_IDEMPOTENCY_KEY='job-1')
         self.assertEqual((again.status_code, again.data['id'], again.data['reused']), (200, str(job.pk), True))
-        changed = self.client.post(f'{self.url}/second-layer/jobs', {'operation': 'questions',
+        changed = self.operator.post(f'{self.url}/second-layer/jobs', {'operation': 'questions',
                                    'options': {'replace': True}}, format='json', HTTP_IDEMPOTENCY_KEY='job-1')
         self.assertEqual(changed.status_code, 409)
-        other = self.client.post(f'{self.url}/second-layer/jobs', {'operation': 'depth'}, format='json',
+        other = self.operator.post(f'{self.url}/second-layer/jobs', {'operation': 'depth'}, format='json',
                                  HTTP_IDEMPOTENCY_KEY='job-2')
         self.assertEqual(other.status_code, 409)
-        bad = self.client.post(f'{self.url}/second-layer/jobs', {'operation': 'questions', 'options': {'publish': 1}},
+        bad = self.operator.post(f'{self.url}/second-layer/jobs', {'operation': 'questions', 'options': {'publish': 1}},
                                format='json', HTTP_IDEMPOTENCY_KEY='job-3')
         self.assertEqual(bad.status_code, 400)
-        cancelled = self.client.post(f'{self.url}/second-layer/jobs/{job.pk}/cancel')
+        cancelled = self.operator.post(f'{self.url}/second-layer/jobs/{job.pk}/cancel')
         self.assertEqual((cancelled.status_code, cancelled.data['status'], cancelled.data['changed']),
                          (200, 'cancelled', True))
         self.execute(job)   # the queued message arrives after the cancel: nothing runs

@@ -15,6 +15,7 @@ import { STAGE_ONE } from '../utils/capability';
 import { toCsv } from '../utils/csv';
 import { errorMessage } from '../utils/errors';
 import { date, pct, tidyText, valueText } from '../utils/format';
+import { factDecidedBy } from '../utils/review';
 import { reportFileName } from '../utils/reportName';
 import { ReportStates } from '../components/ReportStates';
 import { reportStatesNote } from '../utils/reportStates';
@@ -70,12 +71,12 @@ function ReportsBody({ sprint }: { sprint: Sprint }) {
         if (!res.data.next || res.data.results.length === 0) break;
       }
       const csv = toCsv(
-        ['Evidence item', 'Value', 'Status', 'Verification', 'Area', 'AI-QIF indicators', 'Source document', 'Page', 'Source quote', 'Confidence', 'Reviewed at'],
+        ['Evidence item', 'Value', 'Status', 'Verification', 'Area', 'AI-QIF indicators', 'Source document', 'Page', 'Source quote', 'Confidence', 'Decided by', 'Reviewed at'],
         [
           ...facts.map((f) => [f.field_name, valueText(f.value), f.status, f.verification?.status_label || '', f.pillar_label,
             f.aiqif_mappings.map((m) => m.indicator_code).join(' '), f.source_document_filename || '', f.source_page, tidyText(f.source_snippet),
-            pct(f.confidence_score), f.reviewed_at || '']),
-          ...missing.map((g) => [g.title, '', g.status === 'open' ? 'missing' : `missing (${g.status})`, '', g.pillar_label, '', '', '', tidyText(g.description), '', '']),
+            pct(f.confidence_score), factDecidedBy(f), f.reviewed_at || '']),
+          ...missing.map((g) => [g.title, '', g.status === 'open' ? 'missing' : `missing (${g.status})`, '', g.pillar_label, '', '', '', tidyText(g.description), '', '', '']),
         ],
       );
       saveBlob(new Blob([csv], { type: 'text/csv;charset=utf-8' }), `${sprint.sprint_code}-evidence-register.csv`);

@@ -11,7 +11,7 @@ POST same (empty body)
      started again. With second-layer jobs switched off, the plan is stored at once from the code alone (every task
      on its plain form), so Goals and tasks still has a plan to work from.
 
-A college login reads and starts the plan only for its published result (publication.require_visible).
+Colleges can preview published plans. Only InGage staff may request generation.
 """
 from rest_framework import serializers
 from rest_framework.response import Response
@@ -62,9 +62,13 @@ def plan_status(run):
         return 'writing', active, None
     if not enabled():
         return 'unavailable', None, None
+    steps = SecondLayerJob.objects.filter(run=owner, idempotency_key=f'steps-for-plan-{run.pk}').first()
+    if steps and steps.status in ACTIVE:
+        return 'writing', steps, None
     if SecondLayerJob.objects.filter(run=owner, status__in=ACTIVE).exists():
         return 'waiting', None, None
     last = jobs.order_by('-created_at').first()
+    last = last or steps
     if last is not None and last.status in ('failed', 'cancelled'):
         return 'failed', last, None
     return 'not_started', None, None
@@ -91,6 +95,8 @@ class TransformationPlanView(RunView):
         return Response(_answer(execution.run, request.query_params.get('pace')))
 
     def post(self, request, sprint_id, run_id):
+        from .publication import require_staff
+        require_staff(request.user)
         from apps.scoring.models import CapabilityTransformationPlan
         from .execution import AssessmentConflict, AssessmentDisabled
         from .second_layer_jobs import start
@@ -111,8 +117,8 @@ class TransformationPlanView(RunView):
         elif status in ('not_started', 'failed'):
             owner, options, jobs = _jobs(run)
             # Each pillar's first task is its recommended next step, word for word (audit, 2 Dec 2026): when the steps
-            # have not been written for this result yet, they are written first, once, and the plan after them (the
-            # screen keeps asking while it waits). Steps that could not be written leave the plan to word them itself.
+            # have not been written yet, the staff request covers both jobs. The worker starts the plan
+            # once the steps are saved, even if the staff member closes the page.
             operation, key = 'plan', f'plan-{run.pk}-{jobs.count()}'
             if _steps_missing(run, owner, options):
                 operation, key = 'next_steps', f'steps-for-plan-{run.pk}'

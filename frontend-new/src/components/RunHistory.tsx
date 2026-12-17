@@ -13,7 +13,7 @@ import { dateTime } from '../utils/format';
 
 /** Every capability run of the sprint, any completed run's result, and the evidence it cited (AssessmentEvidence). */
 export function RunHistory({ sprint }: { sprint: Sprint }) {
-  const { can } = useAccess();
+  const { can, staff } = useAccess();
   const [page, setPage] = useState(1);
   const runs = useResource<CapabilityPage<Job>>(() => listRuns(sprint.id, page), `runs:${sprint.id}:${page}`);
   const [chosen, setChosen] = useState('');
@@ -46,7 +46,7 @@ export function RunHistory({ sprint }: { sprint: Sprint }) {
                   <td>
                     <div className="row-actions nowrap">
                       {j.status === 'completed' && j.id !== runId && <button className="secondary-button" onClick={() => setChosen(j.id)}>Show</button>}
-                      {isActive(j) && can('sprint.manage') && (
+                      {isActive(j) && staff && can('sprint.manage') && (
                         <button className="secondary-button" disabled={!!busy} onClick={() => void act(`c:${j.id}`, async () => { await cancelRun(sprint.id, j.id); await runs.refetch(); }, 'Run cancelled.')}>Cancel</button>
                       )}
                     </div>

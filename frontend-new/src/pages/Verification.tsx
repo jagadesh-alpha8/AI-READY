@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { pathOf } from '../navigation';
 import { RequireSprint } from '../components/RequireSprint';
-import { ActionDialog, Empty, ErrorState, KeyValues, Loading, Notice, PageHeading, Panel, Pill, Stat, Table, Tabs } from '../components/ui';
+import { ActionDialog, Empty, ErrorState, KeyValues, Loading, Notice, PageHeading, Pager, Panel, Pill, Stat, Table, Tabs } from '../components/ui';
 import { useAccess } from '../hooks/useAccess';
 import { useResource } from '../hooks/useResource';
 import { useRunner } from '../hooks/useRunner';
@@ -13,7 +13,7 @@ import {
 import type { Fact, Page, Sprint } from '../types/api';
 import type { CorrectionProposal, VerificationSummary } from '../types/workflow';
 import { dateTime, humanize, tidyText, valueText } from '../utils/format';
-import { isHighRisk } from '../utils/review';
+import { bulkBlock, isHighRisk } from '../utils/review';
 
 // Guided review moved to Assessment › Facts to settle (16 Dec 2026): the same questions, answers and decisions,
 // with Defer, Cannot establish and the held-back questions there.
@@ -139,16 +139,30 @@ function Corrections({ sprint }: { sprint: Sprint }) {
 
 // --- bulk confirm: facts the rules verified exactly ---------------------------------------------------------
 
+const BULK_PAGE = 100;
+
 function BulkConfirm({ sprint }: { sprint: Sprint }) {
   const { can } = useAccess();
-  const facts = useResource<Page<Fact>>(() => listSprintFactsPage(sprint.id, { status: 'extracted', verification_status: 'verified', page_size: 100 }), `bulk:${sprint.id}`);
-  const [selected, setSelected] = useState<Set<string>>(new Set());
+  // Every page of the list, not only the first 100 rows (workflow audit, 17 Dec 2026, finding 9).
+  const [page, setPage] = useState(1);
+  const facts = useResource<Page<Fact>>(() => listSprintFactsPage(sprint.id, { status: 'extracted', verification_status: 'verified', page, page_size: BULK_PAGE }), `bulk:${sprint.id}:${page}`);
+  // The selection is kept across pages; the names, for the skipped list after confirming.
+  const [selected, setSelected] = useState<Map<string, string>>(new Map());
   const [confirming, setConfirming] = useState(false);
   const [msg, setMsg] = useState('');
   // What the last bulk confirmation skipped, with each fact's name and the server's reason.
   const [skipped, setSkipped] = useState<{ name: string; reason: string }[]>([]);
   const list = facts.data?.results || [];
-  const toggle = (id: string) => setSelected((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  // Known ineligible rows (high risk, no source quote, low confidence) cannot be selected or counted.
+  const eligible = list.filter((f) => !bulkBlock(f));
+  const blocked = list.length - eligible.length;
+  const allOnPage = eligible.length > 0 && eligible.every((f) => selected.has(f.id));
+  const toggle = (f: Fact) => setSelected((s) => { const n = new Map(s); if (n.has(f.id)) n.delete(f.id); else n.set(f.id, f.field_name); return n; });
+  const togglePage = () => setSelected((s) => {
+    const n = new Map(s);
+    for (const f of eligible) { if (allOnPage) n.delete(f.id); else n.set(f.id, f.field_name); }
+    return n;
+  });
   return (
     <>
       {msg && <Notice tone={skipped.length ? 'warn' : 'success'} onClose={() => { setMsg(''); setSkipped([]); }}>{msg}
@@ -156,31 +170,41 @@ function BulkConfirm({ sprint }: { sprint: Sprint }) {
       </Notice>}
       <p className="muted">Facts still waiting for review whose value the rules found exactly in the source (Verified is the system check).
         Confirming them records your review decision on each, with its own history; scores are calculated when the assessment runs.
-        A Verified fact can still be skipped by the server, for example when it is high risk or another role decides it; the reasons are listed after you confirm.</p>
-      {facts.loading ? <Loading /> : facts.error ? <ErrorState error={facts.error} onRetry={() => void facts.refetch()} /> :
+        High-risk facts, facts without a source quote and low-confidence facts cannot be selected here: open them in Facts to check and decide each one.
+        The server checks every fact again and may still skip one (for example an open evidence request or a conflict); the reasons are listed after you confirm.</p>
+      {facts.loading && !facts.data ? <Loading /> : facts.error ? <ErrorState error={facts.error} onRetry={() => void facts.refetch()} /> :
         !list.length ? <Empty title="Nothing to bulk confirm">No unreviewed facts are verified exactly.</Empty> : (
           <>
-            {can('facts.review') && (
+            {can('facts.review') && (eligible.length > 0 || selected.size > 0) && (
               <div className="button-row">
-                <button className="secondary-button" onClick={() => setSelected(selected.size === list.length ? new Set() : new Set(list.map((f) => f.id)))}>
-                  {selected.size === list.length ? 'Clear selection' : `Select all ${list.length}`}
+                <button className="secondary-button" disabled={!eligible.length} onClick={togglePage}>
+                  {allOnPage ? 'Clear this page' : `Select the ${eligible.length} eligible on this page`}
                 </button>
+                {selected.size > 0 && <button className="text-btn" onClick={() => setSelected(new Map())}>Clear all</button>}
                 <button className="primary-action" disabled={!selected.size} onClick={() => setConfirming(true)}>Confirm {selected.size} selected</button>
               </div>
             )}
+            {blocked > 0 && (eligible.length
+              ? <p className="muted">{blocked} fact{blocked === 1 ? '' : 's'} on this page need{blocked === 1 ? 's' : ''} an individual review and cannot be selected.</p>
+              : <Notice tone="info">{blocked === 1 ? 'The fact' : `All ${blocked} facts`} on this page need{blocked === 1 ? 's' : ''} an individual review, so none can be confirmed in bulk. <Link to={pathOf('review')}>Open Facts to check</Link></Notice>)}
             <Table columns={['', 'Fact', 'Value', 'Source', 'System check']}>
-              {list.map((f) => (
-                <tr key={f.id}>
-                  <td><input type="checkbox" aria-label={`Select ${f.field_name}`} checked={selected.has(f.id)} onChange={() => toggle(f.id)} disabled={!can('facts.review')} /></td>
-                  <td><strong>{f.field_name}</strong><small className="cell-sub">{f.pillar_label}</small></td>
-                  <td>{valueText(f.value)}</td>
-                  <td>{f.source_document_filename || '—'}{f.source_page && `, p. ${f.source_page}`}</td>
-                  <td><div className="pill-stack"><Pill status="active" label={f.verification?.status_label || 'Verified'} />
-                    {isHighRisk(f) && <Pill tone="bad" label="High risk" />}</div>
-                    {isHighRisk(f) && <small className="cell-sub">Likely to be skipped</small>}</td>
-                </tr>
-              ))}
+              {list.map((f) => {
+                const why = bulkBlock(f);
+                return (
+                  <tr key={f.id} className={why ? 'row-muted' : undefined}>
+                    <td><input type="checkbox" aria-label={`Select ${f.field_name}`} checked={selected.has(f.id)} onChange={() => toggle(f)}
+                      disabled={!can('facts.review') || !!why} title={why || undefined} /></td>
+                    <td><strong>{f.field_name}</strong><small className="cell-sub">{f.pillar_label}</small></td>
+                    <td>{valueText(f.value)}</td>
+                    <td>{f.source_document_filename || '—'}{f.source_page && `, p. ${f.source_page}`}</td>
+                    <td><div className="pill-stack"><Pill status="active" label={f.verification?.status_label || 'Verified'} />
+                      {isHighRisk(f) && <Pill tone="bad" label="High risk" />}</div>
+                      {why && <small className="cell-sub">{why}</small>}</td>
+                  </tr>
+                );
+              })}
             </Table>
+            <Pager page={page} count={facts.data?.count ?? list.length} pageSize={BULK_PAGE} onPage={setPage} />
           </>
         )}
       {confirming && (
@@ -188,11 +212,10 @@ function BulkConfirm({ sprint }: { sprint: Sprint }) {
           description="Each selected fact is marked Confirmed with this comment, unless the server skips it."
           fields={[{ name: 'comment', label: 'Comment (kept on every fact)', type: 'textarea', required: true, initial: 'Verified exactly against the source.' }]}
           onSubmit={async (v) => {
-            const res = await bulkConfirmFacts(sprint.id, Array.from(selected), v.comment, true);
-            const names = new Map(list.map((f) => [f.id, f.field_name]));
-            setSkipped(res.data.skipped.map((x) => ({ name: names.get(x.id) || 'A fact', reason: x.reason })));
+            const res = await bulkConfirmFacts(sprint.id, Array.from(selected.keys()), v.comment, true);
+            setSkipped(res.data.skipped.map((x) => ({ name: selected.get(x.id) || 'A fact', reason: x.reason })));
             setMsg(`${res.data.confirmed_count} ${res.data.confirmed_count === 1 ? 'fact' : 'facts'} confirmed, ${res.data.skipped_count} skipped${res.data.skipped_count ? ':' : '.'}`);
-            setSelected(new Set());
+            setSelected(new Map());
             void facts.refetch();
           }}
           onClose={() => setConfirming(false)} />

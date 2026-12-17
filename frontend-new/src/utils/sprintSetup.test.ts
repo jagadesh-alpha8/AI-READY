@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { JOURNEY, journeyOf } from './journeySteps.ts';
 import {
-  checkState, datesError, dayNumber, decisionsBreakdown, durationText, evidenceOwners, hasScope, journeyPercent,
+  datesError, dayNumber, decisionsBreakdown, durationText, evidenceOwners, journeyPercent,
   localToday, planDates,
 } from './sprintSetup.ts';
 
@@ -65,13 +65,4 @@ test('decisions: the breakdown leaves out the zeros', () => {
   const d = { total: 4, pending_facts: 1, conflicts: 2, missing_documents: 0, other_gaps: 1, overdue: 1, linked_records: 3 };
   assert.equal(decisionsBreakdown(d), '1 fact to check · 2 conflicts · 1 other gap');
   assert.equal(decisionsBreakdown({ ...d, pending_facts: 0, conflicts: 0, other_gaps: 0 }), 'Nothing open');
-});
-
-test('checklist: loading and failures are never shown as not done', () => {
-  assert.equal(checkState(true, false, null), 'loading');
-  assert.equal(checkState(false, true, null), 'unknown');
-  assert.equal(checkState(false, false, false), 'todo');
-  assert.equal(checkState(false, false, true), 'done');
-  assert.equal(hasScope('   \n '), false);
-  assert.equal(hasScope(' AI in teaching '), true);
 });

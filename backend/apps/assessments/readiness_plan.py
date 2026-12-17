@@ -228,26 +228,27 @@ def ensure_plan(sprint, user=None, pace=None):
     return plan
 
 
+@transaction.atomic
 def set_pace(plan, user, pace):
     """Choose the time scale of a plan not yet chosen (a plan made before 3 Dec 2026, or one staff reset): it is
     fixed from now. No due dates are set (4 Dec 2026); dates set by hand stay. A chosen
     plan's time scale is never changed here: PaceLocked."""
     if pace not in PACES:
         raise ReadinessPlanError(f'pace must be one of {PACES}.')
+    plan = ReadinessPlan.objects.select_for_update().get(pk=plan.pk)
     if chosen(plan):
         when = timezone.localtime(plan.pace_chosen_at).strftime('%d %B %Y').lstrip('0')
         raise PaceLocked(f'The time scale was chosen on {when} and stays fixed until the next assessment. If it was '
                          'chosen by mistake, ask InGage to reset it.')
-    with transaction.atomic():
-        before = plan.pace
-        plan.pace = pace
-        plan.starts_on = timezone.localdate()
-        plan.pace_chosen_at = timezone.now()
-        plan.pace_chosen_by = user if user and user.is_authenticated else None
-        plan.save(update_fields=['pace', 'starts_on', 'pace_chosen_at', 'pace_chosen_by', 'updated_at'])
-        for goal in plan.goals.all():
-            _redate(goal, pace, plan.starts_on)
-        _audit(user, 'readiness_plan.pace', plan, after={'from': before, 'to': pace, 'starts_on': str(plan.starts_on)})
+    before = plan.pace
+    plan.pace = pace
+    plan.starts_on = timezone.localdate()
+    plan.pace_chosen_at = timezone.now()
+    plan.pace_chosen_by = user if user and user.is_authenticated else None
+    plan.save(update_fields=['pace', 'starts_on', 'pace_chosen_at', 'pace_chosen_by', 'updated_at'])
+    for goal in plan.goals.all():
+        _redate(goal, pace, plan.starts_on)
+    _audit(user, 'readiness_plan.pace', plan, after={'from': before, 'to': pace, 'starts_on': str(plan.starts_on)})
     return plan
 
 
@@ -256,9 +257,10 @@ def reset_pace(plan, user):
     goals, tasks, owners, statuses and dates set by hand stay."""
     if not is_staff(user):
         raise ReadinessPlanError('Only InGage staff can reset the time scale.')
-    if not chosen(plan):
-        return plan
     with transaction.atomic():
+        plan = ReadinessPlan.objects.select_for_update().get(pk=plan.pk)
+        if not chosen(plan):
+            return plan
         before = {'pace': plan.pace, 'chosen_at': plan.pace_chosen_at.isoformat(),
                   'chosen_by': str(plan.pace_chosen_by_id or '')}
         plan.pace_chosen_at = None
@@ -276,8 +278,7 @@ def refresh(plan, user):
         raise ReadinessPlanError('Nothing is published for this assessment.')
     written = _written(published[0])
     if written is None:
-        raise ReadinessPlanError('The plan for the newest result has not been written yet: open a duration on '
-                                 '"Choose a pace" first.')
+        raise ReadinessPlanError('Generate the plan for the newest published result on Your plan first.')
     found = _assessment(published[0])
     if found is None:
         raise ReadinessPlanError('The published result cannot be read.')

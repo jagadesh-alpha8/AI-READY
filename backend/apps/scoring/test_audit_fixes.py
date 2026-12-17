@@ -7,7 +7,7 @@ from django.test import SimpleTestCase, TestCase, override_settings
 from .capability import depth, reserve
 from .capability.depth_service import create_questions, judge_run, latest_levels, load_responses
 from .capability.engine import documented, release
-from .models import DepthJudgment, DepthPastCase, DepthPlan, DepthQuestion
+from .models import DepthJudgment, DepthPastCase, DepthPlan, DepthQuestion, DepthResponse
 from .test_depth import DOCUMENT, F1, F2, WEAK, FakeModel, export
 
 
@@ -199,8 +199,25 @@ class ClosingFixes(ProductFlowTests):
         self.run_queued()
         self.post(self.jobs_url(provisional), {'operation': 'rejudge', 'options': {'close': True}}, key='before-depth',
                   expect=400)   # the checked answer has not been judged for depth
+        # The screens are told, so the college sees "Awaiting InGage review" (workflow audit, 17 Dec 2026, finding 4).
+        progress = lambda: self.client.get(f'{self.base}/{provisional.pk}/questions').data['progress']  # noqa: E731
+        self.assertTrue(progress()['depth_waiting'])
         self.post(self.jobs_url(provisional), {'operation': 'depth'}, key='depth', expect=202)
         self.run_queued()
+        self.assertFalse(progress()['depth_waiting'])
+        # A second answer after that judgment waits again, until the depth check runs once more.
+        second = DepthQuestion.objects.filter(run_ref=str(provisional.pk), kind='depth', status='open').first()
+        if second is not None:
+            self.post(f'{self.base}/{provisional.pk}/questions/{second.pk}/responses',
+                      {'answer': 'The minutes.', 'document_ids': [self.document(ATTACHMENT)]}, expect=201)
+            self.run_queued()   # its check
+            if DepthResponse.objects.filter(question=second, status='checked').exists():
+                self.assertTrue(progress()['depth_waiting'])
+                self.post(self.jobs_url(provisional), {'operation': 'rejudge', 'options': {'close': True}},
+                          key='second-early', expect=400)
+                self.post(self.jobs_url(provisional), {'operation': 'depth'}, key='depth-2', expect=202)
+                self.run_queued()
+                self.assertFalse(progress()['depth_waiting'])
         self.close(provisional)
 
     def test_fix_held_credit_wording_knows_the_stage_is_closed(self):

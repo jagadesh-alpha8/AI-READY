@@ -92,6 +92,90 @@ class PublicationTests(APITestCase):
         with self.assertRaises(ValueError):
             row.delete()
 
+    def test_a_college_gets_no_staff_notes_costs_or_unpublished_runs(self):
+        """Workflow audit, 17 Dec 2026, finding 1: the shared run list and detail answer a college login with the
+        published result only, without staff's note, who published it, costs or the run's internal details."""
+        hidden_run = ('requests_reserved', 'reserved_cost_usd', 'heartbeat_at', 'rubric_version', 'current_rubric_version',
+                      'current_assessment_protocol', 'assessment_protocol_current', 'refines_run_id')
+        run = self.assess()
+        # Completed but not published: not listed for the college; staff see it.
+        self.assertEqual(self.client.get(self.base).data['results'], [])
+        self.assertEqual([r['id'] for r in self.staff_client.get(self.base).data['results']], [str(run.pk)])
+        response = self.staff_client.post(f'{self.base}/publication', {'run_id': str(run.pk), 'note': 'Internal: check C3'},
+                                          format='json')
+        self.assertEqual(response.status_code, 200, response.data)
+
+        college = self.client.get(self.base).data
+        self.assertEqual(college['published'], {'run_id': str(run.pk), 'stage': 'provisional', 'provisional_run_id': None,
+                                                'published_at': college['published']['published_at']})
+        self.assertEqual([r['id'] for r in college['results']], [str(run.pk)])
+        for item in college['results']:
+            for key in hidden_run:
+                self.assertNotIn(key, item)
+        detail = self.client.get(f'{self.base}/{run.pk}').data
+        for key in hidden_run:
+            self.assertNotIn(key, detail)
+
+        # Staff keep everything, the history included.
+        staff = self.staff_client.get(self.base).data
+        self.assertEqual(staff['published']['note'], 'Internal: check C3')
+        self.assertIn('published_by', staff['published'])
+        self.assertIn('reserved_cost_usd', staff['results'][0])
+        self.assertIn('reserved_cost_usd', self.staff_client.get(f'{self.base}/{run.pk}').data)
+        self.assertEqual(self.staff_client.get(f'{self.base}/publication').data['history'][0]['note'], 'Internal: check C3')
+
+        # The background jobs: progress for the college, their cost and the budget for staff only.
+        self.write_text(run)
+        jobs_url = f'{self.base}/{run.pk}/second-layer/jobs'
+        college_jobs = self.client.get(jobs_url).data
+        self.assertIsNone(college_jobs['budget'])
+        self.assertTrue(college_jobs['results'])
+        for job in college_jobs['results']:
+            self.assertNotIn('usd_reserved', job)
+            self.assertNotIn('requests_reserved', job)
+        one = college_jobs['results'][0]['id']
+        self.assertNotIn('usd_reserved', self.client.get(f'{jobs_url}/{one}').data)
+        staff_jobs = self.staff_client.get(jobs_url).data
+        self.assertIn('usd_reserved', staff_jobs['results'][0])
+        self.assertIn('usd_reserved', self.staff_client.get(f'{jobs_url}/{one}').data)
+
+    def test_runs_and_background_jobs_are_started_and_stopped_by_staff(self):
+        """Workflow audit, 17 Dec 2026, finding 2: an IQAC coordinator can manage the sprint, but starting or
+        cancelling an assessment run or a background job is InGage's. The college answers and finishes."""
+        start = {'population': 'All faculty and students', 'reference_period': '2024-25'}
+        refused = self.client.post(self.base, start, format='json', HTTP_IDEMPOTENCY_KEY='college-run')
+        self.assertEqual(refused.status_code, 403)
+        self.assertFalse(CapabilityExecution.objects.exists())
+
+        run = self.assess()   # staff start it (the operator)
+        jobs = f'{self.base}/{run.pk}/second-layer/jobs'
+        # Unpublished: the college reads no jobs of it, and starts none.
+        self.assertEqual(self.client.get(jobs).status_code, 403)
+        self.assertEqual(self.staff_client.get(jobs).status_code, 200)
+        self.publish(run)
+        self.assertEqual(self.client.get(jobs).status_code, 200)
+
+        for operation, options in (('questions', {}), ('checks', {}), ('depth', {}), ('explain', {}),
+                                   ('next_steps', {}), ('plan', {}), ('rejudge', {}),
+                                   ('rejudge', {'close': True, 'publish': False, 'replace': True})):
+            response = self.client.post(jobs, {'operation': operation, 'options': options}, format='json',
+                                        HTTP_IDEMPOTENCY_KEY=f'college-{operation}-{len(options)}')
+            self.assertEqual(response.status_code, 403, (operation, options))
+        self.assertFalse(SecondLayerJob.objects.exists())
+
+        # Finishing is the college's: it gets past the role check (the stage's own rules then decide).
+        finish = self.client.post(jobs, {'operation': 'rejudge', 'options': {'close': True}}, format='json',
+                                  HTTP_IDEMPOTENCY_KEY='college-finish')
+        self.assertNotEqual(finish.status_code, 403, getattr(finish, 'data', None))
+
+        # Stopping a job or a run is staff's too (the college's finishing job is the one waiting).
+        job_id = finish.data['id'] if finish.status_code == 202 else self.post(
+            jobs, {'operation': 'explain'}, key='staff-explain', expect=202).data['id']
+        self.assertEqual(self.client.post(f'{jobs}/{job_id}/cancel').status_code, 403)
+        self.assertEqual(SecondLayerJob.objects.get(pk=job_id).status, 'queued')
+        self.assertEqual(self.staff_client.post(f'{jobs}/{job_id}/cancel').status_code, 200)
+        self.assertEqual(self.client.post(f'{self.base}/{run.pk}/cancel').status_code, 403)
+
     def test_a_run_in_progress_shows_a_college_no_judgments(self):
         from unittest import mock
         from .capability import views
@@ -258,8 +342,9 @@ class AutomaticPublicationTests(APITestCase):
                 self.captureOnCommitCallbacks(execute=True):
             return self.assess()
 
-    def shown(self):
-        return self.client.get(self.base).data['published']
+    def shown(self, staff=False):
+        """The current publication as the college reads it, or as staff do (who published it is staff's only)."""
+        return (self.staff_client if staff else self.client).get(self.base).data['published']
 
     def test_a_result_publishes_itself_once_its_reports_are_written(self):
         provisional = self.assess_and_queue()
@@ -268,7 +353,8 @@ class AutomaticPublicationTests(APITestCase):
         # Once the Stage 1 result is published, its follow-up questions are planned without a staff step.
         self.assertEqual([j.operation for j in self.run_queued()], ['next_steps', 'explain', 'questions'])
         self.assertTrue(DepthQuestion.objects.filter(run_ref=str(provisional.pk)).exists())
-        shown = self.shown()
+        shown = self.shown(staff=True)
+        self.assertNotIn('published_by', self.shown())
         self.assertEqual((shown['run_id'], shown['stage'], shown['published_by']), (str(provisional.pk), 'provisional', None))
         self.assertTrue(self.readiness(provisional).data['ready'])
         self.assertEqual(self.client.get(f'{self.base}/{provisional.pk}/report', {'audience': 'summary'}).status_code, 200)
@@ -324,7 +410,7 @@ class AutomaticPublicationTests(APITestCase):
         self.assertIsNone(keep_going(provisional))
         self.assertIsNone(self.shown())
         self.publish(provisional)   # staff choose again
-        self.assertEqual(self.shown()['published_by'], self.staff.get_full_name() or self.staff.email)
+        self.assertEqual(self.shown(staff=True)['published_by'], self.staff.get_full_name() or self.staff.email)
 
     def test_text_that_fails_its_checks_stops_the_chain(self):
         with override_settings(CAPABILITY_AUTO_PUBLISH=False):

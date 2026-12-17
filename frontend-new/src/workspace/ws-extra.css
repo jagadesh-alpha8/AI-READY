@@ -664,3 +664,41 @@
 .ws .fu-q-rest .fu-ask { margin-top: 8px; padding: 10px 14px; border-left: 3px solid #8cb91b; background: #fafcf7; border-radius: 0 6px 6px 0; font-weight: 600; }
 .ws .fu-answer { border-top: 0; margin-top: 6px; padding: 16px 18px; background: #fafbf9; border: 1px solid var(--line); border-radius: 8px; }
 .ws .fu-answer > strong { font-size: 15px; }
+
+/* Plan page, Where to start (17 Dec 2026): priorities as cards with a numbered badge and the area on a chip; the
+   other areas as a two-column grid of cards, so their area numbers no longer read as a second 1-2-3 list. */
+.ws .where-start .first-list { border-top: 0; display: grid; gap: 12px; margin-top: 16px; }
+.ws .where-start .first-row.prio { grid-template-columns: 36px minmax(0, 1fr) minmax(0, 1.1fr); gap: 18px; padding: 18px;
+  border: 1px solid var(--line); border-left: 3px solid var(--green); border-radius: 8px; background: #fff; }
+.ws .where-start .first-row .n { width: 32px; height: 32px; border-radius: 50%; background: var(--green); color: #fff;
+  display: inline-flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 600; line-height: 1; }
+.ws .first-area { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+.ws .first-area b { background: #eef4e4; color: var(--green); font-weight: 600; padding: 2px 8px; border-radius: 999px; }
+.ws .where-start .first-row .what .t { font-size: 16px; color: var(--ink, #1d2b1f); }
+.ws .where-start .first-row .what .t + p { margin-top: 4px; line-height: 1.55; }
+.ws .where-start .step-panel { background: #f6f9f1; border: 1px solid #e3ecd6; border-radius: 8px; padding: 14px 16px; height: 100%; }
+.ws .where-start .step-panel p { line-height: 1.55; margin-top: 4px; }
+.ws .first-line { align-items: center; margin-top: 12px; }
+.ws .first-line a { white-space: nowrap; }
+.ws .first-lead-chip { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 6px; font-size: 13px; color: var(--ink, #1d2b1f); }
+.ws .first-lead-chip span { font-size: 12px; color: var(--muted); }
+.ws .where-start .first-divider { border-bottom: 0; padding: 24px 0 10px; }
+.ws .first-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.ws .first-card { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; background: #fff; }
+.ws .first-card > p { font-size: 14px; line-height: 1.55; flex: 1; }
+.ws .first-card .first-area { font-size: 13px; color: var(--ink, #1d2b1f); font-weight: 600; }
+.ws .first-card .first-line { padding-top: 10px; border-top: 1px dashed var(--line); }
+@media (max-width: 900px) {
+  .ws .where-start .first-row.prio { grid-template-columns: 32px minmax(0, 1fr); padding: 14px; }
+  .ws .where-start .first-row.prio > :last-child { grid-column: 1 / -1; }
+  .ws .first-grid { grid-template-columns: 1fr; }
+}
+
+.ws .first-card .first-line { flex-direction: column; align-items: flex-start; gap: 6px; }
+.ws .where-start > p.muted + .first-grid { margin-top: 16px; }
+.ws .first-card .first-lead-chip { display: block; }
+.ws .first-card .first-lead-chip span { display: block; margin-bottom: 1px; }
+
+/* Bulk confirm (workflow audit, 17 Dec 2026, finding 9): a row that needs an individual review is greyed out. */
+tr.row-muted td { color: var(--muted, #6b7280); }
+tr.row-muted td strong { font-weight: 500; }

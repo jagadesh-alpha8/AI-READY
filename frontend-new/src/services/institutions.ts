@@ -10,7 +10,7 @@ export const getInstitution = (id: string) => http.get<InstitutionDetail>(`/inst
 export const createInstitution = (payload: CreateInstitutionPayload) =>
   http.post<Institution & { invitation_email_sent: boolean }>('/institutions', payload);
 export const updateInstitution = (id: string, payload: Partial<Institution> & { affiliation?: string }) =>
-  http.patch<InstitutionDetail>(`/institutions/${id}`, payload);
+  http.patch<Institution>(`/institutions/${id}`, payload);
 
 /** What deleting would remove, and whether protected records force an archive instead. */
 export const getDeletionPreview = (id: string) => http.get<InstitutionDeletionPreview>(`/institutions/${id}/deletion-preview`);

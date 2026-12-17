@@ -129,6 +129,8 @@ export interface Layer2Progress {
   closed?: boolean;
   /** Open questions marked "I need to check". */
   to_check?: number;
+  /** A checked answer about credited evidence is newer than InGage's last depth check: finishing waits for it. */
+  depth_waiting?: boolean;
 }
 export interface Layer2Next { type: 'question' | 'follow_up'; text: string; question: Layer2Question; response_id: string | null }
 export interface Layer2Response {
@@ -199,7 +201,7 @@ export interface SecondLayerJob {
   id: string; run_id: string; operation: SecondLayerOperation; options: Record<string, boolean>;
   status: SecondLayerJobStatus; error_code: string | null; detail: string | null;
   result: Record<string, unknown> | null; final_run_id: string | null;
-  requests_reserved: number; usd_reserved: string;
+  requests_reserved?: number; usd_reserved?: string;   // staff only (workflow audit, 17 Dec 2026)
   created_at: string; started_at: string | null; finished_at: string | null;
   reused?: boolean; note?: string;
 }
