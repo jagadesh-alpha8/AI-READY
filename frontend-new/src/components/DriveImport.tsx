@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { ActionDialog, ErrorState, Loading, Notice, Panel, Pill, Table } from './ui';
 import { usePolling, useResource } from '../hooks/useResource';
 import { useAccess } from '../hooks/useAccess';
-import { connectDrive, disconnectDrive, driveConnection, resumeDriveImport, listDriveImports, startDriveImport, stopDriveImport } from '../services/documents';
+import { resumeDriveImport, listDriveImports, startDriveImport, stopDriveImport } from '../services/documents';
 import type { DriveImportJob } from '../types/workflow';
 import { errorMessage } from '../utils/errors';
 import { dateTime } from '../utils/format';
@@ -26,54 +26,19 @@ export function useDriveImports(sprintId: string, onImported?: () => void) {
   return drive;
 }
 
-export function useDriveConnection() {
-  const { user, can } = useAccess();
-  const { data, refetch } = useResource(driveConnection, `google:${user?.id}`, can('documents.contribute'));
-  const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
-  useEffect(() => {
-    if (!data?.enabled) return;
-    const refresh = () => { void refetch(); };
-    window.addEventListener('focus', refresh);
-    return () => window.removeEventListener('focus', refresh);
-  }, [data?.enabled, refetch]);
-  const toggle = async () => {
-    setBusy(true);
-    setError('');
-    const popup = data?.connected ? null : window.open('about:blank', '_blank');
-    try {
-      if (data?.connected) {
-        await disconnectDrive();
-        await refetch();
-      } else if (popup) {
-        popup.opener = null;
-        popup.location.replace((await connectDrive()).data.url);
-      } else setError('Allow pop-ups to connect Google Drive.');
-    } catch (e) {
-      popup?.close();
-      setError(errorMessage(e));
-    } finally { setBusy(false); }
-  };
-  return { connected: !!data?.connected, controls: data?.enabled && <>
-    <button type="button" className="secondary-button" disabled={busy} onClick={() => void toggle()}>
-      {data.connected ? 'Disconnect Google Drive' : 'Connect Google Drive'}
-    </button>
-    {error && <span role="alert">{error}</span>}
-  </> };
-}
-
-export function DriveImportDialog({ sprintId, connected, onStarted, onClose }: { sprintId: string; connected: boolean; onStarted: () => void; onClose: () => void }) {
+/** A link-shared folder only (17 Dec 2026): the server reads it as InGage's Google service account, so nobody signs in. */
+export function DriveImportDialog({ sprintId, onStarted, onClose }: { sprintId: string; onStarted: () => void; onClose: () => void }) {
   return (
     <ActionDialog title="Import from Google Drive" confirmLabel="Start import"
-      description={connected ? 'Your connected Google account must be able to read the folder. Its files will be shared with this assessment.' : 'Share the folder as “Anyone with the link can view”. Existing files are skipped.'}
+      description="Share the folder as “Anyone with the link can view”. Files already in this assessment are skipped, so the same link can be pasted again to continue."
       fields={[{ name: 'url', label: 'Folder link', required: true, placeholder: 'https://drive.google.com/drive/folders/…' }]}
-      onSubmit={async (v) => { await startDriveImport(sprintId, v.url.trim(), connected); onStarted(); }}
+      onSubmit={async (v) => { await startDriveImport(sprintId, v.url.trim(), false); onStarted(); }}
       onClose={onClose} />
   );
 }
 
 /** The imports so far; nothing at all until the first import, so the page stays as it was for those who never use it. */
-export function DriveImportList({ sprintId, drive, connected }: { sprintId: string; connected: boolean; drive: ReturnType<typeof useDriveImports> }) {
+export function DriveImportList({ sprintId, drive }: { sprintId: string; drive: ReturnType<typeof useDriveImports> }) {
   const [msg, setMsg] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
   const [stopping, setStopping] = useState('');
   const { user } = useAccess();
@@ -84,14 +49,19 @@ export function DriveImportList({ sprintId, drive, connected }: { sprintId: stri
     finally { setStopping(''); }
   };
   if (!drive.loading && !drive.error && !drive.data?.length) return null;
-  const stop = async (id: string) => {
+  const stop = async (j: DriveImportJob) => {
+    // Waiting to retry is normal: Google sometimes pauses downloads and the import carries on by itself.
+    if (!window.confirm(j.error_message
+      ? 'This import is waiting to retry and will continue by itself. Stop it anyway? Files already imported stay, and you can resume later.'
+      : 'Stop this import? Files already imported stay, and you can resume later.')) return;
+    const id = j.id;
     setStopping(id);
     try { await stopDriveImport(sprintId, id); await drive.refetch(); setMsg({ tone: 'success', text: 'Import stopped.' }); }
     catch (e) { setMsg({ tone: 'error', text: errorMessage(e) }); }
     finally { setStopping(''); }
   };
   return (
-    <Panel title="Google Drive imports" sub="Resume with your connected Google account to skip files already imported.">
+    <Panel title="Google Drive imports" sub="A stopped import can be resumed: files already imported are skipped.">
       {msg && <Notice tone={msg.tone} onClose={() => setMsg(null)}>{msg.text}</Notice>}
       {drive.loading && !drive.data ? <Loading /> : drive.error ? <ErrorState error={drive.error} onRetry={() => void drive.refetch()} /> : (
         <Table columns={['Folder', 'Started', 'Scanned', 'Imported', 'Status', '']}>
@@ -104,8 +74,8 @@ export function DriveImportList({ sprintId, drive, connected }: { sprintId: stri
               <td>{j.status === 'scanning' && j.error_message ? 'Waiting to retry' : <Pill status={j.status} />}
                 {j.status === 'failed' && <small className="cell-sub">{j.error_message}</small>}</td>
               <td>{DRIVE_ACTIVE.has(j.status) && (
-                <button className="secondary-button" disabled={!!stopping} onClick={() => void stop(j.id)}>{stopping === j.id ? 'Stopping…' : 'Stop'}</button>
-              )}{connected && user?.id === j.created_by && ['cancelled', 'failed'].includes(j.status) && (
+                <button className="secondary-button" disabled={!!stopping} onClick={() => void stop(j)}>{stopping === j.id ? 'Stopping…' : 'Stop'}</button>
+              )}{user?.id === j.created_by && ['cancelled', 'failed'].includes(j.status) && (
                 <button className="secondary-button" disabled={!!stopping} onClick={() => void resume(j.id)}>Resume</button>
               )}</td>
             </tr>

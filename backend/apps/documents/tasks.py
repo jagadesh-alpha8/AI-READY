@@ -41,12 +41,21 @@ def run_drive_import_job(self, job_id):
     from .drive_oauth import DriveBearer, RECONNECT
     if job.celery_task_id and self.request.id and job.celery_task_id != self.request.id:
         return None
-    credential = DriveBearer(job) if job.connection_id else settings.GOOGLE_DRIVE_API_KEY
+    from .drive_service_account import service_account_credential
+    try:
+        # A connected user's account, else InGage's service account (key, or the VM's own account), else the anonymous API key (which Google cuts
+        # off as automated traffic after roughly 150-200 downloads).
+        credential = DriveBearer(job) if job.connection_id else (
+            service_account_credential() or settings.GOOGLE_DRIVE_API_KEY)
+    except PermanentDriveImportError as exc:
+        _fail(job, str(exc))
+        return None
     if not credential:
         _fail(
             job,
-            'Google Drive is not configured on the server (GOOGLE_DRIVE_API_KEY is unset). '
-            'Contact your administrator.',
+            'Google Drive is not configured on the server (set GOOGLE_DRIVE_USE_VM_CREDENTIALS, '
+            'GOOGLE_DRIVE_SERVICE_ACCOUNT_JSON or '
+            'GOOGLE_DRIVE_API_KEY). Contact your administrator.',
         )
         return None
 
