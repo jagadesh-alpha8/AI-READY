@@ -157,10 +157,12 @@ class SprintCrudTests(APITestCase):
         self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {login.data["access_token"]}')
 
     def _create_sprint(self, **overrides):
+        # A sprint's name is unique within its institution, so each default name is numbered.
+        self._made = getattr(self, '_made', 0) + 1
         payload = {
             'institution_id': str(self.institution.id),
             'mode': Sprint.SprintMode.VERIFIED_CRI,
-            'name': 'Discovery Sprint',
+            'name': f'Discovery Sprint {self._made}',
         }
         payload.update(overrides)
         response = self.client.post('/api/v1/sprints/', payload)
@@ -192,6 +194,46 @@ class SprintCrudTests(APITestCase):
             'target_completion_date': '2026-05-01',
         })
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    # -- more than one sprint per institution -------------------------------
+
+    def test_an_institution_can_have_a_second_independent_sprint(self):
+        first = self._create_sprint(name='Full corpus')
+        second = self._create_sprint(name='Full corpus v2', academic_year='2026-27')
+        self.assertNotEqual(first['id'], second['id'])
+        self.assertEqual(second['status'], Sprint.Status.DRAFT)
+        self.assertEqual(Sprint.objects.filter(institution=self.institution).count(), 2)
+
+    def test_a_sprint_name_is_unique_within_its_institution(self):
+        self._create_sprint(name='Full corpus')
+        response = self.client.post('/api/v1/sprints/', {
+            'institution_id': str(self.institution.id), 'mode': 'verified_cri', 'name': '  full CORPUS ',
+        })
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('already has a sprint called', str(response.data['name']))
+        # Another college may use the same name, and unnamed sprints are not compared.
+        other = Institution.objects.create(name='Other', coordinator_name='C', coordinator_email='c@other.edu')
+        self._create_sprint(institution_id=str(other.id), name='Full corpus')
+        self._create_sprint(name='')
+        self._create_sprint(name='')
+
+    def test_renaming_a_sprint_to_another_sprints_name_is_refused(self):
+        self._create_sprint(name='Full corpus')
+        second = self._create_sprint(name='Re-test')
+        response = self.client.patch(f'/api/v1/sprints/{second["id"]}/', {'name': 'Full Corpus'})
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        # Keeping its own name, or saving other fields, is fine.
+        self.assertEqual(self.client.patch(f'/api/v1/sprints/{second["id"]}/', {'name': 'Re-test'}).status_code, 200)
+        self.assertEqual(self.client.patch(f'/api/v1/sprints/{second["id"]}/', {'academic_year': '2027-28'}).status_code, 200)
+
+    def test_no_new_sprint_for_an_archived_institution(self):
+        self.institution.is_active = False
+        self.institution.save(update_fields=['is_active'])
+        response = self.client.post('/api/v1/sprints/', {
+            'institution_id': str(self.institution.id), 'mode': 'verified_cri', 'name': 'After archive',
+        })
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('archived', str(response.data['institution_id']))
 
     # -- state machine -------------------------------------------------------
 

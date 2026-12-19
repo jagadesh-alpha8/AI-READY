@@ -46,6 +46,26 @@ class SprintSerializer(serializers.ModelSerializer):
                 'target_completion_date': 'Target completion date cannot be before the start date.',
             })
 
+        institution = attrs.get('institution', getattr(self.instance, 'institution', None))
+        if self.instance is None and institution is not None and not institution.is_active:
+            # A new sprint for an archived college would be work nobody can see on the active lists.
+            raise serializers.ValidationError({
+                'institution_id': 'This institution is archived. Restore it before starting a new sprint.',
+            })
+        name = ' '.join((attrs.get('name', getattr(self.instance, 'name', '')) or '').split())
+        if 'name' in attrs:
+            attrs['name'] = name
+        if name and institution is not None and ('name' in attrs or self.instance is None):
+            # One college can have several sprints (a re-test, a new academic year); a repeated name makes them
+            # impossible to tell apart in the sprint picker, the sprints table and the reports.
+            same = Sprint.objects.filter(institution=institution, name__iexact=name)
+            if self.instance is not None:
+                same = same.exclude(pk=self.instance.pk)
+            if same.exists():
+                raise serializers.ValidationError({
+                    'name': f'{institution.name} already has a sprint called "{name}". Choose another name.',
+                })
+
         new_status = attrs.get('status')
         if self.instance is None:
             # Creation: a sprint always enters the pipeline at 'draft'.

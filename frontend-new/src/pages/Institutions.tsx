@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { ActionDialog, Empty, ErrorState, Loading, Notice, PageHeading, PageLink, Panel, Pill, Stat, Table, type DialogField } from '../components/ui';
 import { useSprint } from '../context/SprintContext';
 import { useAccess } from '../hooks/useAccess';
@@ -9,14 +10,16 @@ import {
   getCoordinator, getDeletionPreview, getInstitution, listDepartments, listInstitutions, listLeaders, listSystems, resendCoordinatorInvitation,
   setCoordinator, unarchiveInstitution, updateDepartment, updateLeader, updateSystem,
 } from '../services/institutions';
-import { getDashboard } from '../services/sprints';
+import { createSprint, getDashboard } from '../services/sprints';
+import { pathOf } from '../navigation';
 import type {
   CoordinatorStatus, DashboardData, DashboardSprint, Department, Institution, InstitutionDetail, InstitutionLeader, InstitutionSystem,
 } from '../types/api';
 import type { InstitutionDeletionPreview } from '../types/workflow';
 import { stageLabel } from '../utils/capability';
 import { departmentFields, departmentPayload } from '../utils/departmentForm';
-import { humanize, num, rows } from '../utils/format';
+import { date, humanize, num, rows } from '../utils/format';
+import { academicYear, cleanSprintName, nameTaken, newSprintNote } from '../utils/newSprint';
 
 export function Institutions() {
   const dash = useResource<DashboardData>(getDashboard, 'dashboard');
@@ -58,7 +61,8 @@ export function Institutions() {
           </div>
         </Panel>
       )}
-      {chosen && <Manage id={chosen} onChanged={() => void list.refetch()} onGone={() => { setChosen(''); void list.refetch(); }} />}
+      {chosen && <Manage id={chosen} dashboard={rows(d?.sprints)} onChanged={() => { void list.refetch(); void dash.refetch(); }}
+        onGone={() => { setChosen(''); void list.refetch(); }} />}
     </>
   );
 }
@@ -91,12 +95,20 @@ function SprintRow({ sprint: s }: { sprint: DashboardSprint }) {
 }
 
 type Edit =
-  | { kind: 'coordinator' } | { kind: 'delete'; preview: InstitutionDeletionPreview }
+  | { kind: 'coordinator' } | { kind: 'delete'; preview: InstitutionDeletionPreview } | { kind: 'sprint' }
   | { kind: 'dept'; item?: Department } | { kind: 'system'; item?: InstitutionSystem } | { kind: 'leader'; item?: InstitutionLeader };
 
-function Manage({ id, onChanged, onGone }: { id: string; onChanged: () => void; onGone: () => void }) {
+function Manage({ id, dashboard, onChanged, onGone }: { id: string; dashboard: DashboardSprint[]; onChanged: () => void; onGone: () => void }) {
   const { role } = useAccess();
-  const { reload } = useSprint();
+  const { reload, select, sprints: allSprints, sprint: current } = useSprint();
+  const navigate = useNavigate();
+  // This institution's sprints, newest first (the sprint list the picker reads), with each one's assessment stage
+  // from the dashboard (the same block as the sprints table above).
+  const sprints = allSprints.filter((s) => s.institution_id === id).sort((a, b) => b.created_at.localeCompare(a.created_at));
+  const stageOf = (sprintId: string) => {
+    const a = dashboard.find((s) => s.id === sprintId)?.assessment;
+    return !a ? '—' : a.stage ? stageLabel(a.stage) : a.run_status ? `Run ${humanize(a.run_status).toLowerCase()}` : 'Not started';
+  };
   const inst = useResource<InstitutionDetail>(() => getInstitution(id), `inst:${id}`);
   const coord = useResource<CoordinatorStatus>(() => getCoordinator(id), `coord:${id}`);
   const depts = useResource<Department[]>(() => listDepartments(id), `depts:${id}`);
@@ -107,6 +119,10 @@ function Manage({ id, onChanged, onGone }: { id: string; onChanged: () => void; 
   const i = inst.data;
 
   const fields = (e: Edit): DialogField[] => {
+    if (e.kind === 'sprint') return [
+      { name: 'name', label: 'Sprint name', required: true, placeholder: `e.g. ${i?.name || 'College'} full corpus v2` },
+      { name: 'academic_year', label: 'Academic year', initial: academicYear(), placeholder: '2026-27' },
+    ];
     if (e.kind === 'coordinator') return [
       { name: 'name', label: 'Coordinator name', required: true, initial: coord.data?.name || '' },
       { name: 'email', label: 'Email (a new email sends a new invitation)', type: 'email', required: true, initial: coord.data?.email || '' },
@@ -126,6 +142,18 @@ function Manage({ id, onChanged, onGone }: { id: string; onChanged: () => void; 
   };
 
   const submit = async (e: Edit, v: Record<string, string>) => {
+    if (e.kind === 'sprint') {
+      const name = cleanSprintName(v.name);
+      if (!name) throw new Error('Give the sprint a name.');
+      if (nameTaken(name, sprints.map((s) => s.name))) throw new Error(`${i?.name || 'This institution'} already has a sprint called "${name}". Choose another name.`);
+      const made = await createSprint({ institution_id: id, name, academic_year: v.academic_year.trim() });
+      await reload();
+      select(made.data.id);   // the picker now shows the new sprint, so its documents go to it
+      onChanged();
+      setEdit(null);
+      navigate(pathOf('uploads'));
+      return;
+    }
     if (e.kind === 'coordinator') { await setCoordinator(id, v.name, v.email); await coord.refetch(); onChanged(); return setMsg({ tone: 'success', text: 'Coordinator saved.' }); }
     if (e.kind === 'dept') {
       const body = departmentPayload(v);
@@ -165,6 +193,22 @@ function Manage({ id, onChanged, onGone }: { id: string; onChanged: () => void; 
       )}>
       {msg && <Notice tone={msg.tone} onClose={() => setMsg(null)}>{msg.text}</Notice>}
       {inst.error != null && <ErrorState error={inst.error} />}
+      <h3>Sprints {i?.is_active && <button className="link-button" onClick={() => setEdit({ kind: 'sprint' })}>+ New sprint</button>}</h3>
+      {i && !i.is_active && <p className="muted">This institution is archived. Unarchive it to start a new sprint.</p>}
+      {!sprints.length ? <p className="muted">No sprints yet.</p> : (
+        <Table columns={['Sprint', 'Academic year', 'Assessment stage', 'Created', '']}>
+          {sprints.map((s) => (
+            <tr key={s.id}>
+              <td><strong>{s.name || 'Unnamed sprint'}</strong><small className="cell-sub">{s.sprint_code}</small></td>
+              <td>{s.academic_year || '—'}</td>
+              <td>{stageOf(s.id)}</td>
+              <td>{date(s.created_at)}</td>
+              <td>{s.id === current?.id ? <Pill tone="good" label="Open now" />
+                : <button className="secondary-button" onClick={() => select(s.id)}>Open</button>}</td>
+            </tr>
+          ))}
+        </Table>
+      )}
       <h3>IQAC Coordinator</h3>
       {coord.loading ? <Loading /> : coord.error ? <ErrorState error={coord.error} /> : (
         <div className="row-actions">
@@ -206,10 +250,11 @@ function Manage({ id, onChanged, onGone }: { id: string; onChanged: () => void; 
       )}
       {edit && (
         <ActionDialog
-          title={edit.kind === 'delete' ? `Delete ${edit.preview.institution_name}?` : edit.kind === 'coordinator' ? 'IQAC Coordinator' : `${'item' in edit && edit.item ? 'Edit' : 'Add'} ${edit.kind === 'dept' ? 'department' : edit.kind}`}
+          title={edit.kind === 'delete' ? `Delete ${edit.preview.institution_name}?` : edit.kind === 'coordinator' ? 'IQAC Coordinator'
+            : edit.kind === 'sprint' ? `New sprint for ${i?.name || 'this institution'}` : `${'item' in edit && edit.item ? 'Edit' : 'Add'} ${edit.kind === 'dept' ? 'department' : edit.kind}`}
           danger={edit.kind === 'delete'}
-          confirmLabel={edit.kind === 'delete' ? 'Delete permanently' : 'Save'}
-          description={edit.kind === 'delete' && (
+          confirmLabel={edit.kind === 'delete' ? 'Delete permanently' : edit.kind === 'sprint' ? 'Create sprint' : 'Save'}
+          description={edit.kind === 'sprint' ? <p>{newSprintNote(i?.name || 'This institution', sprints.length)}</p> : edit.kind === 'delete' && (
             <>
               {edit.preview.is_blocked || !edit.preview.can_delete
                 ? <Notice tone="warn">{edit.preview.block_reason || 'Protected records exist. Archive the institution instead.'}</Notice>
