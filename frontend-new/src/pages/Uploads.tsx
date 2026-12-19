@@ -157,17 +157,6 @@ function UploadsBody({ sprint }: { sprint: Sprint }) {
         </Panel>
       </div>
       <DriveImportList sprintId={sprint.id} drive={drive} />
-      {active.length > 0 && (
-        <Panel title="Processing now" sub={`${active.length} document(s) in the pipeline`}>
-          {active.map((j) => (
-            <div key={j.id} className="bar-row">
-              <span title={j.document_filename}>{j.document_filename}</span>
-              <div className="bar-track" role="progressbar" aria-valuenow={j.progress_percentage} aria-valuemin={0} aria-valuemax={100}><div className="bar-fill" style={{ width: `${j.progress_percentage}%` }} /></div>
-              <b>{j.progress_percentage}%</b>
-            </div>
-          ))}
-        </Panel>
-      )}
       <h2 className="section-title">Documents</h2>
       {docs.loading && !docs.data ? <Loading /> : docs.error ? <ErrorState error={docs.error} onRetry={() => void docs.refetch()} /> :
         !docs.data?.length ? <Empty title="No documents uploaded">Send your documents above to begin.</Empty> : (() => {
