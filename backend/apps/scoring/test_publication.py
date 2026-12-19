@@ -70,6 +70,66 @@ class PublicationTests(APITestCase):
         self.publish(None)
         self.assertFalse(self.staff_client.get(url).data['published'])
 
+    def test_dashboard_assessment_columns_match_the_sprint_result(self):
+        """The dashboard's batched assessment block (apps/dashboard/assessment.py) says what sprint-result says, at
+        every step: nothing yet, a run in progress, a completed Stage 1 result with follow-up questions, published,
+        withdrawn. Staff only; a college login gets null, and legacy CRI never stands in for the score."""
+        url = f'{self.base}/sprint-result'
+
+        def dash(client=None):
+            rows = (client or self.staff_client).get('/api/v1/dashboard/').data['sprints']
+            return next(r for r in rows if r['id'] == str(self.sprint.pk))['assessment']
+
+        def check():
+            a, r = dash(), self.staff_client.get(url).data
+            self.assertEqual(a['stage'], r['stage'])
+            if r['stage'] is None:
+                self.assertEqual(a['run_status'], r.get('status'))
+                self.assertIsNone(a['score'])
+                self.assertIsNone(a['report_ready'])
+                return a
+            self.assertEqual(a['report_ready'], r['ready'])
+            self.assertEqual(a['publication'] == 'published', r['published'])
+            self.assertEqual({k: a['follow_up'][k] for k in ('answered', 'questions', 'closed')},
+                             {k: r['follow_up'][k] for k in ('answered', 'questions', 'closed')})
+            res = r['result']
+            headline = res['score'] if res.get('score') is not None else res['exact_score']
+            self.assertEqual(a['score'], None if headline is None else float(headline))
+            return a
+
+        a = check()
+        self.assertEqual((a['stage'], a['run_status'], a['publication']), (None, None, 'not_published'))
+        self.assertIsNone(dash(self.client))   # a college login: no assessment block
+
+        self.sprint.overall_cri = 52.05   # a legacy CRI is kept, and never read as the AI-READY Score
+        self.sprint.save(update_fields=['overall_cri'])
+        pending = CapabilityRun.objects.create(sprint=self.sprint, inputs={}, inputs_hash='x' * 64)
+        CapabilityExecution.objects.create(run=pending, sprint=self.sprint, idempotency_key='pending',
+                                           request_hash='y' * 64, status='running')
+        a = check()
+        self.assertEqual((a['stage'], a['run_status'], a['score']), (None, 'running', None))
+        CapabilityExecution.objects.filter(run=pending).update(status='failed')
+
+        run = self.assess()
+        a = check()
+        self.assertEqual(a['stage'], 'provisional')
+        self.assertEqual(a['follow_up'], {'answered': 0, 'questions': 0, 'percent': None, 'closed': False})
+        self.assertNotEqual(a['score'], 52.05)
+
+        common = {'run_ref': str(run.pk), 'kind': DepthQuestion.Kind.DEPTH, 'indicator_code': 'X1', 'text': 'q',
+                  'spec_version': 't'}
+        lead = DepthQuestion.objects.create(rank=1, status=DepthQuestion.Status.ANSWERED, **common)
+        DepthQuestion.objects.create(rank=2, status=DepthQuestion.Status.OPEN, **common)
+        DepthQuestion.objects.create(rank=3, status=DepthQuestion.Status.OPEN, **common)
+        DepthQuestion.objects.create(rank=4, status=DepthQuestion.Status.LINKED, linked_to=lead, **common)
+        a = check()
+        self.assertEqual(a['follow_up'], {'answered': 1, 'questions': 3, 'percent': 33, 'closed': False})
+
+        self.publish(run)
+        self.assertEqual(check()['publication'], 'published')
+        self.publish(None)
+        self.assertEqual(check()['publication'], 'withdrawn')
+
     def test_a_college_sees_only_what_staff_publish(self):
         run = self.assess()
         listed = self.client.get(self.base).data

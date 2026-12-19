@@ -18,14 +18,21 @@ class DashboardSprintSerializer(serializers.ModelSerializer):
     #: newest version first) -- null if the sprint has never had a report
     #: generated, never a fabricated "ready"/"pending" placeholder.
     report_status = serializers.SerializerMethodField()
+    #: The AI-READY assessment columns (apps.dashboard.assessment.summaries), batched by the view for a page of rows
+    #: and passed in the context. InGage staff only, like the sprint-result endpoint it mirrors: null for anyone else.
+    assessment = serializers.SerializerMethodField()
 
     class Meta:
         model = Sprint
         fields = [
             'id', 'institution', 'name', 'status', 'completion', 'cri', 'confidence',
-            'pending_gaps', 'report_status', 'updated_at',
+            'pending_gaps', 'report_status', 'assessment', 'updated_at',
         ]
 
     def get_report_status(self, obj):
         reports = getattr(obj, 'ordered_reports', None)
         return reports[0].status if reports else None
+
+    def get_assessment(self, obj):
+        summaries = self.context.get('assessment')
+        return None if summaries is None else summaries.get(str(obj.pk))

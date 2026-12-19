@@ -1,5 +1,6 @@
 import { useRef, useState, type DragEvent } from 'react';
 import { RequireSprint } from '../components/RequireSprint';
+import { RowMenu } from '../components/RowMenu';
 import { ActionDialog, CheckItem, Empty, ErrorState, Loading, Notice, PageHeading, PageLink, Panel, Pill, Table } from '../components/ui';
 import { useAccess } from '../hooks/useAccess';
 import { usePolling, useResource } from '../hooks/useResource';
@@ -156,17 +157,6 @@ function UploadsBody({ sprint }: { sprint: Sprint }) {
         </Panel>
       </div>
       <DriveImportList sprintId={sprint.id} drive={drive} />
-      {active.length > 0 && (
-        <Panel title="Processing now" sub={`${active.length} document(s) in the pipeline`}>
-          {active.map((j) => (
-            <div key={j.id} className="bar-row">
-              <span title={j.document_filename}>{j.document_filename}</span>
-              <div className="bar-track" role="progressbar" aria-valuenow={j.progress_percentage} aria-valuemin={0} aria-valuemax={100}><div className="bar-fill" style={{ width: `${j.progress_percentage}%` }} /></div>
-              <b>{j.progress_percentage}%</b>
-            </div>
-          ))}
-        </Panel>
-      )}
       <h2 className="section-title">Documents</h2>
       {docs.loading && !docs.data ? <Loading /> : docs.error ? <ErrorState error={docs.error} onRetry={() => void docs.refetch()} /> :
         !docs.data?.length ? <Empty title="No documents uploaded">Send your documents above to begin.</Empty> : (() => {
@@ -200,15 +190,12 @@ function UploadsBody({ sprint }: { sprint: Sprint }) {
                           {can('documents.contribute') && job && job.status === 'failed' && <button className="secondary-button" disabled={!!busy} onClick={() => void run(() => processExtractionJob(job.id), `${d.original_filename}: processing again.`, `retry:${job.id}`)}>Retry</button>}
                           {can('documents.contribute') && job && ACTIVE_JOB.has(job.status) && <button className="secondary-button" disabled={!!busy} onClick={() => void run(() => cancelExtractionJob(job.id), `${d.original_filename}: stopped.`, `cancel:${job.id}`)}>Stop</button>}
                           {can('documents.contribute') && (
-                            <details className="row-menu">
-                              <summary className="secondary-button" aria-label={`More for ${d.original_filename}`}>More</summary>
-                              <div className="row-menu-list">
+                            <RowMenu ariaLabel={`More for ${d.original_filename}`}>
                                 <button type="button" onClick={() => setEditing({ doc: d, kind: 'edit' })}>Rename or change type</button>
                                 {staff && <button type="button" title={`AI category: ${d.ai_document_type_label || 'none'} · ${d.classification_status || ''}`} onClick={() => setEditing({ doc: d, kind: 'category' })}>Confirm the category</button>}
                                 {staff && job && !ACTIVE_JOB.has(job.status) && job.status !== 'completed' && <button type="button" disabled={!!busy} title="Remove this job record; the document stays" onClick={() => void run(() => deleteExtractionJob(job.id), 'Job record removed.', `deljob:${job.id}`)}>Clear job</button>}
                                 <button type="button" className="danger" onClick={() => setEditing({ doc: d, kind: 'delete' })}>Delete</button>
-                              </div>
-                            </details>
+                            </RowMenu>
                           )}
                         </div>
                       </td>

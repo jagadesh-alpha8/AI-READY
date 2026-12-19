@@ -1,9 +1,9 @@
 import { RequireSprint } from '../components/RequireSprint';
 import { Empty, ErrorState, KeyValues, Loading, Notice, PageHeading, Panel, Pill, Stat, Table } from '../components/ui';
 import { useAccess } from '../hooks/useAccess';
-import { useResource } from '../hooks/useResource';
+import { usePolling, useResource } from '../hooks/useResource';
 import { useRunner } from '../hooks/useRunner';
-import { getExtractionJob, listExtractionJobs } from '../services/documents';
+import { listExtractionJobs } from '../services/documents';
 import { buildVectorIndex, getVectorIndexStatus } from '../services/evidenceSearch';
 import { getProcessingSummary, getSprintAIUsage } from '../services/sprints';
 import type { ExtractionJob, Page, ProcessingSummary, Sprint } from '../types/api';
@@ -11,6 +11,8 @@ import type { SprintAIUsage, VectorIndexRow } from '../types/workflow';
 import { statusOf } from '../utils/errors';
 import { dateTime, humanize, num, rows } from '../utils/format';
 
+
+const ACTIVE_JOB = new Set(['pending', 'running', 'retrying']);
 
 export function ProcessingControl() {
   return <RequireSprint>{(sprint) => <Body sprint={sprint} />}</RequireSprint>;
@@ -24,10 +26,10 @@ function Body({ sprint }: { sprint: Sprint }) {
   const usage = useResource<SprintAIUsage>(() => getSprintAIUsage(sprint.id), `usage:${sprint.id}`, can('ai.usage'));
   const { busy, msg, setMsg, run } = useRunner();
 
-  const refreshJob = (id: string) => run(`job:${id}`, async () => {
-    const res = await getExtractionJob(id);
-    jobs.setData((jobs.data || []).map((j) => (j.id === id ? res.data : j)));
-  });
+  // Live while documents are processing: the summary and the jobs are re-read every few seconds in place (what is
+  // on screen stays there, no page reload), and polling stops once no job is waiting or running.
+  const processing = (jobs.data || []).some((j) => ACTIVE_JOB.has(j.status));
+  usePolling(() => { void summary.refetch(); void jobs.refetch(); }, processing);
 
   const indexRows = rows(index.data);
   const indexOff = statusOf(index.error) === 503;
@@ -46,17 +48,16 @@ function Body({ sprint }: { sprint: Sprint }) {
         )}
       </Panel>
 
-      <Panel title="Extraction jobs" sub="One job per document; refresh a row to read its latest step">
+      <Panel title="Extraction jobs" sub={processing ? 'One job per document · updates every few seconds while processing' : 'One job per document'}>
         {jobs.loading && !jobs.data ? <Loading /> : jobs.error ? <ErrorState error={jobs.error} /> :
           !jobs.data?.length ? <p className="muted">No extraction jobs yet. Start processing from Upload & processing.</p> : (
-            <Table columns={['Document', 'Step', 'Progress', 'Status', '']}>
+            <Table columns={['Document', 'Step', 'Progress', 'Status']}>
               {jobs.data.map((j) => (
                 <tr key={j.id}>
                   <td>{j.document_filename}{j.error_message && <small className="cell-sub">{j.error_message}</small>}</td>
                   <td>{j.current_step_label || '—'}</td>
                   <td>{j.progress_percentage}%</td>
                   <td><Pill status={j.status} /></td>
-                  <td><button className="secondary-button" disabled={!!busy} onClick={() => void refreshJob(j.id)}>Refresh</button></td>
                 </tr>
               ))}
             </Table>

@@ -9,9 +9,11 @@ from apps.facts.models import ExtractedFact
 from apps.gaps.models import GapItem
 from apps.institutions.models import Institution
 from apps.reports.models import Report
+from apps.scoring.capability.publication import is_staff
 from apps.sprints.models import Sprint
 from config.pagination import OptionalPageNumberPagination
 
+from .assessment import summaries as assessment_summaries
 from .serializers import DashboardSprintSerializer
 
 #: A gap item counts as "high priority" for the summary tile if it's
@@ -81,10 +83,14 @@ class DashboardView(APIView):
 
         paginator = OptionalPageNumberPagination()
         page = paginator.paginate_queryset(sprint_list, request, view=self)
+        rows = list(sprint_list) if page is None else page
+        # The AI-READY assessment columns, for InGage staff only (as the sprint-result endpoint), in a few batched
+        # queries for the rows on this page.
+        context = {'assessment': assessment_summaries([s.pk for s in rows]) if is_staff(request.user) else None}
         if page is None:
-            sprints_payload = DashboardSprintSerializer(sprint_list, many=True).data
+            sprints_payload = DashboardSprintSerializer(rows, many=True, context=context).data
         else:
-            serialized = DashboardSprintSerializer(page, many=True).data
+            serialized = DashboardSprintSerializer(page, many=True, context=context).data
             sprints_payload = paginator.get_paginated_response(serialized).data
 
         return Response({**metrics, 'sprints': sprints_payload})
