@@ -171,7 +171,25 @@ export interface DashboardSprint {
   confidence: number | null;
   pending_gaps: number;
   report_status: string | null;
+  /** The AI-READY assessment columns (backend apps/dashboard/assessment.py); null unless the reader is InGage staff. */
+  assessment: DashboardAssessment | null;
   updated_at: string;
+}
+
+/** One sprint's shown capability result: the published run, else the newest completed one. */
+export interface DashboardAssessment {
+  /** null: no run has completed yet; `run_status` then says what the newest run is doing, if there is one. */
+  stage: 'provisional' | 'final' | null;
+  run_status: string | null;
+  /** The Stage 1 run's follow-up questions; `percent` null when it has none. */
+  follow_up: { answered: number; questions: number; percent: number | null; closed: boolean } | null;
+  /** The headline AI-READY score; without one, the recorded bounds. */
+  score: number | null;
+  score_lower: number | null;
+  score_upper: number | null;
+  /** The report draft gate's verdict for the shown result; null without a completed result. */
+  report_ready: boolean | null;
+  publication: 'published' | 'withdrawn' | 'not_published';
 }
 
 export interface DashboardData {

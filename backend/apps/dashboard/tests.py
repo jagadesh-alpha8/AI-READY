@@ -188,3 +188,27 @@ class DashboardQueryEfficiencyTests(DashboardTestBase):
             self.client.get('/api/v1/dashboard/')
 
         self.assertEqual(len(small.captured_queries), len(large.captured_queries))
+
+    def test_staff_query_count_does_not_grow_with_sprint_count(self):
+        """InGage staff also get the assessment columns (apps.dashboard.assessment), read in batched queries for the
+        page -- the same number of queries for 2 sprints as for 6 when none has a completed result."""
+        self._auth(self.consultant)
+
+        self._seed(2)
+        with CaptureQueriesContext(connection) as small:
+            first = self.client.get('/api/v1/dashboard/')
+
+        self._seed(4)
+        with CaptureQueriesContext(connection) as large:
+            self.client.get('/api/v1/dashboard/')
+
+        self.assertEqual(len(small.captured_queries), len(large.captured_queries))
+        row = first.data['sprints'][0]
+        self.assertEqual(row['assessment'], {
+            'stage': None, 'run_status': None, 'follow_up': None, 'score': None, 'score_lower': None,
+            'score_upper': None, 'report_ready': None, 'publication': 'not_published'})
+
+    def test_college_logins_get_no_assessment_columns(self):
+        self._auth(self.admin)
+        self._make_sprint(self.institution, name='S')
+        self.assertIsNone(self.client.get('/api/v1/dashboard/').data['sprints'][0]['assessment'])

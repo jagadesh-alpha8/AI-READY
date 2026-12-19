@@ -11,9 +11,10 @@ import {
 } from '../services/institutions';
 import { getDashboard } from '../services/sprints';
 import type {
-  CoordinatorStatus, DashboardData, Department, Institution, InstitutionDetail, InstitutionLeader, InstitutionSystem,
+  CoordinatorStatus, DashboardData, DashboardSprint, Department, Institution, InstitutionDetail, InstitutionLeader, InstitutionSystem,
 } from '../types/api';
 import type { InstitutionDeletionPreview } from '../types/workflow';
+import { stageLabel } from '../utils/capability';
 import { departmentFields, departmentPayload } from '../utils/departmentForm';
 import { humanize, num, rows } from '../utils/format';
 
@@ -50,15 +51,42 @@ export function Institutions() {
         )}
       {d && rows(d.sprints).length > 0 && (
         <Panel title="Sprints across institutions">
-          <Table columns={['Institution', 'Sprint', 'Status', 'Completion', 'CRI', 'Open gaps']}>
-            {rows(d.sprints).map((s) => (
-              <tr key={s.id}><td>{s.institution}</td><td>{s.name}</td><td><Pill status={s.status} /></td><td>{s.completion}%</td><td>{s.cri ?? '—'}</td><td>{s.pending_gaps}</td></tr>
-            ))}
-          </Table>
+          <div className="sprint-table">
+            <Table columns={['Institution', 'Sprint', 'Assessment stage', 'Follow-up progress', 'AI-READY Score', 'Open gaps', 'Report readiness', 'Publication status']}>
+              {rows(d.sprints).map((s) => <SprintRow key={s.id} sprint={s} />)}
+            </Table>
+          </div>
         </Panel>
       )}
       {chosen && <Manage id={chosen} onChanged={() => void list.refetch()} onGone={() => { setChosen(''); void list.refetch(); }} />}
     </>
+  );
+}
+
+/**
+ * One sprint in staff's cross-institution table. The assessment columns come from the dashboard's `assessment` block
+ * (backend apps/dashboard/assessment.py): the sprint's shown capability result, never the legacy CRI or baseline status.
+ * "—" means there is no such data yet; a real zero is shown as 0.
+ */
+function SprintRow({ sprint: s }: { sprint: DashboardSprint }) {
+  const a = s.assessment;
+  const done = !!a?.stage;
+  const f = a?.follow_up;
+  const score = a?.score != null ? a.score.toFixed(1)
+    : a?.score_lower != null && a.score_upper != null ? `${a.score_lower.toFixed(1)}–${a.score_upper.toFixed(1)}` : '—';
+  return (
+    <tr>
+      <td>{s.institution}</td>
+      <td>{s.name}</td>
+      <td>{!a ? '—' : done ? stageLabel(a.stage) : a.run_status ? <Pill status={a.run_status} label={`Run ${humanize(a.run_status).toLowerCase()}`} /> : 'Not started'}</td>
+      <td>{f?.percent != null ? <>{f.percent}%<small className="cell-sub">{f.answered} of {f.questions}{f.closed ? ' · closed' : ''}</small></> : '—'}</td>
+      <td>{score}</td>
+      <td>{s.pending_gaps}</td>
+      <td>{a?.report_ready == null ? '—' : a.report_ready ? <Pill tone="good" label="Ready" /> : <Pill tone="bad" label="Not ready" />}</td>
+      <td>{!a || (!done && a.publication !== 'withdrawn') ? '—'
+        : a.publication === 'published' ? <Pill tone="good" label="Published" />
+        : a.publication === 'withdrawn' ? <Pill tone="warn" label="Withdrawn" /> : <Pill tone="neutral" label="Not published" />}</td>
+    </tr>
   );
 }
 
