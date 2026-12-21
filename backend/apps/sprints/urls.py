@@ -273,10 +273,12 @@ from apps.scoring.capability.report_views import CapabilityReportView
 for suffix in ('', '/'):
     urlpatterns.append(path('/<uuid:sprint_id>/capability-runs/<uuid:run_id>/report' + suffix, CapabilityReportView.as_view()))
 
-from apps.scoring.capability.transformation_views import TransformationPlanView
+from apps.scoring.capability.transformation_views import TransformationPlanPdfView, TransformationPlanView
 for suffix in ('', '/'):
     urlpatterns.append(path('/<uuid:sprint_id>/capability-runs/<uuid:run_id>/transformation-plan' + suffix,
                             TransformationPlanView.as_view()))
+    urlpatterns.append(path('/<uuid:sprint_id>/capability-runs/<uuid:run_id>/transformation-plan/pdf' + suffix,
+                            TransformationPlanPdfView.as_view()))
 
 from apps.scoring.capability.plan_views import (
     PlanEvaluationsView, PlanEvaluationView, CancelPlanEvaluationView, PlanEvaluationReportView,

@@ -37,6 +37,25 @@ export const getRunEvidence = (sprint: string, run: string, conditionId?: string
 // --- the transformation plan for a completed result (written once; every duration reads the same plan) ---
 export const getTransformationPlan = (sprint: string, run: string, pace?: string) =>
   http.get<TransformationPlanResponse>(`${root(sprint)}/${run}/transformation-plan`, { params: pace ? { pace } : {} });
+/** One time scale's plan as a PDF in the reports' layout. Staff at any time; a college once its time scale is chosen. */
+export async function downloadTransformationPlan(sprint: string, run: string, pace: string) {
+  let res;
+  try {
+    res = await http.get<Blob>(`${root(sprint)}/${run}/transformation-plan/pdf`, { params: { pace }, responseType: 'blob' });
+  } catch (e) {
+    // A refusal arrives as a Blob too: read its message ("once a time scale has been chosen").
+    const body = (e as { response?: { data?: unknown } }).response?.data;
+    if (body instanceof Blob) {
+      const detail = await body.text().then((t) => JSON.parse(t)?.detail).catch(() => null);
+      if (typeof detail === 'string' && detail) throw new Error(detail);
+    }
+    throw e;
+  }
+  // The server names the file (and sends the page as HTML where it can't make a PDF).
+  const header = String(res.headers?.['content-disposition'] || '');
+  const named = /filename="([^"]+)"/.exec(header)?.[1];
+  saveBlob(res.data, named || `transformation-plan-${pace.toLowerCase()}.pdf`);
+}
 /** Writes the plan if it has not been written (one job, started once); otherwise reads it. */
 export const writeTransformationPlan = (sprint: string, run: string, pace?: string) =>
   http.post<TransformationPlanResponse>(`${root(sprint)}/${run}/transformation-plan`, {}, { params: pace ? { pace } : {} });

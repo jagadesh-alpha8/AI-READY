@@ -7,7 +7,7 @@ import { StatusKey } from './StatusKey';
 import { usePolling, useResource } from '../hooks/useResource';
 import { pathOf } from '../navigation';
 import { getReadinessPlan, resetReadinessPace, setReadinessPace } from '../services/assessments';
-import { getTransformationPlan, writeTransformationPlan } from '../services/capability';
+import { downloadTransformationPlan, getTransformationPlan, writeTransformationPlan } from '../services/capability';
 import type { DurationOption, PaceName, PlanPillarView, PlanStage, PlanTaskView, ReadinessPlan, Sprint, TransformationPlanResponse } from '../types/api';
 import type { ScreenView } from '../types/capability';
 import { errorMessage } from '../utils/errors';
@@ -104,6 +104,16 @@ function Body({ sprint }: { sprint: Sprint }) {
     catch (e) { setError(errorMessage(e)); } finally { setBusy(false); }
   };
   const staff = !!working.data?.staff;
+  // Download plan: InGage staff at any time; a college once its time scale is chosen and fixed.
+  const [downloading, setDownloading] = useState<PaceName | null>(null);
+  const canDownload = staff || !!chosen;
+  const download = async (pace: PaceName) => {
+    setError(null);
+    setDownloading(pace);
+    try { await downloadTransformationPlan(sprint.id, runId, pace); }
+    catch (e) { setError(errorMessage(e)); } finally { setDownloading(null); }
+  };
+  const downloads = { canDownload, downloading, onDownload: (p: PaceName) => void download(p) };
 
   if (cap.loading) return <Loading label="Loading your plan…" />;
   if (cap.error) return <ErrorState error={cap.error} onRetry={() => void cap.runs.refetch()} />;
@@ -142,9 +152,13 @@ function Body({ sprint }: { sprint: Sprint }) {
                 <p>Chosen on {date(chosenPlan.chosen_at)}{chosenPlan.chosen_by ? ` by ${chosenPlan.chosen_by}` : ''}. The choice stays fixed until the next assessment. Chosen by mistake? Ask InGage to reset it.</p>
                 {staff && <button className="text-btn" disabled={busy} onClick={() => void resetPace()}>Reset the time scale (InGage staff)</button>}
               </div>
-              <button className="secondary-button" onClick={() => setCompare(!compare)}>{compare ? 'Hide the three time scales' : 'Compare the three time scales'}</button>
+              <div className="ws-row">
+                <button className="secondary-button" disabled={!!downloading} onClick={() => chosen && void download(chosen)}>
+                  {downloading === chosen ? 'Preparing PDF…' : 'Download plan'}</button>
+                <button className="secondary-button" onClick={() => setCompare(!compare)}>{compare ? 'Hide the three time scales' : 'Compare the three time scales'}</button>
+              </div>
             </div>
-            {compare && <ScaleCards data={data} selected={selected} chosen={chosen} editable={false} onSee={setSelected} onChoose={() => undefined} />}
+            {compare && <ScaleCards data={data} selected={selected} chosen={chosen} editable={false} onSee={setSelected} onChoose={() => undefined} {...downloads} />}
           </div>
         ) : (
           // State A: nothing chosen.
@@ -155,7 +169,7 @@ function Body({ sprint }: { sprint: Sprint }) {
               regularly and then reviewing their results. <strong>The choice decides which tasks Goals and tasks tracks, and stays
               fixed until the next assessment.</strong></p>
             <ScaleCards data={data} selected={selected} chosen={null} editable={editable && !!plan?.written} onSee={setSelected}
-              onChoose={(pace) => { setSelected(pace); setAsking(pace); }} />
+              onChoose={(pace) => { setSelected(pace); setAsking(pace); }} {...downloads} />
             {asking && (
               <div className="pace-confirm" role="alertdialog" aria-label="Choose this plan">
                 <strong>Choose the {scaleOf(durationOf(asking)?.months || 0).word} plan?</strong>
@@ -224,9 +238,10 @@ function Body({ sprint }: { sprint: Sprint }) {
 }
 
 /** The three time scale cards (3.4): name, length, sentence, the three-part bar, counts and the projection. */
-function ScaleCards({ data, selected, chosen, editable, onSee, onChoose }: {
+function ScaleCards({ data, selected, chosen, editable, onSee, onChoose, canDownload, downloading, onDownload }: {
   data: TransformationPlanResponse; selected: PaceName | null; chosen: PaceName | null; editable: boolean;
   onSee: (p: PaceName) => void; onChoose: (p: PaceName) => void;
+  canDownload: boolean; downloading: PaceName | null; onDownload: (p: PaceName) => void;
 }) {
   return (
     <div className="route-grid scale-cards">
@@ -244,12 +259,14 @@ function ScaleCards({ data, selected, chosen, editable, onSee, onChoose }: {
               <ScaleBar info={info} />
               <p className="scale-counts">{tasks !== null ? `${tasks} tasks · ` : ''}{d.practices} requirement{d.practices === 1 ? '' : 's'}</p>
               <p className="route-projection">If all are found in place: <ProjectionText projection={d.projection} />.</p>
-              {chosen !== d.pace && (
-                <div className="ws-row scale-actions">
-                  <button className="secondary-button" disabled={onShow} onClick={() => onSee(d.pace)}>{onShow ? 'Shown below' : 'See this plan'}</button>
-                  {editable && !chosen && <button className="primary-action" onClick={() => onChoose(d.pace)}>Choose this plan</button>}
-                </div>
-              )}
+              <div className="ws-row scale-actions">
+                {chosen !== d.pace && <button className="secondary-button" disabled={onShow} onClick={() => onSee(d.pace)}>{onShow ? 'Shown below' : 'See this plan'}</button>}
+                {editable && !chosen && <button className="primary-action" onClick={() => onChoose(d.pace)}>Choose this plan</button>}
+                <button className="secondary-button" disabled={!canDownload || !!downloading} onClick={() => onDownload(d.pace)}
+                  title={canDownload ? undefined : 'Available once a time scale has been chosen'}>
+                  {downloading === d.pace ? 'Preparing PDF…' : 'Download plan'}</button>
+              </div>
+              {!canDownload && <small className="muted">Download is available once a time scale has been chosen.</small>}
             </div>
           </article>
         );
