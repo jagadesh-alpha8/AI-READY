@@ -1,0 +1,88 @@
+{% load report_tags %}<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ institution }}: AI Readiness transformation plan, {{ name|lower }}</title>{% include "scoring/report_v6_css.html" %}
+<style>
+/* The plan's own parts, in the reports' type and colours (report_v6_css.html). */
+.scales td.on b{color:#0C4320}
+.scales .tag{margin-top:1mm}
+.phase{margin-top:5.5mm}
+.phase .dh{display:flex;justify-content:space-between;align-items:baseline;border-top:.9pt solid #18241D;padding-top:1.8mm;break-after:avoid}
+.phase .dh .nm{font-size:10.2pt;font-weight:600}
+.phase .dh .mo{font-size:8.2pt;color:#5B665F;white-space:nowrap}
+.phase .aim{font-size:8.5pt;line-height:1.46;color:#2B3830;margin-top:1.3mm;max-width:162mm;break-after:avoid}
+.phase .aim em{font-style:normal;font-weight:600;color:#18241D}
+.task{display:flex;gap:3mm;border-bottom:.5pt solid #E3E7E3;padding:3mm 0 3.2mm}
+.task .n{flex:0 0 7mm;font-family:'Source Serif 4';font-weight:600;font-size:12pt;line-height:1.05;color:#0C4320}
+.task .w{flex:1;min-width:0}
+.task .ti{font-size:9.4pt;font-weight:600;line-height:1.38;color:#18241D;break-after:avoid}
+.task .ti .tag{display:inline-block;font-size:6.6pt;color:#0C4320;font-weight:600;letter-spacing:.06em;text-transform:uppercase;margin-left:2mm;
+           border-bottom:1.2pt solid #8DB600;vertical-align:.3mm}
+.task .rows{margin-top:1.2mm}
+.task .row{display:flex;gap:3mm;margin-top:.9mm}
+.task .row>span{flex:0 0 24mm;font-size:6.9pt;color:#5B665F;padding-top:.4mm}
+.task .row>div,.task .row>p{flex:1;min-width:0;font-size:8.2pt;line-height:1.44;color:#2B3830}
+.task ol{margin:0;padding-left:4mm}
+.task li{margin-bottom:1mm}
+.task li .rc{display:block;font-size:7.3pt;color:#5B665F}
+.task li .rc em{font-style:normal;font-weight:600}
+.task .cp{font-size:7.6pt}
+.task .cp div{margin-bottom:.6mm}
+.pillar .cnt{font-size:7.6pt;color:#5B665F;margin-top:.5mm}
+.pillar .none{font-size:8.5pt;color:#2B3830;margin-top:2mm;max-width:162mm}
+</style>
+{% include "scoring/report_draft_css.html" %}</head><body>
+{% comment %} The transformation plan for one time scale (plan_pdf.py): a cover like the reports', the three time scales, then
+   area by area each phase's aim and tasks with their suggested steps and the records they produce. {% endcomment %}
+<section class="cover"><div class="mark">AI-READY</div><div class="bar"></div>
+{% if draft %}<div class="draftbar">Outline. The plan's text has not been written yet: each task is shown in its plain form. For InGage review.</div>{% endif %}
+<div class="mid"><div class="kicker">Transformation plan  ·  {{ name }}</div><h1>AI Readiness<br>Transformation Plan</h1>
+<div class="inst">{{ institution }}</div><div class="stage">{{ name }}, {{ plan.length }}  ·  {% if stage1 %}Stage 1 result{% else %}Final result{% endif %} of {{ result_date|date:"j M Y" }}</div></div>
+<div class="meta"><div><span class="kicker">Prepared for</span>The leadership of {{ institution }}</div>
+<div><span class="kicker">The plan</span>{{ plan.counts.tasks }} task{{ plan.counts.tasks|pluralize }} in {{ areas }} area{{ areas|pluralize }}, completing {{ plan.counts.practices }} requirement{{ plan.counts.practices|pluralize }} over {{ plan.months }} months{% if chosen %}<br>{% if chosen.pace == plan.pace %}The institution’s chosen time scale{% else %}Chosen time scale: {{ chosen.name|lower }}{% endif %}{% if chosen.at %}, chosen {{ chosen.at|date:"j M Y" }}{% endif %}{% endif %}</div>
+<div><span class="kicker">Prepared by</span><img class="logo" src="{% ingage_logo %}" alt="InGage">AI-READY assessment<br>{{ exported|date:"j M Y" }}</div></div>
+<div class="conf">Confidential. Prepared for {{ institution }}; not for onward distribution without its agreement.</div></section>
+
+<section class="pb x"><div class="run" data-doc="{{ institution }}  ·  {{ name }} plan" data-foot="{{ result_date|date:'j M Y' }}  ·  {{ name }} plan, {{ plan.length }}"></div>
+<div class="kicker">Transformation plan  ·  {{ name }}</div>
+<h1 class="title s">The {{ word }} plan: {{ plan.counts.tasks }} task{{ plan.counts.tasks|pluralize }} in {{ areas }} area{{ areas|pluralize }}</h1>
+<p class="lede">{{ plan.scope }}. Months 1 to {{ plan.months }}, in {{ plan.phases|length }} phase{{ plan.phases|length|pluralize }}.</p>
+<div class="stages">{% for ph in plan.phases %}<div class="stage{% if forloop.first %} now{% endif %}"><div class="k">Months {{ ph.from }} to {{ ph.to }}</div><div class="t">{{ ph.name }}</div></div>{% endfor %}</div>
+
+<div class="sec"><div class="ex-h"><span class="no">Exhibit 1</span><span class="t">The same plan at three lengths</span></div>
+<table class="t scales"><thead><tr><th>Time scale</th><th>What it covers</th><th>Phases</th><th>Requirements</th><th>If all are found in place</th></tr></thead>
+{% for s in scales %}<tr><td style="width:32mm"{% if s.on %} class="on"{% endif %}><b>{{ s.name }}</b><span class="ts">{{ s.length }}</span>{% if s.chosen %}<span class="tag">Chosen</span>{% elif s.on %}<span class="tag">This document</span>{% endif %}</td>
+<td style="width:46mm">{{ s.scope }}</td>
+<td style="width:46mm">{% for ph in s.phases %}{{ ph.name }}: months {{ ph.from }} to {{ ph.to }}{% if not forloop.last %}<br>{% endif %}{% endfor %}</td>
+<td style="width:20mm">{{ s.practices }}</td>
+<td>{% if s.projection.every_practice or s.projection.score is None %}Every requirement in place, the <b>{{ s.projection.tier }}</b> tier{% else %}About {{ s.projection.score }} out of 100, the <b>{{ s.projection.tier }}</b> tier{% endif %}</td></tr>{% endfor %}</table>
+<div class="src">The scores are estimates. They assume every requirement in the plan is found in place at the next assessment. Confirm staff time, budget and purchasing before committing.</div></div>
+
+<div class="basis"><div class="kicker">How to use this plan</div><p><b>Keep the records these tasks produce.</b> Finishing a task does not change the score. A requirement counts when a document shows it, so the records are what the next assessment reads. Send them with your documents then.{% if plan.written %} Each task has suggested steps, written from the {{ institution }}’s own documents as a starting point. Adapt them to how the institution works; they are suggestions, not part of the assessment.{% endif %}</p></div>
+
+<div class="sec"><div class="ex-h"><span class="no">Exhibit 2</span><span class="t">Tasks by area</span></div>
+<table class="t ex2"><thead><tr><th></th><th>Area</th><th>Tasks</th><th>Requirements</th><th>First task</th></tr></thead>
+{% for p in pillars %}<tr><td class="no" style="width:7mm">{{ p.number }}</td><td style="width:52mm"><b>{{ p.name }}</b></td><td style="width:14mm">{{ p.tasks|length }}</td><td style="width:22mm">{{ p.practice_count }}</td>
+<td>{% if p.tasks %}{{ p.tasks.0.action|capfirst }}{% elif p.open == 0 %}Every requirement is already in place.{% else %}Nothing in this plan; {{ p.beyond }} open requirement{{ p.beyond|pluralize }} come{{ p.beyond|pluralize:"s," }} in {{ later }}.{% endif %}</td></tr>{% endfor %}</table></div>
+</section>
+
+{% for p in pillars %}<section class="pb">{% if forloop.first %}<div class="kicker" style="margin:0 0 3.5mm">Area by area</div>{% endif %}
+<div class="pillar first last" id="pillar-{{ p.number }}"><div class="gut">{{ p.number }}</div><div class="body">
+<div class="phead"><div><div class="nm">{{ p.name }}</div>
+<div class="cnt">{% if p.tasks %}{{ p.tasks|length }} task{{ p.tasks|length|pluralize }}  ·  {{ p.practice_count }} requirement{{ p.practice_count|pluralize }}{% if p.beyond %}  ·  {{ p.beyond }} more in {{ later }}{% endif %}{% endif %}</div></div></div>
+{% if not p.tasks %}<p class="none">{% if p.open == 0 %}Every requirement in this area is already in place.{% else %}Nothing in the {{ word }} plan. This area’s {{ p.beyond }} open requirement{{ p.beyond|pluralize }} come{{ p.beyond|pluralize:"s," }} in {{ later }}.{% endif %}</p>{% endif %}
+{% for ph in p.phases %}<div class="phase"><div class="dh"><div class="nm">{{ ph.name }}</div><div class="mo">Months {{ ph.months.0 }} to {{ ph.months.1 }}</div></div>
+{% if ph.aim %}<p class="aim"><em>By the end:</em> {{ ph.aim }}</p>{% endif %}
+{% for t in ph.tasks %}<div class="task"><div class="n">{{ t.number }}</div><div class="w">
+<div class="ti">{{ t.action|capfirst }}{% if t.recommended %}<span class="tag">{% term "recommended_step" %}</span>{% endif %}</div>
+<div class="rows">
+{% if t.how %}<div class="row"><span>Approach</span><p>{{ t.how|capfirst }}</p></div>{% endif %}
+{% if t.scope %}<div class="row"><span>Start with</span><p>{{ t.scope|capfirst }}</p></div>{% endif %}
+{% if t.builds_on %}<div class="row"><span>Builds on</span><p>{{ t.builds_on|capfirst }}</p></div>{% endif %}
+{% if t.lead %}<div class="row"><span>Suggested lead</span><p>{{ t.lead|capfirst }}</p></div>{% endif %}
+{% if t.after %}<div class="row"><span>Comes after</span><p>{{ t.after|join:"; " }}</p></div>{% endif %}
+{% if t.steps %}<div class="row"><span>Suggested steps</span><div><ol>{% for s in t.steps %}<li>{{ s.step|capfirst }}{% if s.submit %}<span class="rc"><em>Record:</em> {{ s.submit }}</span>{% endif %}</li>{% endfor %}</ol></div></div>{% endif %}
+{% if t.practices %}<div class="row"><span>Completes</span><div class="cp">{% for x in t.practices %}<div><span class="mk {% if x.key == 'shown' %}e{% elif x.key == 'partly' %}p{% else %}n{% endif %}"></span>{{ x.label }}{% if t.written and x.done_when %}: done when {{ x.done_when|lowerfirst }}{% endif %}</div>{% endfor %}</div></div>{% endif %}
+</div></div></div>{% endfor %}</div>{% endfor %}
+</div></div>
+<div class="legend"><span><i class="mk e"></i>{% status "shown" %}</span><span><i class="mk p"></i>{% status "partly" %}</span><span><i class="mk n"></i>{% status "missing" %}</span></div>
+</section>{% endfor %}
+</body></html>

@@ -194,6 +194,56 @@ class TransformationPlanFlowTests(APITestCase):
         self.assertFalse(SecondLayerJob.objects.filter(run=run, operation__in=['plan', 'next_steps']).exists())
         self.assertFalse(CapabilityTransformationPlan.objects.filter(run=run).exists())
 
+    # ------------------------------------------------------------------ Download plan (the plan as a PDF)
+
+    def pdf_url(self, run, pace):
+        return f'{self.base}/{run.pk}/transformation-plan/pdf?pace={pace}'
+
+    def assert_plan_file(self, response, written=True):
+        self.assertEqual(response.status_code, 200, getattr(response, 'data', None))
+        self.assertIn('attachment; filename="', response['Content-Disposition'])
+        if response['Content-Type'] == 'application/pdf':
+            self.assertTrue(response.content.startswith(b'%PDF'))
+        else:   # no WeasyPrint on this machine: the page the PDF is made from
+            page = response.content.decode()
+            self.assertIn('Transformation Plan', page)
+            self.assertIn('Exhibit 1', page)
+            self.assertEqual('Outline.' in page, not written)
+        self.assertEqual(response.has_header('X-Report-Draft'), not written)
+
+    def test_staff_download_the_plan_any_time_a_college_once_its_time_scale_is_chosen(self):
+        run = self.assess()
+        self.publish(run)
+        # Before the plan is written: staff get the outline, marked so; the college nothing.
+        self.assert_plan_file(self.staff_client.get(self.pdf_url(run, 'Progressive')), written=False)
+        refused = self.client.get(self.pdf_url(run, 'Progressive'))
+        self.assertEqual((refused.status_code, refused.data['detail'].code), (403, 'plan_not_chosen'))
+        self.open_duration(run, 'Progressive')
+        # Written, not chosen yet: still staff only.
+        self.assert_plan_file(self.staff_client.get(self.pdf_url(run, 'Gradual')))
+        self.assertEqual(self.client.get(self.pdf_url(run, 'Immediate')).status_code, 403)
+        # Chosen and fixed: the college may download any of the three time scales.
+        r = self.client.patch(self.goals_url, {'pace': 'Progressive', 'run_id': str(run.pk)}, format='json')
+        self.assertEqual(r.status_code, 200, r.data)
+        for pace in ('Immediate', 'Progressive', 'Gradual'):
+            self.assert_plan_file(self.client.get(self.pdf_url(run, pace)))
+        self.assertEqual(self.client.get(self.pdf_url(run, 'Fast')).status_code, 400)
+        self.assertIn(self.outsider.get(self.pdf_url(run, 'Progressive')).status_code, (403, 404))
+        # Reading only: nothing is written or charged.
+        self.assertEqual(SecondLayerJob.objects.filter(run=run, operation='plan').count(), 1)
+
+    def test_the_plan_file_carries_the_time_scale_and_every_task(self):
+        run = self.ready('Gradual')
+        response = self.client.get(self.pdf_url(run, 'Gradual') + '&file=html')
+        self.assert_plan_file(response)
+        page = response.content.decode()
+        plan = self.client.get(self.plan_url(run, 'Gradual')).data['plan']
+        self.assertIn('The long-term plan', page)
+        self.assertIn('The institution’s chosen time scale', page)
+        from django.utils.html import escape
+        for task in [t for p in plan['pillars'] for t in p['tasks']][:20]:
+            self.assertIn(escape(task['action'].rstrip('.')[1:40]), page)
+
     # ------------------------------------------------------------------ Goals and tasks
 
     def test_no_goals_until_the_plan_is_written(self):

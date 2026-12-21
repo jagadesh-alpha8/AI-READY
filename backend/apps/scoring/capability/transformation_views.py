@@ -13,7 +13,10 @@ POST same (empty body)
 
 Colleges can preview published plans. Only InGage staff may request generation.
 """
+from django.http import HttpResponse
+from django.utils.text import slugify
 from rest_framework import serializers
+from rest_framework.exceptions import APIException
 from rest_framework.response import Response
 
 from .views import RunView
@@ -129,3 +132,80 @@ class TransformationPlanView(RunView):
             except AssessmentDisabled:
                 pass
         return Response(_answer(run, request.query_params.get('pace')), status=202)
+
+
+class PlanNotChosen(APIException):
+    status_code = 403
+    default_detail = 'The plan can be downloaded once a time scale has been chosen.'
+    default_code = 'plan_not_chosen'
+
+
+class PlanNotWritten(APIException):
+    status_code = 409
+    default_detail = 'The plan has not been prepared yet.'
+    default_code = 'plan_not_written'
+
+
+class TransformationPlanPdfView(RunView):
+    """GET /sprints/<sprint>/capability-runs/<run>/transformation-plan/pdf?pace=Immediate|Progressive|Gradual[&file=html]
+
+    One time scale's plan as a PDF in the reports' layout (plan_pdf.py). InGage staff may download it at any time (an
+    outline, marked so, before the plan is written); a college once its time scale is chosen and fixed (Goals and
+    tasks), and then any of the three. Reading only: nothing is written or charged."""
+
+    def get(self, request, sprint_id, run_id):
+        from apps.assessments.models import ReadinessPlan
+        from apps.assessments.readiness_plan import chosen as is_chosen
+        from .publication import is_staff
+        from .transformation_plan import PACES, durations, view
+        execution = self.authorized(request, sprint_id, run_id)
+        if execution.status != 'completed':
+            raise serializers.ValidationError('The plan is made from a completed assessment.')
+        pace = request.query_params.get('pace')
+        if pace not in {p[0] for p in PACES}:
+            raise serializers.ValidationError({'pace': 'One of Immediate, Progressive, Gradual.'})
+        file_format = request.query_params.get('file', 'pdf')
+        if file_format not in {'pdf', 'html'}:
+            raise serializers.ValidationError({'file': 'Choose pdf or html.'})
+        staff = is_staff(request.user)
+        readiness = ReadinessPlan.objects.filter(sprint_id=execution.sprint_id).select_related('pace_chosen_by').first()
+        chosen = is_chosen(readiness)
+        if not staff and not chosen:
+            raise PlanNotChosen()
+        run = execution.run
+        status, _, row = plan_status(run)
+        if row is None and not staff:
+            raise PlanNotWritten()
+        chosen_info = {'pace': readiness.pace, 'at': readiness.pace_chosen_at} if chosen else None
+        from apps.demo_mask import mask
+        from .report_views import cache_get, cache_set
+        from .run_view import code_fingerprint
+        from .storage import digest
+        key = 'transformation-plan-' + file_format + ':' + digest([
+            str(run.pk), str(row.pk) if row else None, pace, chosen_info and chosen_info['pace'],
+            chosen_info and str(chosen_info['at']), code_fingerprint(), bool(mask.active())])
+        kept = cache_get(key)
+        if kept is None:
+            from .plan_pdf import context, render
+            payload = view(run.pk, pace, row.payload if row else None)
+            if payload is None:
+                raise PlanNotWritten('The plan cannot be made from this assessment.')
+            ctx = context(run, pace, payload, durations(run.pk), chosen_info, draft=row is None)
+            if mask.active():   # the demo name mask (report_views.produce): never the institution's names
+                ctx.update(mask.data({'institution': ctx['institution'], 'plan': ctx['plan'], 'pillars': ctx['pillars']}))
+            content, served = render(ctx, file_format)
+            kept = {'content': content, 'format': served}
+            cache_set(key, kept)
+        from .transformation_plan import TIME_SCALES
+        institution = getattr(execution.sprint, 'institution', None)
+        name = slugify(f"{getattr(institution, 'name', '') or 'institution'} transformation plan "
+                       f"{TIME_SCALES[pace]['name']}") or 'transformation-plan'
+        served = kept['format']
+        response = HttpResponse(kept['content'], content_type='application/pdf' if served == 'pdf' else 'text/html; charset=utf-8')
+        response['Content-Disposition'] = f'attachment; filename="{name}.{served}"'
+        response['Cache-Control'] = 'private, no-store'
+        response['X-Content-Type-Options'] = 'nosniff'
+        response['Content-Security-Policy'] = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'"
+        if row is None:
+            response['X-Report-Draft'] = '1'
+        return response
