@@ -24,7 +24,7 @@ function ComplianceBody({ sprint }: { sprint: Sprint }) {
     <>
       <PageHeading page="compliance" />
       <h2 className="section-title">This institution's benchmarks by source class</h2>
-      {!cycleId ? <Empty title="No assessment cycle yet">The mapping appears once a benchmark assessment cycle exists.</Empty> : detail.loading ? <Loading /> : detail.error ? <ErrorState error={detail.error} /> : (
+      {!cycleId ? <Empty title="No assessment cycle yet">The mapping appears once a benchmark assessment cycle exists.</Empty> : detail.loading ? <Loading /> : detail.error ? <ErrorState error={detail.error} /> : !detail.data ? <Loading /> : (
         <Table columns={['Source class', 'Applicable benchmarks', 'Scored', 'Evidence accepted', 'Release']}>
           {byKind.map(({ k, rows }) => (
             <tr key={k}>

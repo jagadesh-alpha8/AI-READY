@@ -585,12 +585,13 @@ function LineTwo({ sprint, run, runId, onFinal, autoPublish, publishedRunId = nu
         </div>
       )}
       {answered.length > 0 && (
-        <Panel title="Your answers this session" sub="A typed answer counts only when supporting evidence is found for it">
+        <Panel title="Your answers this session" sub="An answer counts only when a document supports it">
           {answered.map((r) => (
             <article key={r.id} className="condition">
               <div>
-                <Pill status={r.status === 'pending' ? 'pending' : r.supported ? 'active' : 'neutral'}
-                  label={r.status === 'pending' ? 'Being checked' : r.kind === 'dont_know' ? 'Skipped' : r.supported ? 'Supported by evidence' : 'No supporting evidence found'} />
+                {/* The same words as Assessment › Your answers (utils/answers.ts): one set of labels, not two. */}
+                <Pill status={answerState(r).tone === 'wait' ? 'pending' : answerState(r).tone === 'ok' ? 'active' : 'neutral'}
+                  label={answerState(r).label} />
                 {' '}{r.parent_id ? 'Follow-up answer' : 'Answer'} · {dateTime(r.created_at)}
               </div>
               {r.answer && <p>{tidyText(r.answer)}</p>}

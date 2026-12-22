@@ -17,7 +17,7 @@ import {
 import type { ImprovementPlan, PlanInitiative, PlanStatus, ReadinessGoal, ReadinessPlan, ReadinessTask, Sprint } from '../types/api';
 import { errorMessage } from '../utils/errors';
 import { date, initials } from '../utils/format';
-import { phaseWords, PLAN_STATUSES, stageName, whoLeads } from '../utils/readinessPlan';
+import { goalTitle, phaseWords, pillarTitle, PLAN_STATUSES, stageName, whoLeads } from '../utils/readinessPlan';
 
 export function GoalsTasks() {
   return <RequireSprint>{(sprint) => <GoalsBody sprint={sprint} />}</RequireSprint>;
@@ -33,9 +33,7 @@ type Editing = { kind: 'goal'; goal: ReadinessGoal } | { kind: 'task'; task: Rea
  * "Later". A practice counts as evidenced only when a newer published result finds its record: completing tasks
  * never changes the score.
  */
-/** "AI Leadership and Investment", not "Pillar 1: AI Leadership and Investment" beside its numeral (spec 4). */
 const upper = (x: string) => (x ? x[0].toUpperCase() + x.slice(1) : x);
-const pillarTitle = (title: string) => title.replace(/^(Pillar|Area) \d+\s*[:·-]\s*/, '');
 const laterWords = (word: string) => (word === 'short-term' ? 'the medium-term and long-term plans' : word === 'medium-term' ? 'the long-term plan' : 'a longer time scale');
 
 /** A pillar's dated tasks by phase, in plan order (finished tasks keep their place and number). */
@@ -250,7 +248,7 @@ function GoalsBody({ sprint }: { sprint: Sprint }) {
 
       {editing?.kind === 'goal' && (
         <ActionDialog
-          title={editing.goal.title}
+          title={goalTitle(editing.goal)}
           description="Name the person who is responsible for this area's work."
           fields={[{ name: 'owner', label: 'Responsible', initial: editing.goal.owner },
             { name: 'target_date', label: 'Due date', type: 'date', initial: editing.goal.target_date || '' }]}
@@ -280,7 +278,7 @@ function GoalsBody({ sprint }: { sprint: Sprint }) {
       )}
       {editing?.kind === 'add' && (
         <ActionDialog
-          title={`Add a task to ${editing.goal.title}`}
+          title={`Add a task to ${goalTitle(editing.goal)}`}
           fields={[{ name: 'title', label: 'Task', required: true }, { name: 'owner', label: 'Responsible' },
             { name: 'due_date', label: 'Due date', type: 'date', initial: editing.goal.target_date || '' }]}
           confirmLabel="Add task"

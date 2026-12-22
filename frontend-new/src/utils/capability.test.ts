@@ -91,6 +91,10 @@ test("a part-credit run's level is its score band, whatever the rubric's badge p
   assert.deepEqual(bandTier(14.06), { current: 'Bronze', next: 'Silver', pointsToNext: 5.94 });
   assert.deepEqual(bandTier(72), { current: 'Platinum', next: 'Diamond', pointsToNext: 8 });
   assert.equal(bandTier(95).next, null);
+  // The band follows the printed whole number (19.65 prints "20"): Silver here, as on the college's screens.
+  assert.deepEqual(bandTier(19.65), { current: 'Silver', next: 'Gold', pointsToNext: 20.35 });
+  assert.deepEqual(bandTier(19.49), { current: 'Bronze', next: 'Silver', pointsToNext: 0.51 });
+  assert.equal(achievedTier({ tiers: [], badge_policy: 'not_calibrated', score: 39.5 }), 'Gold');
   assert.equal(achievedTier({ tiers: [], badge_policy: 'not_calibrated', score: 61 }), 'Platinum');
   assert.equal(achievedTier({ tiers: [], badge_policy: 'not_calibrated', score: 0 }), 'Bronze');
   assert.equal(achievedTier({ tiers: [tier('Silver', 'demonstrated')], badge_policy: 'not_calibrated' }), null);

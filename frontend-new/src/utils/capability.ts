@@ -139,10 +139,13 @@ export const capabilityTone = (s: string) =>
 export const TIER_BANDS: [string, number][] = TIERS.map((t) => [t.name, t.from]);
 export const TIER_BANDS_TEXT = TIER_BANDS.map(([n, v]) => `${n} ${v}`).join(', ');
 
-/** The band a part-credit score reaches, the next one and the points to it. */
+/** The band a part-credit score reaches, the next one and the points to it. The band is the one the printed whole
+ * number falls in (19.65 prints "20", so Silver), as on the college's screens and in the reports; the points to the
+ * next band stay exact, for staff. */
 export function bandTier(score: number): { current: string | null; next: string | null; pointsToNext: number } {
-  const reached = TIER_BANDS.filter(([, v]) => score >= v);
-  const ahead = TIER_BANDS.filter(([, v]) => score < v);
+  const shown = Math.round(score);
+  const reached = TIER_BANDS.filter(([, v]) => shown >= v);
+  const ahead = TIER_BANDS.filter(([, v]) => shown < v);
   return { current: reached.length ? reached[reached.length - 1][0] : null, next: ahead.length ? ahead[0][0] : null,
     pointsToNext: ahead.length ? Math.round((ahead[0][1] - score) * 100) / 100 : 0 };
 }

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { afterLine, monthsLabel, orderedTasks, practicesLine, tasksLine, practiceTone, stageName, standingLine, stageStatus, stepParts, tasksByPhase, whoLeads, PRACTICE_WORDS } from './readinessPlan.ts';
+import { goalTitle, pillarTitle, afterLine, monthsLabel, orderedTasks, practicesLine, tasksLine, practiceTone, stageName, standingLine, stageStatus, stepParts, tasksByPhase, whoLeads, PRACTICE_WORDS } from './readinessPlan.ts';
 
 const task = (id: string, status: 'planned' | 'active' | 'blocked' | 'complete', phase: string | null = 'Foundations', later = false) => ({
   id, title: id, detail: '', builds_on: '', suggested_lead: '', lead_is_suggested: false, recommended: false,
@@ -84,4 +84,11 @@ test('a pillar line counts tasks out of its tasks, and practices out of the whol
   assert.equal(tasksLine({ tasks: [], dimensions: [] } as never, 1), '0 of 1 task done');
   assert.equal(tasksLine({ tasks: [], dimensions: [] } as never, 0), 'Nothing in your time scale');
   assert.equal(tasksLine({ tasks: [], dimensions: [{ practices: 24, evidenced: 1 }] } as never, 0), "Nothing in your time scale · at the last assessment, 1 of this area's 24 requirements was in place");
+});
+
+test('a goal is named by its area, whatever prefix its stored title carries', () => {
+  assert.equal(pillarTitle('Pillar 1: AI Leadership and Investment'), 'AI Leadership and Investment');
+  assert.equal(goalTitle({ number: 1, title: 'Pillar 1: AI Leadership and Investment' }), 'Area 1: AI Leadership and Investment');
+  assert.equal(goalTitle({ number: 4, title: 'Area 4 · AI Capability of Faculty and Staff' }), 'Area 4: AI Capability of Faculty and Staff');
+  assert.equal(goalTitle({ number: 7, title: 'AI Research and Innovation' }), 'Area 7: AI Research and Innovation');
 });

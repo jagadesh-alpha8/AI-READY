@@ -31,6 +31,8 @@ function ComparisonBody({ sprint }: { sprint: Sprint }) {
   else if (cyclesState.error) body = <ErrorState error={cyclesState.error} onRetry={() => void cyclesState.refetch()} />;
   else if (!cycleId) body = <Empty title="No benchmark assessment yet">An assessment cycle freezes the published benchmark release and the institution profile. InGage staff open it.</Empty>;
   else if (detail.error) body = <ErrorState error={detail.error} onRetry={() => void detail.refetch()} />;
+  // A cycle has just been found and its detail has not begun to load: without this the page went blank (17 Dec 2026).
+  else if (!detail.data) body = <Loading />;
   else {
     const c = detail.data!;
     const rows = c.benchmarks.filter((b) => b.included !== false && (!kind || b.kind === kind));

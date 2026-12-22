@@ -11,6 +11,14 @@ export const PLAN_STATUSES: { value: PlanStatus; label: string }[] = [
   { value: 'complete', label: 'Complete' },
 ];
 
+/** "AI Leadership and Investment", not "Pillar 1: AI Leadership and Investment" beside its numeral (spec 4). */
+export const pillarTitle = (title: string) => title.replace(/^(Pillar|Area) \d+\s*[:·-]\s*/, '');
+
+/** A goal's name where no numeral stands beside it (a dialog's title): "Area 1: AI Leadership and Investment". The
+ * stored title still begins "Pillar 1:", from before the areas were renamed (4 Dec 2026); the dialogs printed it. */
+export const goalTitle = (goal: Pick<ReadinessGoal, 'number' | 'title'>) =>
+  (goal.number ? `Area ${goal.number}: ${pillarTitle(goal.title)}` : pillarTitle(goal.title));
+
 /** A practice's standing in the newest published result. */
 export const PRACTICE_WORDS: Record<PracticeStatus, string> = {
   shown: status('shown'),
